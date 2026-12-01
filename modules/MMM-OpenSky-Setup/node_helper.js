@@ -32,7 +32,6 @@ const photos = require(path.join(global.root_path || process.cwd(), "modules", "
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
-const DOCKER = process.env.OPENSKY_DOCKER === "1";   // in a container: photos live in the /config volume
 const MM_CONFIG = path.join(global.root_path || process.cwd(), "config");
 const SETTINGS = process.env.OPENSKY_SETTINGS || path.join(MM_CONFIG, "opensky.json");
 const SECRETS = process.env.OPENSKY_SECRETS || path.join(path.dirname(SETTINGS), "secrets.json");
@@ -348,14 +347,14 @@ module.exports = NodeHelper.create({
     if (url.pathname.startsWith("/api/photos")) {
       const P = readJson(SETTINGS, {}).photos || {};
       if (url.pathname === "/api/photos" && req.method === "GET") {
-        return this.send(res, 200, { folder: DOCKER ? null : P.folder || "~/Pictures", photos: photos.listFolder(P).map(({ id, name, size }) => ({ id, name, size })) });
+        return this.send(res, 200, { folder: P.folder || "~/Pictures", photos: photos.listFolder(P).map(({ id, name, size }) => ({ id, name, size })) });
       }
       if (url.pathname === "/api/photos" && req.method === "POST") {
         try {
           const saved = photos.savePhoto(P, url.searchParams.get("name"), await this.rawBody(req, photos.MAX_UPLOAD));
           console.log("[OpenSky] phone setup: a photo was added");
           return this.send(res, 200, { ok: true, photo: saved });
-        } catch (e) { return this.send(res, e.status || 500, { error: e.status ? e.message : "Couldn't save that photo on the Pi" }); }
+        } catch (e) { if (!e.status) console.error(`[OpenSky] setup: photo not saved: ${e.message}`); return this.send(res, e.status || 500, { error: e.status ? e.message : "Couldn't save that photo on the Pi" }); }
       }
       if (url.pathname === "/api/photos/delete" && req.method === "POST") {
         const { id } = await this.body(req);
@@ -368,7 +367,7 @@ module.exports = NodeHelper.create({
         const p = photos.findInFolder(P, m[1]);
         if (!p) return this.send(res, 404, { error: "Not found" });
         const ext = path.extname(p.file).toLowerCase();
-        return this.send(res, 200, fs.readFileSync(p.file), { "Content-Type": ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", "Cache-Control": "private, max-age=300" });
+        return this.send(res, 200, await fs.promises.readFile(p.file), { "Content-Type": ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", "Cache-Control": "private, max-age=300" });
       }
     }
 

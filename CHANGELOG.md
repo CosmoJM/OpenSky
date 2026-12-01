@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-01
+- **Add photos to the slideshow from your phone** (#22, thanks @chelming): in phone setup → Photos, tap *Add photos
+  from this phone* and pick one or many (JPEG, PNG or WebP, up to 40 MB each). Tap a photo there to delete it; it asks
+  first. Only a paired phone can do this, nothing is ever overwritten, and it stops before the Pi's storage fills up.
+  Added and deleted photos count from the slideshow's next picture on.
+
 ## 1.0.5 — 2026-12-01
 - **Busy days on Home show what's still to come.** A day with more events than fit used to show its first ones, even
   when they were over. Finished events now only fill the places left, and Home catches up within a minute when one

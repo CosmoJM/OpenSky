@@ -186,6 +186,30 @@ module.exports = async (page, h, app) => {
   await sheetButton("Delete");
   ok("photos: tapping a thumbnail and confirming deletes it",
     await until(() => phone.evaluate(() => document.querySelectorAll("#photos .pm-item").length === 0)) && fs.readdirSync(PICS).length === 0);
+  // several at once, one of them not a photo: the good ones are added, and the message says both
+  const notPhoto = path.join(OUT, "not-a-photo.jpg"); fs.writeFileSync(notPhoto, "this is only text, not a picture");
+  await phone.setInputFiles("#photos input[type=file]", [jpg, notPhoto, jpg]);
+  const pmMsg = () => phone.evaluate(() => (document.querySelector("#photos .pm .hint") || {}).textContent || "");
+  await until(async () => /^Added/.test(await pmMsg()));
+  ok("photos: two good ones and one that isn't a photo → says both, the button works again",
+    /^Added 2 photos to the slideshow\. 1 couldn't be added — not-a-photo\.jpg: Only JPEG/.test(await pmMsg()) && fs.readdirSync(PICS).length === 2 && await phone.evaluate(() => !document.querySelector("#photos .pm .btn.primary").disabled), await pmMsg());
+  await phone.evaluate(() => document.querySelector("#photos .pm").scrollIntoView()); await h.sleep(500);
+  await phone.screenshot({ path: path.join(OUT, "phone-photos.png") });
+  // "Keep it" keeps it
+  await tap("#photos", ".pm-item", null);
+  await phone.screenshot({ path: path.join(OUT, "phone-photos-delete.png") });
+  await sheetButton("Keep it");
+  ok("photos: Keep it deletes nothing", fs.readdirSync(PICS).length === 2);
+  // a big album: 24 at a time
+  for (let i = 0; i < 28; i++) fs.copyFileSync(jpg, path.join(PICS, `many-${i}.jpg`));
+  await phone.reload(); await phone.waitForLoadState();
+  await until(() => phone.evaluate(() => document.querySelectorAll("#photos .pm-item").length > 0));
+  const first24 = await phone.evaluate(() => document.querySelectorAll("#photos .pm-item").length);
+  await tap("#photos .pm", ".btn", "Show more");
+  await until(() => phone.evaluate(() => document.querySelectorAll("#photos .pm-item").length === 30));
+  const all30 = await phone.evaluate(() => ({ n: document.querySelectorAll("#photos .pm-item").length, more: [...document.querySelectorAll("#photos .pm .btn")].some((b) => b.textContent === "Show more" && b.getBoundingClientRect().height > 0), says: /30 photos/.test(document.querySelector("#photos").textContent) }));
+  ok("photos: a big album shows 24 at a time, then the rest with Show more (and counts them all)", first24 === 24 && all30.n === 30 && !all30.more && all30.says, { first24, ...all30 });
+  fs.rmSync(PICS, { recursive: true, force: true }); fs.rmSync(notPhoto, { force: true });
   await type("#photos .field input.input", "~/Family Photos");
   await save();
 

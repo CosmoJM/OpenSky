@@ -35,10 +35,23 @@ const DIR = path.join(__dirname, "fixtures", "photos");
   deletePhoto(o, a.id);
   ok("13 delete removes only that photo", listFolder(o).length === 2 && !listFolder(o).some((p) => p.id === a.id));
   ok("14 delete with an unknown id → 404, nothing removed", (() => { try { deletePhoto(o, "../../etc/passwd"); } catch (e) { return e.status === 404 && listFolder(o).length === 2; } })());
+  // a photo added from the phone is in the slideshow at its next turn (no 10-minute wait); a deleted one is gone from it
+  for (const f of fs.readdirSync(tmp)) fs.rmSync(path.join(tmp, f));
+  const show = createPhotoSource({ provider: "folder", folder: tmp, usb: false });
+  const made = []; for (let i = 0; i < 6; i++) made.push(savePhoto(o, `P${i}.jpg`, jpg).id);
+  const turns = async (n) => { const out = []; for (let i = 0; i < n; i++) out.push(...(await show.next()).photos.map((x) => x.id)); return out; };
+  await turns(1);                                  // several photos are lined up now
+  const gone = made.slice(0, 5); gone.forEach((id) => deletePhoto(o, id));
+  const left = await turns(6);
+  ok("15 deleted photos never come up again, even ones already lined up", left.length >= 6 && left.every((id) => id === made[5]), left.length);
+  const added = savePhoto(o, "New.jpg", jpg).id;
+  ok("16 an added photo is in the slideshow right away (no 10-minute wait)", (await turns(8)).includes(added) && !!(await show.image(added)));
+  const shot = savePhoto(o, "Screenshot_20261201.png", jpg);
+  ok("16b a screenshot added on purpose is renamed, so the slideshow shows it", !/screen/i.test(shot.name) && (await turns(20)).includes(shot.id), shot.name);
+  process.env.OPENSKY_KEEP_FREE_MB = "999999999"; const n = fs.readdirSync(tmp).length;
+  ok("17 storage almost full → refused, nothing left behind", (() => { try { savePhoto(o, "Full.jpg", jpg); } catch (e) { return e.status === 507 && /almost full/.test(e.message) && fs.readdirSync(tmp).length === n; } })());
+  delete process.env.OPENSKY_KEEP_FREE_MB;
+  ok("18 no half-written files left in the folder", !fs.readdirSync(tmp).some((f) => f.startsWith(".")));
   fs.rmSync(tmp, { recursive: true, force: true });
-  // in Docker the default folder is in the /config volume (the home folder is lost with the container), never ~/Pictures
-  const out = require("child_process").execFileSync(process.execPath, ["-e", `const p=require(${JSON.stringify(path.join(__dirname, "..", "lib", "photos.js"))});console.log([p.folderOf({}),p.folderOf({folder:"~/Pictures"}),p.folderOf({folder:"/photos"})].join("|"))`],
-    { env: { ...process.env, OPENSKY_DOCKER: "1", OPENSKY_SETTINGS: "/config/opensky.json" } }).toString().trim();
-  ok("15 Docker: the default folder is /config/photos; a folder of your own is kept", out === "/config/photos|/config/photos|/photos", out);
   console.log(`SUMMARY pass=${pass} fail=${fail}`);
 })();

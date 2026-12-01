@@ -94,6 +94,7 @@ Legend: **default** = what a new install uses; ✅ = in the reference build alre
 6. ✅ **Public release v1.0.0** (2026-10-23): tag + GitHub release. Next: announcement (MagicMirror forum "Showcase").
 
 ## v2 (nice to have — after v1.0)
+- **Agenda / day view** (asked for in #5): scroll through all upcoming events in order.
 - Look: dark mode, date format, more themes; languages (i18n); keyboard layouts (UK, international).
 - More providers: Microsoft 365 / Outlook (Graph) calendars, Google Tasks direct, Apple Reminders (CalDAV VTODO),
   PhotoPrism / Nextcloud photos, NWS / Met.no weather.

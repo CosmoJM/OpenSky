@@ -449,9 +449,11 @@
     const box = el("div", { class: "pm" }), grid = el("div", { class: "pm-grid" }), msg = el("p", { class: "hint" }), count = el("p", { class: "hint" }, "Looking…");
     const file = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", multiple: true, hidden: true, onchange: async (e) => {
       const files = [...e.target.files]; e.target.value = "";
-      let done = 0, failed = "";
+      if (!files.length) return;
+      let done = 0, failed = 0, why = "";
+      add.disabled = true;
       for (const f of files) {
-        msg.className = "hint"; msg.textContent = `Adding ${done + 1} of ${files.length}…`;
+        msg.className = "hint"; msg.textContent = `Adding ${done + failed + 1} of ${files.length}…`;
         try {
           let r;
           try { r = await fetch(`/api/photos?name=${encodeURIComponent(f.name)}`, { method: "POST", credentials: "same-origin", headers: { "X-OpenSky": "1", "Content-Type": "application/octet-stream" }, body: f }); }
@@ -459,26 +461,33 @@
           if (r.status === 401) { showPair(); return; }
           if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || `Error ${r.status}`);
           done++;
-        } catch (x) { failed = `${f.name}: ${x.message}`; }
+        } catch (x) { failed++; why = why || `${f.name}: ${x.message}`; }
       }
       msg.className = failed ? "hint bad" : "hint";
-      msg.textContent = failed || `Added ${done} photo${done === 1 ? "" : "s"}. They appear on the screen within a few minutes.`;
+      const added = `Added ${done} photo${done === 1 ? "" : "s"}${done ? " to the slideshow" : ""}.`;
+      msg.textContent = failed ? `${added} ${failed} couldn't be added — ${why}` : added;
+      add.disabled = false;
       load();
     } });
-    const ask = (p) => sheet("Delete this photo?", (b) => b.append(el("img", { class: "pm-big", src: `/api/photos/${p.id}`, alt: "" }), el("p", { class: "hint" }, `${p.name} is deleted from the Pi and can't be brought back.`)), [
+    const ask = (p) => sheet("Delete this photo?", (b) => b.append(el("img", { class: "pm-big", src: `/api/photos/${p.id}`, alt: "" }), el("p", { class: "hint" }, `${p.name} will be deleted from the Pi. It can't be brought back.`)), [
       ["Keep it", "", () => {}],
       ["Delete", "danger", () => { api("POST", "/api/photos/delete", { id: p.id }).then(load).catch((x) => { msg.className = "hint bad"; msg.textContent = x.message; }); }]]);
+    // Thumbnails are the photos themselves (full size), so only a few at a time: hundreds would choke the phone
+    const PAGE = 24;
+    let showing = PAGE;
+    const add = el("button", { type: "button", class: "btn primary block", onclick: () => file.click() }, "Add photos from this phone");
+    const more = el("button", { type: "button", class: "btn block", hidden: true, onclick: () => { showing += PAGE; load(); } }, "Show more");
     async function load() {
       try {
         const d = await api("GET", "/api/photos");
-        grid.replaceChildren(...d.photos.map((p) => el("button", { type: "button", class: "pm-item", "aria-label": `Delete ${p.name}`, onclick: () => ask(p) },
+        more.hidden = d.photos.length <= showing;
+        grid.replaceChildren(...d.photos.slice(0, showing).map((p) => el("button", { type: "button", class: "pm-item", "aria-label": `Delete ${p.name}`, onclick: () => ask(p) },
           el("img", { src: `/api/photos/${p.id}`, loading: "lazy", alt: "" }), icon("trash", "pm-x"))));
         const where = d.folder ? ` in ${d.folder}` : "";
         count.textContent = d.photos.length ? `${d.photos.length} photo${d.photos.length === 1 ? "" : "s"}${where} — tap one to delete it` : `No photos${where} yet`;
       } catch (x) { count.textContent = x.message; }
     }
-    box.append(el("button", { type: "button", class: "btn primary block", onclick: () => file.click() }, "Add photos from this phone"), file, msg, count, grid);
-    if (!info.docker) box.append(el("p", { class: "hint" }, "Shows the folder as last saved. Photos on a USB stick are managed on the stick."));
+    box.append(add, file, msg, count, grid, more, el("p", { class: "hint" }, "Shows the folder as last saved. Photos on a USB stick are managed on the stick."));
     load();
     return box;
   }
@@ -486,7 +495,7 @@
   function photosCard() {
     const P = S.photos, body = el("div");
     const mode = P.enabled === false ? "off" : P.provider === "immich" ? "immich" : "folder";
-    const draw = (m) => body.replaceChildren(...(m === "folder" && info.docker ? [photoManager()] : m === "folder" ? [
+    const draw = (m) => body.replaceChildren(...(m === "folder" ? [
       field("Folder on the Pi", text(P.folder || "~/Pictures", (v) => { P.folder = v.trim(); change(); }), "Add photos below, copy them over the network — or use a USB stick:"),
       el("div", { class: "line" }, el("span", {}, el("b", {}, "USB stick"), el("small", {}, "Photos in a folder named “OpenSky” on a stick")), toggle(P.usb !== false, (v) => { P.usb = v; change(); }, "USB stick")),
       photoManager()
@@ -496,7 +505,7 @@
     ] : [el("p", { class: "hint" }, "No photo card — the lists get more room.")]));
     draw(mode);
     return section("photos", "photos", "Photos", "A slideshow on the Home page",
-      seg([["folder", info.docker ? "Uploaded" : "On the Pi"], ["immich", "Immich"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
+      seg([["folder", "On the Pi"], ["immich", "Immich"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
       body,
       field("Change photo every", select([[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]], Number(P.intervalSeconds) || 30, (v) => { P.intervalSeconds = Number(v); change(); })));
   }
