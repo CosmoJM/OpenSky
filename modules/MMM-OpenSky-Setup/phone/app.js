@@ -78,7 +78,8 @@
   }
   // An address (not a credential): plain text showing what is saved
   function addressInput(path, placeholder) {
-    return el("input", { type: "url", class: "input", autocomplete: "off", autocapitalize: "off", inputmode: "url", placeholder,
+    return el("input", { type: "url", class: "input", autocomplete: "off", autocapitalize: "off", inputmode: "url",
+      placeholder: isSet(path) && !shown[path] && !(path in pending) ? "Saved ✓ — type to replace" : placeholder,   // (kept hidden: it has a login in it)
       value: path in pending ? (pending[path] || "") : (shown[path] || ""), oninput: (e) => setSecret(path, e.target.value.trim()) });
   }
   function secretInput(path, placeholder) {
@@ -339,11 +340,11 @@
             el("ol", { class: "steps" },
               el("li", {}, "Create a project (any name, e.g. OpenSky)."),
               el("li", {}, "APIs & Services → Library → “Google Calendar API” → Enable."),
-              el("li", {}, "APIs & Services → OAuth consent screen → Get started: app name “OpenSky”, your email, audience “External”."),
+              el("li", {}, "APIs & Services → OAuth consent screen (Google also calls it “Google Auth platform”) → Get started: app name “OpenSky”, your email, audience “External”."),
               el("li", {}, "OAuth consent screen → Branding: app name, support email, home page and privacy policy links (any web address, e.g. https://github.com/CosmoJM/OpenSky), add that domain (github.com) under Authorized domains, and your email → Save. Google won't let you publish without these."),
               el("li", {}, "APIs & Services → OAuth consent screen → Audience → Publish app → In production (otherwise the sign-in stops working after 7 days)."),
               el("li", {}, "OAuth consent screen → Clients → Create client → type “Desktop app” → copy the Client ID and Client secret below.")),
-            el("p", {}, "More detail: ", el("a", { href: "https://CosmoJM.github.io/OpenSky/google-calendar.html", target: "_blank", rel: "noopener" }, "the Google Calendar setup guide"), ".")));
+            el("p", {}, "More detail: ", el("a", { href: "https://github.com/CosmoJM/OpenSky/blob/main/docs/google-calendar.md", target: "_blank", rel: "noopener" }, "the Google Calendar setup guide"), ".")));
           if (!d.g.clientSet) box.append(
             field("Client ID", text(d.cid, (v) => { d.cid = v.trim(); }, { placeholder: "….apps.googleusercontent.com", autocapitalize: "off" })),
             field("Client secret", el("input", { type: "password", class: "input", autocomplete: "off", value: d.csec, oninput: (e) => { d.csec = e.target.value.trim(); } })));

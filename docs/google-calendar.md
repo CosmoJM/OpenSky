@@ -14,6 +14,7 @@ phone setup page. It takes about 10 minutes, once.
    Make sure it's selected.
 3. **Turn on the Calendar API.** Search the top bar for **Google Calendar API** → *Enable*.
 4. **Set up the sign-in screen.** Menu → **APIs & Services** → **OAuth consent screen** → *Get started*.
+   (Google also calls this page **Google Auth platform**; depending on your account, the menu shows either name.)
    - App name: `OpenSky`; user support email: yours.
    - Audience: **External**.
    - Contact email: yours. Agree, then *Create*.

@@ -38,6 +38,7 @@ Module.register("MMM-OpenSky-Home", {
     setInterval(() => {          // midnight: back to this week
       const today = new Date().toDateString();
       if (today !== this.lastDay) { this.lastDay = today; this.weekOffset = 0; this.render(); }
+      else if (this.overCount() !== this.drawnOver) this.renderCalendar();   // an event just ended: make room for the next
     }, 60 * 1000);
   },
 
@@ -248,6 +249,20 @@ Module.register("MMM-OpenSky-Home", {
       .sort((a, b) => (b.allDay - a.allDay) || (a.startDate - b.startDate));
   },
 
+  isOver(ev) { return !ev.allDay && ev.endDate < Date.now(); },
+  overCount() { return this.allEvents().filter((ev) => this.isOver(ev)).length; },
+
+  // A day with more events than fit: what's still to come goes first, then the latest finished ones if there's room
+  // (shown in the day's usual order).
+  eventsThatFit(events, max) {
+    if (events.length <= max) return events;
+    const room = max - 1;                                  // the last line is "+N more"
+    const coming = events.filter((ev) => !this.isOver(ev)).slice(0, room);
+    const over = events.filter((ev) => this.isOver(ev)), spare = room - coming.length;
+    const keep = new Set([...coming, ...(spare > 0 ? over.slice(-spare) : [])]);
+    return events.filter((ev) => keep.has(ev));
+  },
+
   renderCalAlert() {
     const el = this.root && this.root.querySelector(".hd-cal-alert");
     if (!el) return;
@@ -262,6 +277,7 @@ Module.register("MMM-OpenSky-Home", {
     if (!this.root) return;
     const week = this.root.querySelector(".hd-week");
     const events = this.allEvents();
+    this.drawnOver = this.overCount();
     const first = this.dayStart(new Date());
     first.setDate(first.getDate() + this.weekOffset * 7);
     const todayKey = this.dayStart(new Date()).getTime();
@@ -295,8 +311,7 @@ Module.register("MMM-OpenSky-Home", {
       <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}</div>
       <div class="hd-day-events"></div>`;
     const list = tile.querySelector(".hd-day-events");
-    const max = this.config.maxEventsPerDay;
-    const shown = events.length > max ? events.slice(0, max - 1) : events;
+    const shown = this.eventsThatFit(events, this.config.maxEventsPerDay);
     shown.forEach((ev) => list.appendChild(this.eventPill(ev, day)));
     if (events.length > shown.length) {
       const more = document.createElement("button");
@@ -310,7 +325,7 @@ Module.register("MMM-OpenSky-Home", {
 
   eventPill(ev, day) {
     const pill = document.createElement("button");
-    pill.className = "hd-event" + (ev.endDate < Date.now() && !ev.allDay ? " passed" : "");
+    pill.className = "hd-event" + (this.isOver(ev) ? " passed" : "");
     if (window.OpenSkyEventColors) pill.setAttribute("style", window.OpenSkyEventColors.vars(ev));
     pill.innerHTML = `<span class="hd-event-title"></span><span class="hd-event-time"></span>`;
     pill.querySelector(".hd-event-title").textContent = ev.title;

@@ -125,6 +125,11 @@
   height: calc(100% - 46px) !important;
   padding-top: 0 !important;
   grid-template-rows: repeat(var(--maxeventlines), minmax(0, 32px)) !important;
+  /* Events beyond the last line ("+N more" counts them) get no row, and the layer ends after the last line: they all
+     sat on top of each other in a half-visible extra row. */
+  grid-auto-rows: 0;
+  max-height: calc(var(--maxeventlines) * 32px);
+  clip-path: inset(0);
   align-content: start;
 }
 .CX3 .week .cellContainer { height: 100% !important; grid-template-rows: minmax(0, 1fr); }

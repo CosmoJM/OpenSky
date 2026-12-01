@@ -257,7 +257,16 @@ module.exports = async (page, h, app) => {
   S = settings(); sec = secrets();
   ok("other speakers: Find my speakers lists Home Assistant's speakers; Kitchen picked and saved (address + token only in secrets)",
     found.join() === "Attic,Kitchen" && JSON.stringify(S.music.speakers) === '["media_player.kitchen"]' && sec.homeassistant?.token === "ha-phone-token" && !JSON.stringify(S).includes("ha-phone-token"), { found, speakers: S.music.speakers });
-
+  // an address with a login or a key in it stays hidden
+  const SECRETS_FILE = path.join(OUT, "secrets.test.json"), before = fs.readFileSync(SECRETS_FILE, "utf8");
+  const leaked = [];
+  for (const u of ["http://me:hunter2@ha.local:8123", "http://ha.local:8123/?token=hunter2", "http://ha.local:8123/#hunter2"]) {
+    const x = JSON.parse(before); x.homeassistant.url = u; fs.writeFileSync(SECRETS_FILE, JSON.stringify(x));
+    const st = await phone.evaluate(() => fetch("/api/state").then((r) => r.text()));
+    if (st.includes("hunter2") || !st.includes("homeassistant.url")) leaked.push(u);
+  }
+  fs.writeFileSync(SECRETS_FILE, before);
+  ok("a Home Assistant address with a login or a key in it is never sent to the phone (only that it's set)", !leaked.length, leaked);
 
   // ---- Backup: nightly to a folder, time, how many, with passwords; then Back up now ----
   await until(() => phone.evaluate(() => !!document.querySelector("#backup .auto-backup select")));

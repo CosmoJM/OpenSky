@@ -69,13 +69,14 @@ function writeJson(file, data, mode) {
   if (mode) fs.chmodSync(file, mode);
 }
 
-// which secrets are set: their dotted paths only (values never leave the Pi)
-// Secrets that are only an address, not a credential: the phone page shows these instead of hiding them
+// Secrets that are only an address, not a credential: the phone page shows these instead of hiding them. An address
+// that carries a login or a key (http://user:password@…, ?token=…) stays hidden like any other secret.
 function shownSecrets(obj) {
   const u = obj && obj.homeassistant && obj.homeassistant.url;
-  return typeof u === "string" && u ? { "homeassistant.url": u } : {};
+  return typeof u === "string" && u && !/[@?#]/.test(u) ? { "homeassistant.url": u } : {};
 }
 
+// which secrets are set: their dotted paths only (values never leave the Pi, except shownSecrets)
 function secretPaths(obj, prefix = "", out = []) {
   for (const [k, v] of Object.entries(obj || {})) {
     if (k.startsWith("_")) continue;

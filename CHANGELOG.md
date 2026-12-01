@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.5 — 2026-12-01
+- **Busy days on Home show what's still to come.** A day with more events than fit used to show its first ones, even
+  when they were over. Finished events now only fill the places left, and Home catches up within a minute when one
+  ends. (#6)
+- Month view: the badge on a full day says "+4 more" instead of just "4" (#8, thanks @chelming), and the events it
+  counts no longer show through in a half-cut extra row.
+- Phone setup shows the Home Assistant address as you type it and after saving (#18, thanks @chelming). The token
+  stays hidden, and so does an address that has a login or a key in it.
+- The screen says "Tap Finish", like the phone's button (#9), and an empty Lists page points to phone setup instead of
+  a settings file (#16). Thanks @chelming.
+- Google Calendar setup: clearer steps, with the Branding page Google asks for before publishing (#11, thanks
+  @chelming).
+- A password or key changed twice in quick succession could leave the older one in use; the newest is now always used.
+
 ## 1.0.4 — 2026-10-27
 - **Phone setup: any color for a calendar or a list** — besides the palette chips, the phone's color picker or a
   typed color code (like #8cbfc4), the same as for the accent color.

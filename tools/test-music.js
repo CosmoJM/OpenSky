@@ -128,6 +128,13 @@ const mpris = (status, md, position = 61000000) => fs.writeFileSync(MPRIS, JSON.
   ok("23 every media player Home Assistant has (for phone setup), by name", JSON.stringify(all.map((x) => x.id)) === '["media_player.attic","media_player.kitchen"]', all);
   fs.writeFileSync(process.env.OPENSKY_SECRETS, JSON.stringify({ homeassistant: { url: `http://127.0.0.1:${ha.address().port}`, token: "wrong" } }));
   ok("24 a wrong token is explained; the speaker shows as unavailable", /refused the token/.test(await fails(() => music.listSpeakers())) && (await music.speakers(["media_player.kitchen"]))[0].available === false);
+  // two saves within the same moment: the second one counts (file times are coarse, so the first one used to stick)
+  const { secret } = require(path.join(__dirname, "..", "lib", "secrets.js")); let stale = 0;
+  for (let i = 0; i < 300; i++) {
+    fs.writeFileSync(process.env.OPENSKY_SECRETS, JSON.stringify({ homeassistant: { token: `old${i}` } })); secret("homeassistant.token");
+    fs.writeFileSync(process.env.OPENSKY_SECRETS, JSON.stringify({ homeassistant: { token: `new${i}` } })); if (secret("homeassistant.token") !== `new${i}`) stale++;
+  }
+  ok("24b a password saved twice in quick succession: the newest one is used", stale === 0, `${stale} of 300 stale`);
   ha.close();
   fs.writeFileSync(process.env.OPENSKY_SECRETS, "{}");
   ok("25 Home Assistant not set up → says so", /isn't set up/.test(await fails(() => music.listSpeakers())));
