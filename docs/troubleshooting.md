@@ -72,7 +72,10 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 - **"No Todoist project called …"**: the list's `project` (or its `name`) must match a Todoist project. Letter case doesn't matter.
 - **Home Assistant: "refused the token"** — make a new long-lived access token (HA → profile → Security) for
   `secrets.json → homeassistant.token`. **"didn't accept that"** — check the list's `entity` (e.g. `todo.shopping_list`).
-- **Todoist changes take a minute or two** to show on the screen (`refreshMinutes`). Changes made on the screen show at once.
+- **Mealie: "refused the API token"** — make a new one (Mealie → your profile → API Tokens) for `secrets.json → mealie.token`.
+  **"Can't reach Mealie"** — check `mealie.url` (`http://localhost:9925` when it runs on the Pi) and that Mealie is running
+  (`cd ~/mealie && docker compose ps`). **"No Mealie shopping list called …"** — make it in Mealie, or set the list's `shoppingList`.
+- **Todoist and Mealie changes take a minute or two** to show on the screen (`refreshMinutes`). Changes made on the screen show at once.
 
 ## Photos
 - Nothing shows: add photos from your phone (Settings → Set up from your phone → Photos), or put pictures in `~/Pictures`, or in a folder named `OpenSky` on a USB stick. JPEG, PNG and WebP work, and new photos are found within a few minutes.
