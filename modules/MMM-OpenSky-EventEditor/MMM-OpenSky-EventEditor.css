@@ -172,6 +172,28 @@
   transform: translateY(-1px);
 }
 
+/* "Count down to this": the event becomes a countdown in the header pill */
+.event-countdown-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 24px;
+  padding: 12px;
+  border: none;
+  border-radius: 12px;
+  background: var(--os-accent-tint, #fff4ef);
+  color: var(--os-accent-dark, #b4532f);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.event-countdown-btn svg { width: 22px; height: 22px; flex: none; }
+.event-countdown-btn.on { background: var(--os-accent, #e8663f); color: #fff; }
+.event-countdown-btn + .event-delete-btn { margin-top: 12px; }
+
 /* ========== EDIT/CREATE MODE ========== */
 .event-edit-container {
   padding: 32px;

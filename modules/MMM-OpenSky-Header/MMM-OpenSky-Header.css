@@ -89,6 +89,42 @@
 .hb-theme-thanksgiving{ --cd-bg:#fdf0e4; --cd-fg:#a3531c; --cd-solid:#c46a2b; }
 .hb-theme-birthday    { --cd-bg:#fff4ef; --cd-fg:#b4532f; --cd-solid:var(--os-accent-mid); }
 
+/* The pill takes taps (the row around it doesn't): tap = the countdown list, swipe = the next one */
+.hb-countdown{ pointer-events:auto; touch-action:pan-y; min-height:46px; box-sizing:border-box; cursor:pointer; overflow:hidden; }
+.hb-cd-slide{ display:inline-flex; align-items:center; gap:10px; }
+/* a new slide comes in from the side (a short transform: cheap even when the Pi draws without its GPU) */
+.hb-cd-in-right{ animation:hb-cd-in-r .35s ease-out; }
+.hb-cd-in-left { animation:hb-cd-in-l .35s ease-out; }
+@keyframes hb-cd-in-r{ from{ transform:translateX(36px); opacity:0; } to{ transform:none; opacity:1; } }
+@keyframes hb-cd-in-l{ from{ transform:translateX(-36px); opacity:0; } to{ transform:none; opacity:1; } }
+.hb-cd-dots{ display:inline-flex; gap:5px; margin-left:4px; }
+.hb-cd-dots i{ width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.25; }
+.hb-cd-dots i.on{ opacity:.85; }
+
+/* The countdown list (tap the pill): on <body> like the other popups */
+.hb-cdp-overlay{ position:fixed; inset:0; z-index:9999; /* like the other popups: below the keyboard and the toast */ display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.6); }
+.hb-cdp{ width:640px; max-width:calc(100vw - 80px); max-height:calc(100vh - 120px); overflow-y:auto; box-sizing:border-box; padding:28px 32px;
+  border-radius:24px; background:#fff; color:#1f2937; font-family:var(--hb-font); box-shadow:0 20px 50px rgba(0,0,0,.25); }
+.hb-cdp-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.hb-cdp-head h2{ margin:0; font-size:28px; font-weight:800; }
+.hb-cdp-x{ width:52px; height:52px; border:0; border-radius:50%; background:#f3f4f6; color:#4b5563; font-size:30px; line-height:1; }
+.hb-cdp-list{ display:flex; flex-direction:column; gap:10px; }
+.hb-cdp-row{ display:flex; align-items:center; gap:14px; min-height:64px; padding:8px 12px; border-radius:16px; background:#f9fafb; }
+.hb-cdp-ico{ display:inline-flex; width:42px; height:42px; flex:none; align-items:center; justify-content:center; border-radius:50%; background:#fff; }
+.hb-cdp-ico svg{ width:30px; height:30px; }
+.hb-cdp-text{ display:flex; flex-direction:column; min-width:0; flex:1; }
+.hb-cdp-name{ font-size:21px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hb-cdp-sub{ font-size:16px; color:#6b7280; }
+.hb-cdp-empty{ padding:18px 4px; font-size:19px; color:#6b7280; }
+.hb-cdp-note{ margin-top:14px; font-size:16px; color:#6b7280; }
+.hb-cdp-actions{ display:flex; justify-content:flex-end; gap:12px; margin-top:20px; }
+.hb-cdp-btn{ min-height:52px; padding:0 22px; border:0; border-radius:14px; background:#f3f4f6; color:#1f2937; font-size:18px; font-weight:700; white-space:nowrap; }
+.hb-cdp-primary{ background:var(--os-accent, #e8663f); color:#fff; }
+.hb-cdp-remove.sure{ background:#dc2626; color:#fff; }
+.hb-cdp-field{ display:flex; flex-direction:column; gap:6px; margin-bottom:16px; font-size:16px; font-weight:700; color:#4b5563; }
+.hb-cdp-input{ min-height:54px; padding:0 16px; border:2px solid #e5e7eb; border-radius:14px; font-size:20px; color:#1f2937; font-family:inherit; }
+.hb-cdp-input:focus{ outline:none; border-color:var(--os-accent, #e8663f); }
+
 /* Sports game-day pill (left of the countdown) */
 .hb-game{
   margin-left:auto;

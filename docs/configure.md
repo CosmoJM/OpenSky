@@ -123,6 +123,13 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
   - Holidays follow `calendar.holidays` (your country); `header.holidays: "none"` leaves them out of the pill.
   - `occasions`: your own yearly dates. `month` runs 1–12.
   - `birthdaysFromCalendar`: calendar events with "Birthday" or "Bday" in the title count as birthdays.
+- **Your own countdowns** (a trip, a wedding, the last day of school) are set on the screen, no editing needed:
+  - Tap an event on the calendar, then **Count down to this**. If the event moves, the countdown moves with it; if
+    it's deleted, the countdown goes too.
+  - Or tap the pill, then **+ Add a countdown** and give it a name and a date. **Settings → Countdowns** lists them too.
+  - With more than one, the pill shows the next holiday or birthday and each of your countdowns in turn, a few
+    seconds each (swipe it to move on). Tap it to see them all and remove one.
+  - A countdown goes away the day after its date. They're kept in `config/countdowns.json` and saved in backups.
 - `sports`: on game day, a pill shows your team's game, time and channel, then the live score.
   - Leagues: `nfl`, `college-football`, `nba`, `wnba`, `mens-college-basketball`, `mlb`, `nhl`, `mls`, `nwsl`, `epl`.
   - `team` is the short code shown on scoreboards (`NE`, `BOS`, `LAL`…). Leave it `""` for no sports pill.

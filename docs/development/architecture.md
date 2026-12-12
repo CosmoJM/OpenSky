@@ -34,7 +34,7 @@ opensky/
 | OpenSky module | From the reference build | Notes |
 |---|---|---|
 | MMM-OpenSky-Sidebar | MMM-SidebarNav | page list from settings; sleep/wake via the screen service |
-| MMM-OpenSky-Header | MMM-HeaderBar | family name, clock, weather provider, countdown + sports pills |
+| MMM-OpenSky-Header | MMM-HeaderBar | family name, clock, weather provider, countdown + sports pills; the family's own countdowns (`lib/countdowns.js` → `config/countdowns.json`, `OPENSKY_COUNTDOWNS`): `OPENSKY_COUNTDOWN_ADD` {name, date, event?} / `_REMOVE` {id} / `OPENSKY_COUNTDOWNS_OPEN`; one made from an event follows it by calendar + title (removed only when that calendar loaded and reaches past the date) |
 | MMM-OpenSky-Home | MMM-HomeDashboard | week tiles, lists card, photos card (providers), pickup icons |
 | MMM-OpenSky-CalendarNav / -CalendarHelper / -EventEditor | MMM-CalendarNav / -CalendarHelper / -CalendarEditor | month/week view uses MMM-CalendarExt3 (pinned + patch) |
 | MMM-OpenSky-Lists ✅ | MMM-Todoist / MMM-TaskEditor / MMM-TodoistQuickAdd | `lib/lists.js` providers: on-device (default, `config/lists.json`), Todoist (token in secrets.json); add / edit / check-off-with-Undo popups; broadcasts `OPENSKY_LISTS` |

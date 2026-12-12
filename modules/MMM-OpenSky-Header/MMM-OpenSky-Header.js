@@ -3,6 +3,11 @@
  * - Weather is fetched by the node helper (Open-Meteo by default, no key; OpenWeatherMap with a key from
  *   secrets.json) and shared with other modules as OPENSKY_WEATHER { current, daily, units }.
  * - Countdown: the next holiday (built-in "US" set or none) or your own dates, plus birthdays found in the calendar.
+ *   The family's own countdowns (config/countdowns.json, through the node helper) show too: with more than one, the
+ *   pill slides to the next every few seconds (a swipe moves it, a tap opens the list to add or remove one).
+ *   Notifications: OPENSKY_COUNTDOWN_ADD {name, date: "YYYY-MM-DD", event?: {calendar, title}} ·
+ *   OPENSKY_COUNTDOWN_REMOVE {id} · OPENSKY_COUNTDOWNS_OPEN {add?} → broadcasts OPENSKY_COUNTDOWNS [countdowns].
+ *   A countdown made from a calendar event follows it when it moves, and goes when it's deleted.
  * - Sports pill: today's game for one team from ESPN's public scoreboard (unofficial, can change). Off by default.
  */
 Module.register("MMM-OpenSky-Header", {
@@ -15,6 +20,7 @@ Module.register("MMM-OpenSky-Header", {
   },
 
   getStyles() { return ["MMM-OpenSky-Header.css"]; },
+  getScripts() { return ["modules/opensky-lib/client/opensky-client.js"]; },
 
   start() {
     this.now = new Date();
@@ -22,6 +28,13 @@ Module.register("MMM-OpenSky-Header", {
     this.wxId = null;
     this.game = null;
     if (this.config.sports && this.config.sports.team) this.pollGame();
+
+    // the family's own countdowns (from the node helper) and the pill's slides
+    this.countdowns = [];
+    this.cdIndex = 0;
+    this.cdCalStatus = {};
+    this.sendSocketNotification("OS_CD_INIT");
+    this._cdTimer = setInterval(() => this._cdStep(1), 6000);
 
     // clock
     this._timeTimer = setInterval(() => {
@@ -62,29 +75,189 @@ Module.register("MMM-OpenSky-Header", {
     const g = this.gameToday();
     if (g) row.appendChild(this._gamePill(g));
 
-    // Top-right: quiet countdown to the next big holiday or family birthday
-    const next = this._nextOccasion(this.now || new Date());
-    if (next) {
+    // Top-right: quiet countdown to the next big holiday or birthday, and the family's own countdowns (sliding)
+    this._pillEl = null;
+    const items = this._cdItems(this.now || new Date());
+    if (items.length) {
       const cd = document.createElement("div");
       cd.className = "hb-countdown";
-      // Holiday on the day: "Happy Halloween!"; birthday on the day: "Mom's Birthday · today"
-      const happy = next.days === 0 && !next.birthday;
-      const when = happy ? "" : next.days === 0 ? "today" : next.days === 1 ? "tomorrow" : `${next.days} days`;
-      cd.classList.add(`hb-theme-${next.key}`);
-      cd.innerHTML = `<span class="hb-cd-ico">${this._occasionIcon(next.key)}</span>`
-        + `<span class="hb-cd-name"></span>` + (when ? `<span class="hb-cd-when">${when}</span>` : "");
-      const greeting = { christmas: "Merry Christmas!", newyear: "Happy New Year!", memorial: "Memorial Day" }[next.key] || `Happy ${next.name}!`;
-      cd.querySelector(".hb-cd-name").textContent = happy ? greeting : next.name;
-      if (next.days === 0) cd.classList.add("hb-cd-today"); // not ".today": MMM-Todoist.css underlines every .today
+      this._pillEl = cd;
+      this._cdFill(cd, items, null);
+      this._cdTouch(cd);
       row.appendChild(cd);
     }
 
     return row;
   },
 
+  /* ---------- countdown pill: one slide per countdown ---------- */
+  // What the pill can show: every one of the family's countdowns, plus the next holiday or birthday, soonest first
+  _cdItems(now) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const own = (this.countdowns || []).map((c) => {
+      const [y, m, d] = c.date.split("-").map(Number);
+      const days = Math.round((new Date(y, m - 1, d) - today) / 86400000);
+      const key = /birthday|\bbday\b/i.test(c.name) ? "birthday" : this._holidayIcon(c.name);
+      return { key, name: c.name, days, own: true, id: c.id };
+    }).filter((c) => c.days >= 0);
+    const next = this._nextOccasion(now);
+    // (a countdown the family made for the same day as the holiday shows once)
+    if (next && !own.some((c) => c.days === next.days && c.name.toLowerCase() === next.name.toLowerCase())) own.push(next);
+    return own.sort((a, b) => a.days - b.days || (a.own ? -1 : 1));
+  },
+
+  // Put slide number this.cdIndex into the pill; dir 1 / -1 slides it in from the right / left
+  _cdFill(cd, items, dir) {
+    if (this.cdIndex >= items.length) this.cdIndex = 0;
+    const it = items[this.cdIndex];
+    // Holiday on the day: "Happy Halloween!"; birthday or your own countdown on the day: "Mom's Birthday · today"
+    const happy = it.days === 0 && !it.birthday && !it.own;
+    const when = happy ? "" : it.days === 0 ? "today" : it.days === 1 ? "tomorrow" : `${it.days} days`;
+    cd.className = `hb-countdown hb-theme-${it.key}${it.days === 0 ? " hb-cd-today" : ""}${items.length > 1 ? " hb-cd-many" : ""}`;   // not ".today": MMM-Todoist.css underlines every .today
+    cd.innerHTML = `<span class="hb-cd-slide${dir ? (dir > 0 ? " hb-cd-in-right" : " hb-cd-in-left") : ""}"><span class="hb-cd-ico">${this._occasionIcon(it.key)}</span>`
+      + `<span class="hb-cd-name"></span>${when ? `<span class="hb-cd-when">${when}</span>` : ""}</span>`
+      + (items.length > 1 ? `<span class="hb-cd-dots">${items.map((x, i) => `<i class="${i === this.cdIndex ? "on" : ""}"></i>`).join("")}</span>` : "");
+    const greeting = { christmas: "Merry Christmas!", newyear: "Happy New Year!", memorial: "Memorial Day" }[it.key] || `Happy ${it.name}!`;
+    cd.querySelector(".hb-cd-name").textContent = happy ? greeting : it.name;
+  },
+
+  // Next (1) or previous (-1) slide, in place: a slide every few seconds redraws only the pill
+  _cdStep(dir, byHand) {
+    const cd = this._pillEl;
+    if (!cd || !cd.isConnected || (this.cdPopup && !byHand)) return;
+    const items = this._cdItems(this.now || new Date());
+    if (items.length < 2) return;
+    this.cdIndex = (this.cdIndex + dir + items.length) % items.length;
+    this._cdFill(cd, items, dir);
+  },
+
+  // A swipe moves the slides; a tap opens the list
+  _cdTouch(cd) {
+    let x0 = null;
+    cd.addEventListener("pointerdown", (e) => { x0 = e.clientX; });
+    cd.addEventListener("pointerup", (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 40) {
+        this._cdStep(dx < 0 ? 1 : -1, true);
+        clearInterval(this._cdTimer);   // the finger chose: wait a full turn before sliding on
+        this._cdTimer = setInterval(() => this._cdStep(1), 6000);
+      } else this._cdOpen({});
+    });
+    cd.addEventListener("pointercancel", () => { x0 = null; });
+  },
+
+  /* ---------- the countdown list (tap the pill): add and remove ---------- */
+  _cdOpen({ add } = {}) {
+    this.cdPopup = { mode: add ? "add" : "list", confirm: null };
+    this._cdRender();
+  },
+
+  _cdClose() {
+    this.cdPopup = null;
+    this._cdRender();
+  },
+
+  _cdRender() {
+    if (!this.cdHost) {
+      this.cdHost = document.createElement("div");
+      this.cdHost.className = "hb-cdp-host";
+      document.body.appendChild(this.cdHost);
+    }
+    this.cdHost.innerHTML = "";
+    const P = this.cdPopup;
+    if (!P) return;
+    const esc = (s) => String(s).replace(/[&<>"']/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[x]));
+    const loc = (typeof config !== "undefined" && config.locale) || "en-US";
+    const overlay = document.createElement("div");
+    overlay.className = "hb-cdp-overlay";
+    // a tap outside closes it — only when the press started outside too
+    let pressedOutside = false;
+    overlay.addEventListener("pointerdown", (e) => { pressedOutside = e.target === overlay; });
+    overlay.addEventListener("click", (e) => { if (e.target === overlay && pressedOutside) this._cdClose(); });
+    const card = document.createElement("div");
+    card.className = "hb-cdp";
+    overlay.appendChild(card);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    if (P.mode === "list") {
+      const rows = this.countdowns.map((c) => {
+        const [y, m, d] = c.date.split("-").map(Number), day = new Date(y, m - 1, d);
+        const days = Math.round((day - today) / 86400000);
+        const when = days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+        const date = day.toLocaleDateString(loc, { weekday: "short", month: "short", day: "numeric", ...(y !== today.getFullYear() ? { year: "numeric" } : {}) });
+        const sure = P.confirm === c.id;
+        return `<div class="hb-cdp-row" data-id="${esc(c.id)}"><span class="hb-cdp-ico">${this._occasionIcon(/birthday|\bbday\b/i.test(c.name) ? "birthday" : this._holidayIcon(c.name))}</span>`
+          + `<span class="hb-cdp-text"><span class="hb-cdp-name">${esc(c.name)}</span><span class="hb-cdp-sub">${esc(date)} · ${when}${c.event ? ` · from ${esc(c.event.calendar)}` : ""}</span></span>`
+          + `<button class="hb-cdp-btn hb-cdp-remove${sure ? " sure" : ""}">${sure ? "Tap again to remove" : "Remove"}</button></div>`;
+      }).join("");
+      card.innerHTML = `<div class="hb-cdp-head"><h2>Countdowns</h2><button class="hb-cdp-x" aria-label="Close">×</button></div>`
+        + (rows ? `<div class="hb-cdp-list">${rows}</div>` : `<div class="hb-cdp-empty">No countdowns of your own yet.</div>`)
+        + `<div class="hb-cdp-note">Tap an event on the calendar to count down to it. Holidays and birthdays count down by themselves.</div>`
+        + `<div class="hb-cdp-actions"><button class="hb-cdp-btn hb-cdp-primary hb-cdp-add">+ Add a countdown</button></div>`;
+      card.querySelector(".hb-cdp-add").onclick = () => { this.cdPopup = { mode: "add" }; this._cdRender(); };
+      card.querySelectorAll(".hb-cdp-remove").forEach((b) => {
+        const id = b.closest(".hb-cdp-row").dataset.id;
+        b.onclick = () => {
+          if (this.cdPopup.confirm !== id) { this.cdPopup.confirm = id; return this._cdRender(); }
+          this.cdPopup.confirm = null;
+          this.sendSocketNotification("OS_CD_REMOVE", { id });
+        };
+      });
+    } else {
+      const min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      card.innerHTML = `<div class="hb-cdp-head"><h2>Add a countdown</h2><button class="hb-cdp-x" aria-label="Close">×</button></div>`
+        + `<label class="hb-cdp-field"><span>Name</span><input class="hb-cdp-input hb-cdp-name-in" maxlength="60" autocomplete="off" placeholder="e.g. Beach trip"></label>`
+        + `<label class="hb-cdp-field"><span>Date</span><input class="hb-cdp-input hb-cdp-date-in" type="date" min="${min}"></label>`
+        + `<div class="hb-cdp-actions"><button class="hb-cdp-btn hb-cdp-cancel">Cancel</button><button class="hb-cdp-btn hb-cdp-primary hb-cdp-save">Add</button></div>`;
+      card.querySelector(".hb-cdp-cancel").onclick = () => { this.cdPopup = { mode: "list", confirm: null }; this._cdRender(); };
+      card.querySelector(".hb-cdp-save").onclick = () => {
+        const name = card.querySelector(".hb-cdp-name-in").value.trim(), date = card.querySelector(".hb-cdp-date-in").value;
+        if (!name) return window.OpenSkyToast("Please give the countdown a name", "error");
+        if (!date) return window.OpenSkyToast("Please pick a date", "error");
+        this.cdPopup = { mode: "list", confirm: null, adding: true };
+        this.sendSocketNotification("OS_CD_ADD", { name, date });
+      };
+    }
+    card.querySelector(".hb-cdp-x").onclick = () => this._cdClose();
+    this.cdHost.appendChild(overlay);
+    if (P.mode === "add" && P.adding === undefined) setTimeout(() => { const i = card.querySelector(".hb-cdp-name-in"); if (i && i.isConnected) i.focus(); }, 50);
+  },
+
+  // A countdown made from a calendar event follows the event: moved → the countdown moves; deleted → it goes.
+  // Deleted only when that calendar loaded fine and its events reach past the countdown's day (a calendar that
+  // didn't load, or only shows the next few weeks, never takes a countdown away).
+  _cdFollow(events) {
+    const pad = (n) => String(n).padStart(2, "0");
+    const dayOf = (ms) => { const d = new Date(Number(ms)); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    const now = new Date(), today = dayOf(now.getTime());
+    this._cdSent = this._cdSent || new Set();   // asked once until the node helper answers (calendars broadcast often)
+    for (const c of this.countdowns) {
+      if (!c.event || this._cdSent.has(c.id)) continue;
+      const mine = events.filter((e) => e.calendarName === c.event.calendar);
+      const days = mine.filter((e) => (e.title || "").trim() === c.event.title).map((e) => dayOf(e.startDate)).filter((d) => d >= today);
+      if (days.length) {
+        if (days.includes(c.date)) continue;
+        const gap = (d) => Math.abs(new Date(d) - new Date(c.date));
+        const best = days.sort((a, b) => gap(a) - gap(b))[0];
+        this._cdSent.add(c.id);
+        this.sendSocketNotification("OS_CD_MOVE", { id: c.id, date: best });
+      } else if (this.cdCalStatus[c.event.calendar] === "ok" && mine.some((e) => dayOf(e.startDate) >= c.date)) {
+        this._cdSent.add(c.id);
+        this.sendSocketNotification("OS_CD_REMOVE", { id: c.id, gone: true });
+      }
+    }
+  },
+
   // Birthdays come from the calendar ("… Birthday" / "Bday" events), broadcast by the calendar module
   notificationReceived(n, payload) {
+    if (n === "OPENSKY_COUNTDOWN_ADD" && payload) return this.sendSocketNotification("OS_CD_ADD", payload);
+    if (n === "OPENSKY_COUNTDOWN_REMOVE" && payload) return this.sendSocketNotification("OS_CD_REMOVE", { id: payload.id, gone: !!payload.gone });
+    if (n === "OPENSKY_COUNTDOWNS_OPEN") return this._cdOpen(payload || {});
+    if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.cdPopup) return this._cdClose();
+    if (n === "OPENSKY_CALENDAR_STATUS" && payload) { this.cdCalStatus = payload; return; }
     if (n !== "CALENDAR_EVENTS" || !Array.isArray(payload)) return;
+    this._cdFollow(payload);
     // countdown.holidays "calendar" (countries other than the US): the next days of the Holidays calendar
     if (this.config.countdown.holidays === "calendar") {
       const hol = payload.filter((e) => e.calendarName === "Holidays" && e.fullDayEvent)
@@ -308,6 +481,7 @@ Module.register("MMM-OpenSky-Header", {
   stop() {
     clearInterval(this._timeTimer);
     clearInterval(this._wxTimer);
+    clearInterval(this._cdTimer);
     clearTimeout(this._wxRetry);
     clearTimeout(this._gameTimer);
   },
@@ -331,6 +505,16 @@ Module.register("MMM-OpenSky-Header", {
   },
 
   socketNotificationReceived(n, p) {
+    if (n === "OS_CD" && p) {
+      this.countdowns = Array.isArray(p.countdowns) ? p.countdowns : [];
+      this._cdSent = new Set();
+      if (p.error) window.OpenSkyToast(p.error, "error");
+      else if (p.message) window.OpenSkyToast(p.message, "success");
+      this.sendNotification("OPENSKY_COUNTDOWNS", this.countdowns);
+      this.updateDom(0);
+      if (this.cdPopup) this._cdRender();
+      return;
+    }
     if (n === "WEATHER_RESULT") {
       clearTimeout(this._wxRetry);
       if (!p || !p.ok) {

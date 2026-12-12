@@ -3,6 +3,8 @@
  *   (OpenWeatherMap's key comes from secrets.json, never from the page)
  * - GAME_FETCH {league, team, ymd} → GAME_RESULT {ok, event|null}: ESPN's public scoreboard. ESPN refuses requests
  *   from the page itself (browser origin) but not from the server.
+ * - Countdowns (lib/countdowns.js, config/countdowns.json): OS_CD_INIT · OS_CD_ADD {name, date, event?} ·
+ *   OS_CD_REMOVE {id} · OS_CD_MOVE {id, date} → OS_CD {countdowns, message?, error?} to every screen
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
@@ -11,6 +13,7 @@ const path = require("path");
 const lib = (f) => require(path.join(global.root_path, "modules", "opensky-lib", f));
 const { fetchWeather } = lib("weather.js");
 const { secret } = lib("secrets.js");
+const countdowns = lib("countdowns.js");
 
 // OpenSky league name → ESPN "sport/league" path
 const LEAGUES = {
@@ -20,7 +23,41 @@ const LEAGUES = {
 };
 
 module.exports = NodeHelper.create({
+  start() {
+    // past countdowns go the day after: look once an hour (and tell the screens if one went)
+    this.cdKey = null;
+    setInterval(() => { if (this.cdKey !== null) this.sendCountdowns(); }, 60 * 60 * 1000);
+  },
+
+  sendCountdowns(extra = {}) {
+    let list = [];
+    try { list = countdowns.list(); } catch (e) { extra = { error: `Couldn't read the countdowns: ${e.message}` }; }
+    const key = JSON.stringify(list);
+    if (key === this.cdKey && !extra.message && !extra.error && !extra.force) return;
+    this.cdKey = key;
+    this.sendSocketNotification("OS_CD", { countdowns: list, message: extra.message || null, error: extra.error || null });
+  },
+
+  countdown(n, p) {
+    try {
+      if (n === "OS_CD_ADD") {
+        const r = countdowns.add(p || {});
+        return this.sendCountdowns({ message: r.existed ? `Already counting down to ${r.countdown.name}` : `Counting down to ${r.countdown.name}` });
+      }
+      // (gone: its event was deleted from the calendar — the countdown goes quietly)
+      if (n === "OS_CD_REMOVE") { countdowns.remove(p && p.id); return this.sendCountdowns({ message: p && p.gone ? null : "Countdown removed", force: true }); }
+      if (n === "OS_CD_MOVE") { countdowns.move(p && p.id, p && p.date); return this.sendCountdowns(); }
+    } catch (e) {
+      if (p && p.gone) return this.sendCountdowns({ force: true });   // another screen tidied it first
+      // (no names in the log: they're the family's own words)
+      console.error(`[OpenSky] countdowns: ${n === "OS_CD_ADD" ? "couldn't add" : n === "OS_CD_REMOVE" ? "couldn't remove" : "couldn't move"} one: ${e.message}`);
+      return this.sendCountdowns({ error: e.message });
+    }
+  },
+
   async socketNotificationReceived(n, p) {
+    if (n === "OS_CD_INIT") return this.sendCountdowns({ force: true });
+    if (n === "OS_CD_ADD" || n === "OS_CD_REMOVE" || n === "OS_CD_MOVE") return this.countdown(n, p);
     if (n === "WEATHER_FETCH") {
       try {
         const w = await fetchWeather({ ...p, apiKey: secret("weather.openweathermap.apiKey") });
