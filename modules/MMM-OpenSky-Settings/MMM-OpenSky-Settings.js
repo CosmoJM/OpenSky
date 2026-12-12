@@ -26,6 +26,7 @@ Module.register("MMM-OpenSky-Settings", {
 
   notificationReceived(n, p) {
     if (n === "OPENSKY_COUNTDOWNS") { this.countdowns = Array.isArray(p) ? p : []; if (this.isOpen()) this.renderCountdowns(); return; }
+    if (n === "OPENSKY_COUNTDOWN_STYLE") { this.cdStyle = p || null; if (this.isOpen()) this.renderCountdowns(); return; }
     if (n === "OPENSKY_SETTINGS_OPEN") this.open();
     else if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.isOpen()) this.close();
     else if (n === "OPENSKY_SCREEN_SLEEP") this.sendSocketNotification("OS_SET_ASLEEP", !!p);
@@ -242,7 +243,21 @@ Module.register("MMM-OpenSky-Settings", {
           <button class="ost-btn ost-small ost-cd-remove${sure ? " ost-danger" : ""}">${sure ? "Tap again" : "Remove"}</button></div>`;
       }).join("") || `<div class="ost-note">None of your own yet.</div>`}
       <div class="ost-note">The pill at the top right counts down to them, with holidays and birthdays. Tap an event on the calendar to count down to it.</div>
-      <div class="ost-buttons"><button class="ost-btn ost-cd-add">+ Add a countdown</button></div>`;
+      <div class="ost-buttons"><button class="ost-btn ost-cd-add">+ Add a countdown</button></div>
+      ${this.cdStyle ? [
+        ["every", "Each one for", [[3, "3 sec"], [6, "6 sec"], [10, "10 sec"], [15, "15 sec"], [30, "30 sec"]]],
+        ["effect", "Effect", [["slide", "Slide"], ["fade", "Fade"], ["rise", "Rise"], ["zoom", "Zoom"], ["none", "None"]]],
+        ["effectSpeed", "Effect speed", [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]]]
+      ].map(([k, label, opts]) => `<div class="ost-row"><span class="ost-label">${label}</span><span class="ost-seg" data-cdstyle="${k}">${opts.map(([v, l]) =>
+        `<button data-v="${v}" class="${this.cdStyle[k] === v ? "on" : ""}">${l}</button>`).join("")}</span></div>`).join("")
+        + `<div class="ost-note">How the pill moves on when there's more than one to count down to. The pill shows each change right away.</div>` : ""}`;
+    box.querySelectorAll("[data-cdstyle]").forEach((seg) => seg.querySelectorAll("button").forEach((b) => {
+      b.onclick = () => {
+        const k = seg.dataset.cdstyle, v = k === "every" ? Number(b.dataset.v) : b.dataset.v;
+        seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));   // shows at once; the header saves it
+        this.sendNotification("OPENSKY_COUNTDOWN_STYLE_SET", { [k]: v });
+      };
+    }));
     box.querySelectorAll(".ost-cd-remove").forEach((b) => {
       const id = b.closest(".ost-cd-row").dataset.id;
       b.onclick = () => {

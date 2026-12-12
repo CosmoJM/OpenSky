@@ -129,6 +129,8 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
   - Or tap the pill, then **+ Add a countdown** and give it a name and a date. **Settings → Countdowns** lists them too.
   - With more than one, the pill shows the next holiday or birthday and each of your countdowns in turn, a few
     seconds each (swipe it to move on). Tap it to see them all and remove one.
+  - **Settings → Countdowns** also picks how the pill moves on: how long each one shows (3–30 seconds, 6 to start
+    with), the effect (slide, fade, rise, zoom or none) and how fast the effect is. The pill shows a change right away.
   - A countdown goes away the day after its date. They're kept in `config/countdowns.json` and saved in backups.
 - `sports`: on game day, a pill shows your team's game, time and channel, then the live score.
   - Leagues: `nfl`, `college-football`, `nba`, `wnba`, `mens-college-basketball`, `mlb`, `nhl`, `mls`, `nwsl`, `epl`.

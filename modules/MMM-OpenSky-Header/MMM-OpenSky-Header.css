@@ -92,11 +92,21 @@
 /* The pill takes taps (the row around it doesn't): tap = the countdown list, swipe = the next one */
 .hb-countdown{ pointer-events:auto; touch-action:pan-y; min-height:46px; box-sizing:border-box; cursor:pointer; overflow:hidden; }
 .hb-cd-slide{ display:inline-flex; align-items:center; gap:10px; }
-/* a new slide comes in from the side (a short transform: cheap even when the Pi draws without its GPU) */
-.hb-cd-in-right{ animation:hb-cd-in-r .35s ease-out; }
-.hb-cd-in-left { animation:hb-cd-in-l .35s ease-out; }
+/* how a new one comes in (Settings → Countdowns: effect + speed in --hb-cd-dur). Short transforms and opacity only:
+   cheap even when the Pi draws without its GPU */
+.hb-cd-slide[class*="hb-cd-fx-"]{ animation-duration:var(--hb-cd-dur, .4s); animation-timing-function:ease-out; }
+.hb-cd-fx-slide.hb-cd-next{ animation-name:hb-cd-in-r; }
+.hb-cd-fx-slide.hb-cd-prev{ animation-name:hb-cd-in-l; }
+.hb-cd-fx-fade { animation-name:hb-cd-fade; }
+.hb-cd-fx-rise.hb-cd-next{ animation-name:hb-cd-rise; }
+.hb-cd-fx-rise.hb-cd-prev{ animation-name:hb-cd-drop; }
+.hb-cd-fx-zoom { animation-name:hb-cd-zoom; }
 @keyframes hb-cd-in-r{ from{ transform:translateX(36px); opacity:0; } to{ transform:none; opacity:1; } }
 @keyframes hb-cd-in-l{ from{ transform:translateX(-36px); opacity:0; } to{ transform:none; opacity:1; } }
+@keyframes hb-cd-fade{ from{ opacity:0; } to{ opacity:1; } }
+@keyframes hb-cd-rise{ from{ transform:translateY(28px); opacity:0; } to{ transform:none; opacity:1; } }
+@keyframes hb-cd-drop{ from{ transform:translateY(-28px); opacity:0; } to{ transform:none; opacity:1; } }
+@keyframes hb-cd-zoom{ from{ transform:scale(.6); opacity:0; } to{ transform:none; opacity:1; } }
 .hb-cd-dots{ display:inline-flex; gap:5px; margin-left:4px; }
 .hb-cd-dots i{ width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.25; }
 .hb-cd-dots i.on{ opacity:.85; }

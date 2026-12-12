@@ -7,6 +7,8 @@
  *   pill slides to the next every few seconds (a swipe moves it, a tap opens the list to add or remove one).
  *   Notifications: OPENSKY_COUNTDOWN_ADD {name, date: "YYYY-MM-DD", event?: {calendar, title}} ·
  *   OPENSKY_COUNTDOWN_REMOVE {id} · OPENSKY_COUNTDOWNS_OPEN {add?} → broadcasts OPENSKY_COUNTDOWNS [countdowns].
+ *   How it moves on (Settings → Countdowns): OPENSKY_COUNTDOWN_STYLE_SET {every?: seconds, effect?: slide|fade|rise|
+ *   zoom|none, effectSpeed?: fast|normal|slow} → broadcasts OPENSKY_COUNTDOWN_STYLE {every, effect, effectSpeed}.
  *   A countdown made from a calendar event follows it when it moves, and goes when it's deleted.
  * - Sports pill: today's game for one team from ESPN's public scoreboard (unofficial, can change). Off by default.
  */
@@ -33,8 +35,9 @@ Module.register("MMM-OpenSky-Header", {
     this.countdowns = [];
     this.cdIndex = 0;
     this.cdCalStatus = {};
+    this.cdStyle = { every: 6, effect: "slide", effectSpeed: "normal" };   // Settings → Countdowns (countdowns.json)
     this.sendSocketNotification("OS_CD_INIT");
-    this._cdTimer = setInterval(() => this._cdStep(1), 6000);
+    this._cdRestartTimer();
 
     // clock
     this._timeTimer = setInterval(() => {
@@ -114,7 +117,9 @@ Module.register("MMM-OpenSky-Header", {
     const happy = it.days === 0 && !it.birthday && !it.own;
     const when = happy ? "" : it.days === 0 ? "today" : it.days === 1 ? "tomorrow" : `${it.days} days`;
     cd.className = `hb-countdown hb-theme-${it.key}${it.days === 0 ? " hb-cd-today" : ""}${items.length > 1 ? " hb-cd-many" : ""}`;   // not ".today": MMM-Todoist.css underlines every .today
-    cd.innerHTML = `<span class="hb-cd-slide${dir ? (dir > 0 ? " hb-cd-in-right" : " hb-cd-in-left") : ""}"><span class="hb-cd-ico">${this._occasionIcon(it.key)}</span>`
+    const S = this.cdStyle;
+    cd.style.setProperty("--hb-cd-dur", `${{ fast: 0.2, normal: 0.4, slow: 0.9 }[S.effectSpeed] || 0.4}s`);
+    cd.innerHTML = `<span class="hb-cd-slide${dir && S.effect !== "none" ? ` hb-cd-fx-${S.effect} hb-cd-${dir > 0 ? "next" : "prev"}` : ""}"><span class="hb-cd-ico">${this._occasionIcon(it.key)}</span>`
       + `<span class="hb-cd-name"></span>${when ? `<span class="hb-cd-when">${when}</span>` : ""}</span>`
       + (items.length > 1 ? `<span class="hb-cd-dots">${items.map((x, i) => `<i class="${i === this.cdIndex ? "on" : ""}"></i>`).join("")}</span>` : "");
     const greeting = { christmas: "Merry Christmas!", newyear: "Happy New Year!", memorial: "Memorial Day" }[it.key] || `Happy ${it.name}!`;
@@ -131,6 +136,11 @@ Module.register("MMM-OpenSky-Header", {
     this._cdFill(cd, items, dir);
   },
 
+  _cdRestartTimer() {
+    clearInterval(this._cdTimer);
+    this._cdTimer = setInterval(() => this._cdStep(1), (Number(this.cdStyle.every) || 6) * 1000);
+  },
+
   // A swipe moves the slides; a tap opens the list
   _cdTouch(cd) {
     let x0 = null;
@@ -141,8 +151,7 @@ Module.register("MMM-OpenSky-Header", {
       x0 = null;
       if (Math.abs(dx) > 40) {
         this._cdStep(dx < 0 ? 1 : -1, true);
-        clearInterval(this._cdTimer);   // the finger chose: wait a full turn before sliding on
-        this._cdTimer = setInterval(() => this._cdStep(1), 6000);
+        this._cdRestartTimer();   // the finger chose: wait a full turn before moving on
       } else this._cdOpen({});
     });
     cd.addEventListener("pointercancel", () => { x0 = null; });
@@ -254,6 +263,7 @@ Module.register("MMM-OpenSky-Header", {
     if (n === "OPENSKY_COUNTDOWN_ADD" && payload) return this.sendSocketNotification("OS_CD_ADD", payload);
     if (n === "OPENSKY_COUNTDOWN_REMOVE" && payload) return this.sendSocketNotification("OS_CD_REMOVE", { id: payload.id, gone: !!payload.gone });
     if (n === "OPENSKY_COUNTDOWNS_OPEN") return this._cdOpen(payload || {});
+    if (n === "OPENSKY_COUNTDOWN_STYLE_SET" && payload) return this.sendSocketNotification("OS_CD_STYLE", payload);
     if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.cdPopup) return this._cdClose();
     if (n === "OPENSKY_CALENDAR_STATUS" && payload) { this.cdCalStatus = payload; return; }
     if (n !== "CALENDAR_EVENTS" || !Array.isArray(payload)) return;
@@ -507,6 +517,14 @@ Module.register("MMM-OpenSky-Header", {
   socketNotificationReceived(n, p) {
     if (n === "OS_CD" && p) {
       this.countdowns = Array.isArray(p.countdowns) ? p.countdowns : [];
+      if (p.style && JSON.stringify(p.style) !== JSON.stringify(this.cdStyle)) {
+        const first = !this._cdStyleSeen;
+        this.cdStyle = { ...this.cdStyle, ...p.style };
+        this._cdRestartTimer();
+        if (!first) setTimeout(() => this._cdStep(1, true), 50);   // changed in Settings: show it once right away
+      }
+      this._cdStyleSeen = true;
+      this.sendNotification("OPENSKY_COUNTDOWN_STYLE", this.cdStyle);
       this._cdSent = new Set();
       if (p.error) window.OpenSkyToast(p.error, "error");
       else if (p.message) window.OpenSkyToast(p.message, "success");

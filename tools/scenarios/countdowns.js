@@ -105,6 +105,31 @@ module.exports = async (page, h) => {
   await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Sidebar")[0].sendNotification("OPENSKY_SETTINGS_OPEN"));
   await until(() => page.evaluate(() => !!document.querySelector(".ost-cd-row")));
   const row = await page.evaluate(() => document.querySelector(".ost-cd-row").textContent.replace(/\s+/g, " ").trim());
+
+  // how the pill moves on: effect, its speed, seconds on each — saved, shown at once, and timed as chosen
+  const styleFile = () => { try { return JSON.parse(fs.readFileSync(FILE, "utf8")).style || {}; } catch (e) { return {}; } };
+  const segBtn = (k, v) => page.evaluate(([k, v]) => document.querySelector(`[data-cdstyle="${k}"] button[data-v="${v}"]`).click(), [k, v]);
+  const defaultsShown = await page.evaluate(() => [...document.querySelectorAll("[data-cdstyle] button.on")].map((b) => b.textContent));
+  await segBtn("effect", "zoom");
+  await until(() => styleFile().effect === "zoom");
+  const previewed = await until(() => page.evaluate(() => !!document.querySelector(".hb-countdown .hb-cd-fx-zoom")), 20);
+  await segBtn("effectSpeed", "slow");
+  await until(() => styleFile().effectSpeed === "slow");
+  await until(() => page.evaluate(() => getComputedStyle(document.querySelector(".hb-countdown")).getPropertyValue("--hb-cd-dur").trim() === "0.9s"), 20);
+  const dur = await page.evaluate(() => getComputedStyle(document.querySelector(".hb-countdown")).getPropertyValue("--hb-cd-dur").trim());
+  await segBtn("every", "3");
+  await until(() => styleFile().every === 3);
+  await h.shot("countdown-style");
+  await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Sidebar")[0].sendNotification("OPENSKY_IDLE_RESET"));
+  await h.sleep(500);
+  const names3 = new Set();
+  for (let i = 0; i < 18; i++) { names3.add((await pill()).name); await h.sleep(250); }   // 4.5 s: at least one turn at 3 s
+  ok("Settings → Countdowns: effect, effect speed and seconds — saved, previewed on the pill, and used",
+    JSON.stringify(defaultsShown) === '["6 sec","Slide","Normal"]' && previewed && dur === "0.9s" &&
+    JSON.stringify(styleFile()) === '{"every":3,"effect":"zoom","effectSpeed":"slow"}' && names3.size === 2,
+    { defaultsShown, previewed, dur, style: styleFile(), names3: [...names3] });
+  await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Sidebar")[0].sendNotification("OPENSKY_SETTINGS_OPEN"));
+  await until(() => page.evaluate(() => !!document.querySelector(".ost-cd-row")));
   await page.evaluate(() => document.querySelector(".ost-cd-remove").click());
   await page.evaluate(() => document.querySelector(".ost-cd-remove").click());
   await until(() => saved().length === 0);

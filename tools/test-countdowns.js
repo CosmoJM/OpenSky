@@ -36,6 +36,18 @@ ok("7 a countdown goes the day after its date (and the file is tidied)", cd.list
   JSON.parse(fs.readFileSync(process.env.OPENSKY_COUNTDOWNS, "utf8")).countdowns.length === 1);
 for (let i = 0; cd.list(now).length < cd.MAX; i++) cd.add({ name: `Day ${i}`, date: "2027-06-01" }, now);
 ok("8 at most 30: the next one is refused with what to do", /remove one first/.test(fails(() => cd.add({ name: "One more", date: "2027-06-02" }, now))));
+ok("11 the pill's style: 6 s, slide, normal until changed", JSON.stringify(cd.style()) === '{"every":6,"effect":"slide","effectSpeed":"normal"}', cd.style());
+const before = cd.list(now).length;
+cd.setStyle({ every: 15, effect: "fade" });
+cd.setStyle({ effectSpeed: "slow" });
+ok("12 style changes are saved together and the countdowns stay", JSON.stringify(cd.style()) === '{"every":15,"effect":"fade","effectSpeed":"slow"}' && cd.list(now).length === before);
+cd.remove(cd.list(now)[0].id);
+ok("13 an unknown choice is refused (nothing changes); removing a countdown keeps the style",
+  /isn't available/.test(fails(() => cd.setStyle({ every: 7 }))) && /isn't available/.test(fails(() => cd.setStyle({ effect: "spin" }))) && cd.style().every === 15 && cd.style().effect === "fade");
+const f = JSON.parse(fs.readFileSync(process.env.OPENSKY_COUNTDOWNS, "utf8"));
+f.style = { every: "fast", effect: 3 };
+fs.writeFileSync(process.env.OPENSKY_COUNTDOWNS, JSON.stringify(f));
+ok("14 a bad hand edit of the style falls back to the defaults", JSON.stringify(cd.style()) === '{"every":6,"effect":"slide","effectSpeed":"normal"}', cd.style());
 fs.writeFileSync(process.env.OPENSKY_COUNTDOWNS, "{ broken");
 const errs = []; const orig = console.error; console.error = (...a) => errs.push(a.join(" "));
 const empty = cd.list(now);
