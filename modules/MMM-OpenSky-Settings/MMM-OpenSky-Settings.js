@@ -25,6 +25,8 @@ Module.register("MMM-OpenSky-Settings", {
   getDom() { return document.createElement("div"); },
 
   notificationReceived(n, p) {
+    if (n === "OPENSKY_COUNTDOWNS") { this.countdowns = Array.isArray(p) ? p : []; if (this.isOpen()) this.renderCountdowns(); return; }
+    if (n === "OPENSKY_COUNTDOWN_STYLE") { this.cdStyle = p || null; if (this.isOpen()) this.renderCountdowns(); return; }
     if (n === "OPENSKY_SETTINGS_OPEN") this.open();
     else if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.isOpen()) this.close();
     else if (n === "OPENSKY_SCREEN_SLEEP") this.sendSocketNotification("OS_SET_ASLEEP", !!p);
@@ -187,6 +189,7 @@ Module.register("MMM-OpenSky-Settings", {
               <div class="ost-row"><span class="ost-label">Volume</span>${this.slider("volume", st.audio.volume, 0, 100)}<button class="ost-btn ost-test">Test</button></div>
               <div class="ost-note"></div>` : `<div class="ost-note">No speaker found. Plug one in (USB, HDMI or the headphone socket) and restart OpenSky.</div>`}
           </section>
+          <section class="ost-section ost-cd"></section>
           <div class="ost-prefs"></div>
           <section class="ost-section">
             <h3>System</h3>
@@ -220,7 +223,50 @@ Module.register("MMM-OpenSky-Settings", {
     if (test) test.onclick = () => this.sendNotification("TIMER_TEST_CHIME");
     this.panel.querySelectorAll("[data-act]").forEach((b) => { b.onclick = () => this.system(b); });
     this.renderStatus();
+    this.renderCountdowns();
     this.renderPrefs();
+  },
+
+  /* ---------------- countdowns (kept by the header: MMM-OpenSky-Header) ---------------- */
+  renderCountdowns() {
+    const box = this.panel && this.panel.querySelector(".ost-cd");
+    if (!box) return;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const loc = config.locale || "en-US", today = new Date(); today.setHours(0, 0, 0, 0);
+    const list = this.countdowns || [];
+    box.innerHTML = `<h3>Countdowns</h3>
+      ${list.map((c) => {
+        const [y, m, d] = c.date.split("-").map(Number), day = new Date(y, m - 1, d), days = Math.round((day - today) / 86400000);
+        const sure = this.cdConfirm === c.id;
+        return `<div class="ost-row ost-cd-row" data-id="${esc(c.id)}"><span class="ost-label">${esc(c.name)}</span>
+          <span class="ost-note ost-cd-when">${esc(day.toLocaleDateString(loc, { month: "short", day: "numeric" }))} · ${days === 0 ? "today" : days === 1 ? "tomorrow" : `${days} days`}</span>
+          <button class="ost-btn ost-small ost-cd-remove${sure ? " ost-danger" : ""}">${sure ? "Tap again" : "Remove"}</button></div>`;
+      }).join("") || `<div class="ost-note">None of your own yet.</div>`}
+      <div class="ost-note">The pill at the top right counts down to them, with holidays and birthdays. Tap an event on the calendar to count down to it.</div>
+      <div class="ost-buttons"><button class="ost-btn ost-cd-add">+ Add a countdown</button></div>
+      ${this.cdStyle ? [
+        ["every", "Each one for", [[3, "3 sec"], [6, "6 sec"], [10, "10 sec"], [15, "15 sec"], [30, "30 sec"]]],
+        ["effect", "Effect", [["slide", "Slide"], ["fade", "Fade"], ["rise", "Rise"], ["zoom", "Zoom"], ["none", "None"]]],
+        ["effectSpeed", "Effect speed", [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]]]
+      ].map(([k, label, opts]) => `<div class="ost-row"><span class="ost-label">${label}</span><span class="ost-seg" data-cdstyle="${k}">${opts.map(([v, l]) =>
+        `<button data-v="${v}" class="${this.cdStyle[k] === v ? "on" : ""}">${l}</button>`).join("")}</span></div>`).join("")
+        + `<div class="ost-note">How the pill moves on when there's more than one to count down to. The pill shows each change right away.</div>` : ""}`;
+    box.querySelectorAll("[data-cdstyle]").forEach((seg) => seg.querySelectorAll("button").forEach((b) => {
+      b.onclick = () => {
+        const k = seg.dataset.cdstyle, v = k === "every" ? Number(b.dataset.v) : b.dataset.v;
+        seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));   // shows at once; the header saves it
+        this.sendNotification("OPENSKY_COUNTDOWN_STYLE_SET", { [k]: v });
+      };
+    }));
+    box.querySelectorAll(".ost-cd-remove").forEach((b) => {
+      const id = b.closest(".ost-cd-row").dataset.id;
+      b.onclick = () => {
+        if (this.cdConfirm !== id) { this.cdConfirm = id; return this.renderCountdowns(); }
+        this.cdConfirm = null;
+        this.sendNotification("OPENSKY_COUNTDOWN_REMOVE", { id });
+      };
+    });
+    box.querySelector(".ost-cd-add").onclick = () => { this.close(); this.sendNotification("OPENSKY_COUNTDOWNS_OPEN", { add: true }); };
   },
 
   /* ---------------- pages, look & extras, backups (also on the phone page) ---------------- */

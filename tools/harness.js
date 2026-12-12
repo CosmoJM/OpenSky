@@ -27,6 +27,9 @@ fs.rmSync(DEVICE, { force: true });
 // phone setup: the first-run welcome card was already seen (the setup scenario shows it on purpose)
 const WELCOME = path.join(OUT, "welcomed.test");
 fs.writeFileSync(WELCOME, "test\n");
+// the family's own countdowns (header pill), none at the start of each run
+const COUNTDOWNS = path.join(OUT, "countdowns.test.json");
+fs.rmSync(COUNTDOWNS, { force: true });
 // word game board + stats, fresh each run
 const WORDGAME = path.join(OUT, "wordgame.test.json");
 fs.rmSync(WORDGAME, { force: true });
@@ -77,6 +80,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       OPENSKY_LOCAL_CALENDAR: LOCAL_CAL,
       OPENSKY_LOCAL_LISTS: LOCAL_LISTS,
       OPENSKY_DEVICE_SETTINGS: DEVICE,
+      OPENSKY_COUNTDOWNS: COUNTDOWNS,
       OPENSKY_WORDGAME: WORDGAME,
       OPENSKY_SETUP_PORT: "8091",
       OPENSKY_WELCOME_FILE: WELCOME,

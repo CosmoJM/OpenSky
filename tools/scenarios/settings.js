@@ -16,7 +16,7 @@ module.exports = async (page, h) => {
   await until(open);
   await until(async () => page.evaluate(() => !!document.querySelector(".ost-prefs .ost-section")));
   const secs = await page.evaluate(() => [...document.querySelectorAll(".ost-section h3")].map((x) => x.textContent));
-  ok("panel opens with Screen / Sleep / Sound / Pages / Look & extras / Backups / System", JSON.stringify(secs) === JSON.stringify(["Screen", "Sleep at night", "Sound", "Pages", "Look & extras", "Backups", "System"]), secs);
+  ok("panel opens with Screen / Sleep / Sound / Countdowns / Pages / Look & extras / Backups / System", JSON.stringify(secs) === JSON.stringify(["Screen", "Sleep at night", "Sound", "Countdowns", "Pages", "Look & extras", "Backups", "System"]), secs);
   ok("brightness method explained (no hardware here → dims the picture)", await page.evaluate(() => /Dims the picture/.test(document.querySelector(".ost-note").textContent)));
 
   await slide("brightness", 40);

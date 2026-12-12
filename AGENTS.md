@@ -24,7 +24,7 @@ MagicMirror². This file is the entry point; read it first, then the docs it poi
 ## Where things are on an installed Pi
 | What | Where |
 |---|---|
-| The user's settings + data (back this up) | `~/OpenSky/config/`: `opensky.json`, `secrets.json` (chmod 600), `device.json` (Settings panel), `local-calendar.json`, `lists.json`, `calendar-cache/` |
+| The user's settings + data (back this up) | `~/OpenSky/config/`: `opensky.json`, `secrets.json` (chmod 600), `device.json` (Settings panel), `countdowns.json` (the family's own countdowns), `local-calendar.json`, `lists.json`, `calendar-cache/` |
 | Runtime (re-creatable by `./install.sh`) | `~/.local/share/opensky/`: `MagicMirror/` (pinned tag, OpenSky linked in by `tools/link-mm.sh`), `node/` (only if the system Node is too old), `venv/` |
 | Services | systemd **user** units `opensky.service` (Electron) + `opensky-calendar.service` (CalDAV helper); started by `~/.config/autostart/opensky.desktop` |
 | Commands | `opensky status · logs · check · restart · edit · secrets · update` (`tools/opensky`) |

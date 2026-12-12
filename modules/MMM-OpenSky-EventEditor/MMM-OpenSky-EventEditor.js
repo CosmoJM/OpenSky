@@ -5,6 +5,7 @@
  *   type "local"  — the on-device calendar (no account; shown again at once)
  *   type "caldav" — iCloud / Fastmail / Nextcloud… through OpenSky's calendar service on the Pi
  * Events of other calendars (links) are read-only: no Edit / Delete buttons.
+ * Any event still to come can become a countdown in the header ("Count down to this"; MMM-OpenSky-Header keeps them).
  */
 Module.register("MMM-OpenSky-EventEditor", {
   defaults: {
@@ -21,6 +22,7 @@ Module.register("MMM-OpenSky-EventEditor", {
     this.selectedDate = null;
     this.busy = false;
     this.pending = new Map();   // request id → resolve
+    this.countdowns = [];       // the header's countdowns (OPENSKY_COUNTDOWNS), to show "Counting down" on an event
     this.sendSocketNotification("OS_EV_INIT", { editable: this.config.editable, servicePort: this.config.servicePort });
   },
 
@@ -47,6 +49,11 @@ Module.register("MMM-OpenSky-EventEditor", {
   },
 
   notificationReceived(notification, payload) {
+    if (notification === "OPENSKY_COUNTDOWNS") {
+      this.countdowns = Array.isArray(payload) ? payload : [];
+      if (this.mode === "view") this.render();
+      return;
+    }
     if (notification === "OPENSKY_IDLE_RESET") {
       if (this.mode && !this.busy) this.closeModal(); // nobody touched it for a while (MMM-OpenSky-Sidebar)
       return;
@@ -149,6 +156,9 @@ Module.register("MMM-OpenSky-EventEditor", {
     details.appendChild(this.createDetailRow(this.getCalendarIcon(), ev.calendarName || "Calendar"));
     container.appendChild(details);
 
+    const cd = this.createCountdownButton(ev);
+    if (cd) container.appendChild(cd);
+
     if (editable) {
       const deleteBtn = document.createElement("button");
       deleteBtn.className = "event-delete-btn";
@@ -157,6 +167,24 @@ Module.register("MMM-OpenSky-EventEditor", {
       container.appendChild(deleteBtn);
     }
     return container;
+  },
+
+  // "Count down to this" for an event still to come; once it's a countdown, the same button stops it
+  createCountdownButton(ev) {
+    const day = this.formatDate(Number(ev.startDate));
+    if (!ev.title || !day || day < this.formatDate(new Date())) return null;
+    const title = String(ev.title).trim(), calendar = ev.calendarName || "";
+    const mine = this.countdowns.find((c) => c.date === day && c.event && c.event.calendar === calendar && c.event.title === title);
+    const btn = document.createElement("button");
+    btn.className = `event-countdown-btn${mine ? " on" : ""}`;
+    btn.innerHTML = `${this.getHourglassIcon()}<span></span>`;
+    btn.querySelector("span").textContent = mine ? "Counting down · tap to stop" : "Count down to this";
+    btn.onclick = () => {
+      btn.disabled = true;
+      if (mine) this.sendNotification("OPENSKY_COUNTDOWN_REMOVE", { id: mine.id });
+      else this.sendNotification("OPENSKY_COUNTDOWN_ADD", { name: title, date: day, event: calendar ? { calendar, title } : undefined });
+    };
+    return btn;
   },
 
   createDayMode() {
@@ -418,10 +446,11 @@ Module.register("MMM-OpenSky-EventEditor", {
       this.showNotification(successMessage, "success");
       // a linked calendar is fetched again now; the on-device calendar shows the change by itself
       if ((this.editableCal(calendar) || {}).type !== "local") this.sendNotification("OPENSKY_CALENDAR_REFETCH", { name: calendar });
-    } else {
-      if (button) { button.textContent = label; button.disabled = false; }
-      this.showNotification(r.error || "Something went wrong", "error");
+      return true;
     }
+    if (button) { button.textContent = label; button.disabled = false; }
+    this.showNotification(r.error || "Something went wrong", "error");
+    return false;
   },
 
   saveEvent(button) {
@@ -435,8 +464,13 @@ Module.register("MMM-OpenSky-EventEditor", {
     if (formData) this.send("create", calendar, null, formData, button, "Adding…", "Event added");
   },
 
-  deleteEvent(button) {
-    this.send("delete", this.currentEvent.calendarName, this.originalRef(), null, button, "Deleting…", "Event deleted");
+  async deleteEvent(button) {
+    const ev = this.currentEvent, day = this.formatDate(Number(ev.startDate)), title = String(ev.title || "").trim();
+    const cd = this.countdowns.find((c) => c.date === day && c.event && c.event.calendar === ev.calendarName && c.event.title === title);
+    // its countdown goes with it (gone: quietly, the toast says "Event deleted")
+    if (await this.send("delete", ev.calendarName, this.originalRef(), null, button, "Deleting…", "Event deleted") && cd) {
+      this.sendNotification("OPENSKY_COUNTDOWN_REMOVE", { id: cd.id, gone: true });
+    }
   },
 
   getFormData() {
@@ -550,6 +584,12 @@ Module.register("MMM-OpenSky-EventEditor", {
       <line x1="16" y1="13" x2="8" y2="13"></line>
       <line x1="16" y1="17" x2="8" y2="17"></line>
       <polyline points="10 9 9 9 8 9"></polyline>
+    </svg>`;
+  },
+
+  getHourglassIcon() {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4"></path>
     </svg>`;
   },
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Your own countdowns**: tap an event on the calendar and choose *Count down to this*, or tap the countdown pill and
+  add one with a name and a date. With more than one, the pill takes turns (swipe it to move on); tap it to see them
+  all and remove one. A countdown made from an event follows it if it moves, and goes if it's deleted. Also in
+  Settings → Countdowns, and kept in backups. Settings → Countdowns also sets how long each one shows and how the
+  pill moves on (slide, fade, rise, zoom or none; fast, normal or slow).
+
 ## 1.1.0 — 2026-12-01
 - **Add photos to the slideshow from your phone** (#22, thanks @chelming): in phone setup → Photos, tap *Add photos
   from this phone* and pick one or many (JPEG, PNG or WebP, up to 40 MB each). Tap a photo there to delete it; it asks
