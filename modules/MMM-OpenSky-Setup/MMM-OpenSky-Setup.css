@@ -7,8 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(17, 24, 39, .55);
-  backdrop-filter: blur(6px);
+  background: rgba(17, 24, 39, .65);   /* plain dim: a backdrop blur re-blurs the whole screen on every frame */
   animation: osu-in .25s ease;
 }
 @keyframes osu-in { from { opacity: 0; } to { opacity: 1; } }

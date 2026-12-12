@@ -7,8 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, .45);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, .55);   /* plain dim: a backdrop blur re-blurs the whole screen on every scroll frame (3 fps on a Pi 4) */
 }
 .ost-panel {
   display: flex;
