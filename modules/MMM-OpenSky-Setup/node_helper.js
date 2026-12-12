@@ -48,7 +48,7 @@ const STATIC = {
 };
 const CODE_MINUTES = 10, IDLE_MINUTES = 30;
 // secrets the phone may set (dotted paths under these)
-const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds."];
+const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "mealie.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds."];
 
 // the Music add-on's speakers, installed by `opensky addon music` (tests: OPENSKY_MUSIC_INSTALLED=spotify,airplay)
 function musicInstalled() {
@@ -75,8 +75,12 @@ function writeJson(file, data, mode) {
 // Secrets that are only an address, not a credential: the phone page shows these instead of hiding them. An address
 // that carries a login or a key (http://user:password@…, ?token=…) stays hidden like any other secret.
 function shownSecrets(obj) {
-  const u = obj && obj.homeassistant && obj.homeassistant.url;
-  return typeof u === "string" && u && !/[@?#]/.test(u) ? { "homeassistant.url": u } : {};
+  const out = {};
+  for (const root of ["homeassistant", "mealie"]) {
+    const u = obj && obj[root] && obj[root].url;
+    if (typeof u === "string" && u && !/[@?#]/.test(u)) out[`${root}.url`] = u;
+  }
+  return out;
 }
 
 // which secrets are set: their dotted paths only (values never leave the Pi, except shownSecrets)

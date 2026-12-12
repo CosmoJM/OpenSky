@@ -1,5 +1,5 @@
 /* MMM-OpenSky-Lists
- * The family's lists (groceries, to-dos…) from any provider — on-device (default, no account) or Todoist.
+ * The family's lists (groceries, to-dos…) from any provider — on-device (default, no account), Todoist, Home Assistant or Mealie.
  * Broadcasts OPENSKY_LISTS { source: "opensky", lists } for the Home page's lists card, and answers its taps:
  *   OPENSKY_LIST_ADD {source, listId}           → "Add to …" popup
  *   OPENSKY_LIST_CHECK {source, listId, item}   → shown as done at once, with Undo; the provider is told after a few seconds

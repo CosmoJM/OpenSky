@@ -1,4 +1,5 @@
-// Unit test for lib/lists.js: the on-device provider, and the Todoist provider against a fake Todoist API (no account needed).
+// Unit test for lib/lists.js: the on-device provider, and the Todoist, Home Assistant and Mealie providers against
+// fake servers (no account needed).
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -132,6 +133,61 @@ const server = http.createServer((req, res) => {
   fs.utimesSync(SECRETS, new Date(), new Date(Date.now() + 20000));
   ok("22 HA: a refused token is explained", /refused the token/.test(await fails(() => hap.items(shopping))));
   haServer.close();
+
+  // ---- Mealie shopping lists ----
+  // Like Mealie 3: an item update replaces the item (a field left out is emptied); a missing item is 422.
+  const mItems = [
+    { id: "m1", shoppingListId: "L1", note: "Milk", display: "1 Milk", quantity: 1, food: null, unit: null, checked: false, position: 1 },
+    { id: "m2", shoppingListId: "L1", note: "", display: "2 cup flour", quantity: 2, food: { name: "flour" }, foodId: "f1", unit: { name: "cup" }, unitId: "u1", checked: false, position: 0 },
+    { id: "m3", shoppingListId: "L1", note: "Old", display: "1 Old", quantity: 1, checked: true, position: 2 },
+    { id: "m4", shoppingListId: "L2", note: "Nails", display: "1 Nails", quantity: 1, checked: false, position: 0 }
+  ];
+  const disp = (it) => [it.quantity ? String(it.quantity) : "", it.unit ? it.unit.name : "", it.food ? it.food.name : "", it.note || ""].filter(Boolean).join(" ");
+  const mServer = http.createServer((req, res) => {
+    let body = ""; req.on("data", (c) => { body += c; });
+    req.on("end", () => {
+      const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
+      if (req.headers.authorization !== "Bearer mealie-token") return send(401, { detail: "Not authenticated" });
+      const u = new URL(req.url, "http://x"), b = body ? JSON.parse(body) : null;
+      if (req.method === "GET" && u.pathname === "/api/households/shopping/lists") return send(200, { page: 1, total: 2, items: [{ id: "L1", name: "Groceries" }, { id: "L2", name: "Hardware" }], next: null });
+      let m = u.pathname.match(/^\/api\/households\/shopping\/lists\/([^/]+)$/);
+      if (m && req.method === "GET") return m[1] === "L1" || m[1] === "L2" ? send(200, { id: m[1], listItems: mItems.filter((x) => x.shoppingListId === m[1]) }) : send(404, {});
+      if (req.method === "POST" && u.pathname === "/api/households/shopping/items") {
+        const it = { id: `m${mItems.length + 1}`, note: "", quantity: 1, checked: false, position: 0, ...b }; it.display = disp(it); mItems.push(it);
+        return send(201, { createdItems: [it], updatedItems: [], deletedItems: [] });
+      }
+      m = u.pathname.match(/^\/api\/households\/shopping\/items\/([^/]+)$/);
+      const i = m ? mItems.findIndex((x) => x.id === m[1]) : -1;
+      if (m && i < 0) return send(422, { detail: "not found" });
+      if (m && req.method === "GET") return send(200, mItems[i]);
+      if (m && req.method === "PUT") { const it = { id: m[1], note: "", quantity: 0, checked: false, position: 0, food: null, unit: null, ...b }; it.display = disp(it); mItems[i] = it; return send(200, { createdItems: [], updatedItems: [it], deletedItems: [] }); }
+      if (m && req.method === "DELETE") { mItems.splice(i, 1); return send(200, { message: "", error: false }); }
+      send(404, {});
+    });
+  });
+  await new Promise((r) => mServer.listen(0, "127.0.0.1", r));
+  const groc = { name: "Groceries", provider: "mealie" }, mp = lists.provider(groc);
+  ok("23 Mealie not set up → says what to add", /mealie\.url and mealie\.token/.test(await fails(() => mp.items(groc))));
+  fs.writeFileSync(SECRETS, JSON.stringify({ mealie: { url: `http://127.0.0.1:${mServer.address().port}/`, token: "wrong" } }));
+  fs.utimesSync(SECRETS, new Date(), new Date(Date.now() + 30000));
+  ok("24 Mealie: a refused token is explained", /Mealie refused the API token/.test(await fails(() => mp.items(groc))));
+  fs.writeFileSync(SECRETS, JSON.stringify({ mealie: { url: `http://127.0.0.1:${mServer.address().port}/`, token: "mealie-token" } }));
+  fs.utimesSync(SECRETS, new Date(), new Date(Date.now() + 40000));
+  items = await mp.items(groc);
+  ok("25 Mealie: list by name, open items only, in Mealie's order; 'Milk' not '1 Milk', a recipe's amount kept", items.map((x) => x.text).join() === "2 cup flour,Milk" && items[1].id === "m1", items);
+  ok("26 Mealie: another name via shoppingList (any case); an unknown list is named", (await mp.items({ name: "Tools", provider: "mealie", shoppingList: "hardware" })).map((x) => x.text).join() === "Nails" &&
+    /No Mealie shopping list called "Pets"/.test(await fails(() => mp.items({ name: "Pets", provider: "mealie" }))));
+  await mp.add(groc, " Butter ");
+  await mp.check(groc, items[1]);
+  ok("27 Mealie: add a plain item; check-off keeps the item's text (whole item sent back)", mItems.find((x) => x.id === "m1").checked === true && mItems.find((x) => x.id === "m1").note === "Milk" &&
+    (await mp.items(groc)).map((x) => x.text).join() === "2 cup flour,Butter");
+  await mp.edit(groc, items[0], "Whole wheat flour");
+  const fl = mItems.find((x) => x.id === "m2");
+  ok("28 Mealie: editing a recipe item makes it exactly what was typed", fl.display === "Whole wheat flour" && !fl.food && !fl.unit && fl.checked === false, fl);
+  await mp.remove(groc, { id: "m4" });
+  ok("29 Mealie: delete; an item that's gone → clear message", !mItems.some((x) => x.id === "m4") && /Not found in Mealie/.test(await fails(() => mp.check(groc, { id: "gone" }))));
+  mServer.close();
+  ok("30 Mealie unreachable → friendly message", /Can't reach Mealie/.test(await fails(() => mp.items({ name: "x", provider: "mealie", shoppingListId: "L1" }))));
 
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);

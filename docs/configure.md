@@ -17,7 +17,7 @@ Everything else is in two files in `~/OpenSky/config/`:
 | File | What's in it | Open it with |
 |---|---|---|
 | `opensky.json` | your **settings**: family name, town, calendars, lists, photos, pages… | `opensky edit` |
-| `secrets.json` | **passwords and keys**: private calendar links, iCloud password, Todoist token, Immich key | `opensky secrets` |
+| `secrets.json` | **passwords and keys**: private calendar links, iCloud password, Todoist and Mealie tokens, Immich key | `opensky secrets` |
 
 `secrets.json` is read only by the Pi itself. It is never sent to the screen or to other devices on your network, so private things belong there and nowhere else.
 
@@ -209,6 +209,12 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
 - **Home Assistant** (`"provider": "homeassistant", "entity": "todo.shopping_list"`): any Home Assistant to-do list
   (the built-in Shopping List, Local To-do, Google Tasks or others connected to HA). Put your HA address and a
   long-lived access token (HA → your profile → Security) in `secrets.json → homeassistant.url / .token`.
+- **Mealie** (`"provider": "mealie"`): a [Mealie](https://mealie.io) shopping list, by default the one with the same
+  name as the list. Use `"shoppingList": "…"` for a different name, or `"shoppingListId": "…"`.
+  - Put Mealie's address and an API token (Mealie → your profile → **API Tokens**) in
+    `secrets.json → mealie.url / mealie.token`. The address is `http://localhost:9925` when Mealie runs on the Pi.
+  - Ingredients added from a recipe show with their amount ("2 cup flour"). Editing one on the screen makes it plain
+    text, exactly as typed. Checking off ticks it in Mealie, like checking it off in the app.
 - Home shows the first three lists; the **Lists** page shows them all (`columns` fit across, more scroll sideways). Tap **Add item** to add, tap the circle to check off (with Undo), or tap an item to edit or delete it.
 
 ## Photos

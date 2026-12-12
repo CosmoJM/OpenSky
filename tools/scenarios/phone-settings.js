@@ -138,6 +138,26 @@ module.exports = async (page, h, app) => {
     JSON.stringify(S.lists.lists) === JSON.stringify([{ name: "Groceries", color: "orange" }, { name: "Errands", color: S.lists.lists[1]?.color, provider: "todoist", project: "Errands Project" }]) &&
     sec.lists?.todoist?.token === "todoist-token-123456", S.lists.lists);
 
+  // ---- Lists: a Mealie shopping list (address shown back, token only in secrets) ----
+  await tap("#lists", ".add", null);
+  await type(".sheet .field:first-of-type input.input", "Pantry");
+  await tap(".sheet", ".seg button", "Mealie");
+  await type(".sheet input[placeholder^='Same as']", "Weekly shop");
+  await phone.screenshot({ path: path.join(OUT, "phone-list-mealie.png") });
+  const segFits = await phone.evaluate(() => { const s = document.querySelector(".sheet .seg"); return [...s.children].every((b) => b.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5 && b.scrollWidth <= b.clientWidth + 1); });
+  await sheetButton("Add");
+  await type("#lists input[placeholder='http://localhost:9925']", "http://localhost:9925");
+  await type("#lists input[placeholder='Paste an API token']", "mealie-token-987654");
+  await save();
+  S = settings(); sec = secrets();
+  ok("lists: Mealie 'Pantry' (shopping list name; address + token in secrets, not settings); the four 'Kept in' choices fit the phone",
+    JSON.stringify(S.lists.lists[2]) === JSON.stringify({ name: "Pantry", color: S.lists.lists[2]?.color, provider: "mealie", shoppingList: "Weekly shop" }) &&
+    sec.mealie?.url === "http://localhost:9925" && sec.mealie?.token === "mealie-token-987654" && !JSON.stringify(S).includes("mealie-token") && segFits, { list: S.lists.lists[2], segFits });
+  await row("#lists", "Pantry");
+  await sheetButton("Remove");
+  await save();
+  S = settings();
+
   // ---- Colors as codes: a calendar's typed (upper case), a list's from the phone's color picker ----
   await row("#calendars", "Kids");
   await type(".sheet .hex-input", "#8CBFC4");

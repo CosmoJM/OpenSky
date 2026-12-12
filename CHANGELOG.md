@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Mealie shopping lists**: a list can live in [Mealie](https://mealie.io), the self-hosted recipe manager. Add it on
+  the phone (Lists → Add a list → Kept in: Mealie), with Mealie's address and an API token. Add, check off, edit and
+  delete on the screen; recipe ingredients show with their amounts.
+
 ## 1.1.0 — 2026-12-01
 - **Add photos to the slideshow from your phone** (#22, thanks @chelming): in phone setup → Photos, tap *Add photos
   from this phone* and pick one or many (JPEG, PNG or WebP, up to 40 MB each). Tap a photo there to delete it; it asks
