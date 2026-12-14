@@ -269,7 +269,7 @@ Module.register("MMM-OpenSky-Settings", {
         ${P.prefs.photos ? `<div class="ost-row"><span class="ost-label">Photo frame after</span><select class="ost-select" data-pref="frameMinutes">${[[0, "Never"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]].concat([[0, 5, 10, 15, 30, 60].includes(P.prefs.frameMinutes) ? [] : [[P.prefs.frameMinutes, `${P.prefs.frameMinutes} minutes`]]]).map(([v, l]) => `<option value="${v}" ${v === P.prefs.frameMinutes ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <p class="ost-note">Without a touch, the screen shows your photos full screen, with the time and what's next.</p>` : ""}
         <div class="ost-row"><span class="ost-label">Trash day</span><select class="ost-select" data-pref="trashDay">${[["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.trashDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-        <div class="ost-note">Calendars, lists and passwords: Set up from your phone (below), which has the keyboard-friendly forms.</div>
+        <div class="ost-note">People, calendars, lists and passwords: Set up from your phone (below), which has the keyboard-friendly forms.</div>
       </section>
       <section class="ost-section">
         <h3>Backups</h3>
