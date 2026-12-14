@@ -8,6 +8,7 @@
   let S = null;              // opensky.json being edited
   let CH = { chores: [], rewards: {}, icons: {} };   // chores.json (saved with the settings when changed)
   let chDirty = false, renames = [];
+  let ML = { saved: [] }, mlDirty = false;   // saved meals (meals.json)
   let shown = {};            // saved secrets that are only addresses, shown as plain text
   let secretsSet = new Set(); // dotted paths of secrets already saved on the Pi
   let pending = {};          // secret changes to send: path → value | null (remove)
@@ -56,6 +57,7 @@
     down: `<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`,
     trash: `<svg viewBox="0 0 24 24"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13"/></svg>`,
     check: `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+    meals: `<svg viewBox="0 0 24 24"><path d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M12 13V9M9 5.5c0 1 1 1.5 1 2.5M14 4.5c0 1 1 1.5 1 2.5M3 21h18"/></svg>`,
     chores: `<svg viewBox="0 0 24 24"><path d="M10 6h10.5M10 12h10.5M10 18h10.5"/><path d="m3.5 6 1.5 1.5L8 4.5M3.5 12l1.5 1.5 3-3"/><path d="m6 16.2.8 1.6 1.7.3-1.2 1.2.3 1.7L6 20.2l-1.6.8.3-1.7-1.2-1.2 1.7-.3z"/></svg>`,
     lock: `<svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="11" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>`,
     chevron: `<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>`,
@@ -179,6 +181,8 @@
       const d = await api("GET", "/api/state");
       S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; info = d; dirty = false; saved = false;
       CH = d.chores && Array.isArray(d.chores.chores) ? d.chores : { chores: [], rewards: {}, icons: {} }; chDirty = false; renames = [];
+      ML = d.meals && Array.isArray(d.meals.saved) ? d.meals : { saved: [] }; mlDirty = false;
+      if (!S.meals || typeof S.meals !== "object") S.meals = {};
       for (const k of ["family", "locale", "location", "weather", "header", "calendar", "lists", "photos", "pickup", "wordgame", "embeds"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
       if (!Array.isArray(S.pages)) S.pages = ["home", "calendar", "lists", "timer"];
       if (!Array.isArray(S.profiles)) S.profiles = [];
@@ -193,8 +197,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["chores", "Chores"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), choresCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["chores", "Chores"], ["meals", "Meals"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), choresCard(), mealsCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -214,9 +218,11 @@
     busy = true;
     const btn = document.querySelector(".bar .btn"); if (btn) { btn.textContent = "Saving…"; btn.disabled = true; }
     try {
-      const r = await api("POST", "/api/save", { settings: S, secrets: pending, ...(chDirty ? { chores: { chores: CH.chores, rewards: CH.rewards } } : {}), ...(renames.length ? { renames } : {}) });
+      const r = await api("POST", "/api/save", { settings: S, secrets: pending, ...(chDirty ? { chores: { chores: CH.chores, rewards: CH.rewards } } : {}), ...(renames.length ? { renames } : {}), ...(mlDirty ? { meals: { saved: ML.saved } } : {}) });
       secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; dirty = false; saved = true; busy = false; chDirty = false; renames = [];
-      if (r.chores && Array.isArray(r.chores.chores)) CH = r.chores;   // (as saved: new chores now have their ids, so their ticks stay theirs)
+      if (r.chores && Array.isArray(r.chores.chores)) CH = r.chores;
+      if (r.meals && Array.isArray(r.meals.saved)) ML = r.meals;
+      mlDirty = false;   // (as saved: new chores now have their ids, so their ticks stay theirs)
       toast("Saved", "good"); render();
     } catch (e) { busy = false; toast(e.message, "bad"); renderBar(); }
   }
@@ -703,8 +709,49 @@
       }]]);
   }
 
+  /* ---------------- meals (which meals, ingredients list; saved meals in meals.json) ---------------- */
+  function mealsCard() {
+    const on = S.pages.includes("meals"), M = S.meals;
+    const slots = Array.isArray(M.slots) && M.slots.length ? M.slots : ["dinner"];
+    const box = el("div", { class: "seg slots" });
+    [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snack"]].forEach(([v, label]) => box.append(el("button", { type: "button", class: slots.includes(v) ? "on" : "", onclick: (e) => {
+      const cur = Array.isArray(M.slots) && M.slots.length ? [...M.slots] : ["dinner"];
+      const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
+      if (!next.length) return;   // at least one
+      M.slots = ["breakfast", "lunch", "dinner", "snack"].filter((x) => next.includes(x)); e.currentTarget.classList.toggle("on"); change();
+    } }, label)));
+    const listNames = S.lists.lists.map((l) => l.name);
+    const rows = el("div", { class: "rows" });
+    ML.saved.forEach((m, i) => rows.append(row(hex("orange"), m.name, m.ingredients.length ? m.ingredients.join(", ") : "No ingredients", () => editSavedMeal(i))));
+    if (!ML.saved.length) rows.append(el("p", { class: "empty" }, "No saved meals yet — they're also added from the screen."));
+    return section("meals", "meals", "Meals", "The week's meals; ingredients can go on a list",
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Meals page"), el("small", {}, on ? "On the screen" : "Off — turn it on to plan the week")),
+        toggle(on, (v) => { if (v) S.pages.splice(Math.max(1, S.pages.indexOf("lists") + 1), 0, "meals"); else S.pages.splice(S.pages.indexOf("meals"), 1); change(); render(); }, "Meals page")),
+      field("Which meals", box),
+      listNames.length ? field("Ingredients go to", select([["", `The first list (${listNames[0]})`], ...listNames.map((n) => [n, n])], M.list || "", (v) => { if (v) M.list = v; else delete M.list; change(); })) : null,
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Dinner on Home"), el("small", {}, "Each day's dinner on its tile")),
+        toggle(M.onHome !== false, (v) => { if (v) delete M.onHome; else M.onHome = false; change(); }, "Dinner on Home")),
+      el("span", { class: "label" }, "Saved meals"), rows,
+      el("button", { type: "button", class: "add", onclick: () => editSavedMeal(-1) }, icon("plus"), "Add a saved meal"));
+  }
+  function editSavedMeal(i) {
+    const m = i >= 0 ? { ...ML.saved[i] } : { name: "", ingredients: [] };
+    let ing = (m.ingredients || []).join("\n");
+    const err = el("p", { class: "err" });
+    sheet(i >= 0 ? m.name : "Add a saved meal", (b) => b.append(
+      field("Meal", text(m.name, (v) => { m.name = v; }, { placeholder: "e.g. Tacos", maxlength: "80" })),
+      field("Ingredients", el("textarea", { class: "input", rows: "6", placeholder: "One per line", oninput: (e) => { ing = e.target.value; } }, ing), "\"Add to …\" on the screen puts these on your list."), err),
+      [...(i >= 0 ? [["Delete", "danger", () => { ML.saved.splice(i, 1); mlDirty = true; change(); render(); }]] : []), ["Cancel", "", () => {}], [i >= 0 ? "Done" : "Add", "primary", () => {
+        m.name = String(m.name || "").replace(/\s+/g, " ").trim();
+        if (!m.name) { err.textContent = "Please give the meal a name"; return false; }
+        const out = { ...m, ingredients: ing.split("\n").map((x) => x.trim()).filter(Boolean) };
+        if (i >= 0) ML.saved[i] = out; else ML.saved.push(out);
+        mlDirty = true; change(); render();
+      }]]);
+  }
+
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });

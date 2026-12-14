@@ -49,6 +49,7 @@ const PAGE_INFO = {
   wordgame: { label: "Word Game" },
   timer: { label: "Timer" },
   chores: { label: "Chores" },
+  meals: { label: "Meals" },
   music: { label: "Music" }
 };
 
@@ -183,6 +184,7 @@ const PAGES = {
         intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
       },
       pickup: pickupSchedule(s.pickup),
+      meals: pages.includes("meals") && !(s.meals && s.meals.onHome === false),   // each day's dinner on its tile
       weatherLow: !!(s.weather && s.weather.showLow)   // day tiles: "45° 32°" instead of "45°"
     }
   }],
@@ -203,6 +205,15 @@ const PAGES = {
     module: "MMM-OpenSky-Chores",
     position: "fullscreen_above",
     config: { people: profiles, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 }
+  }],
+  meals: () => [{
+    module: "MMM-OpenSky-Meals",
+    position: "fullscreen_above",
+    config: {
+      slots: (Array.isArray(s.meals && s.meals.slots) ? s.meals.slots : ["dinner"]).filter((x) => ["breakfast", "lunch", "dinner", "snack"].includes(x)),
+      list: (s.meals && typeof s.meals.list === "string" && s.meals.list) || "",
+      firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0
+    }
   }],
   timer: () => [{
     module: "MMM-OpenSky-Timer",

@@ -2,6 +2,8 @@
  * The family's lists (groceries, to-dos…) from any provider — on-device (default, no account) or Todoist.
  * Broadcasts OPENSKY_LISTS { source: "opensky", lists } for the Home page's lists card, and answers its taps:
  *   OPENSKY_LIST_ADD {source, listId}           → "Add to …" popup
+ *   OPENSKY_LIST_ADD_ITEMS {source, listId, items, from} → adds each item not already on the list (any case), then
+ *     OPENSKY_LIST_ITEMS_ADDED {list, added, skipped, error, from}   (e.g. a meal's ingredients from the Meals page)
  *   OPENSKY_LIST_CHECK {source, listId, item}   → shown as done at once, with Undo; the provider is told after a few seconds
  *   OPENSKY_LIST_EDIT {source, listId, item}    → edit popup (Save / Done / Delete)
  *   OPENSKY_LISTS_REFRESH                       → fetch again (e.g. the Home page came back on screen)
@@ -39,6 +41,7 @@ Module.register("MMM-OpenSky-Lists", {
     const list = this.lists.find((l) => l.id === p.listId);
     if (!list) return;
     if (n === "OPENSKY_LIST_ADD") this.openAdd(list);
+    else if (n === "OPENSKY_LIST_ADD_ITEMS" && Array.isArray(p.items)) this.addItems(list, p.items, p.from);
     else if (n === "OPENSKY_LIST_CHECK" && p.item) this.checkOff(list, p.item);
     else if (n === "OPENSKY_LIST_EDIT" && p.item) this.openEdit(list, p.item);
   },
@@ -127,6 +130,19 @@ Module.register("MMM-OpenSky-Lists", {
   hideUndo() { if (this.undoBar) this.undoBar.classList.remove("show"); },
 
   /* ---------------- popups ---------------- */
+  async addItems(list, items, from) {
+    const have = new Set((list.items || []).map((it) => String(it.text).trim().toLowerCase()));
+    const todo = [...new Set(items.map((t) => String(t || "").replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, 40);
+    let added = 0, skipped = 0, error = null;
+    for (const text of todo) {
+      if (have.has(text.toLowerCase())) { skipped++; continue; }
+      const r = await this.call("add", list.id, { text });
+      if (!r.ok) { error = r.error || "Couldn't add to the list"; break; }
+      have.add(text.toLowerCase()); added++;
+    }
+    this.sendNotification("OPENSKY_LIST_ITEMS_ADDED", { list: list.title, added, skipped, error, from });
+  },
+
   openAdd(list) {
     this.openPopup({
       title: `Add to ${list.title}`, value: "", placeholder: "Type an item…", list,

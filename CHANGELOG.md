@@ -10,6 +10,9 @@
 - **Chores:** a Chores page with a column per person: today's chores to tick off with a tap, stars, a weekly reward
   goal with a celebration, chores for anyone ("who did it?"), daily / some days / once a week, morning / afternoon /
   evening, and other days. Add and change them on the screen or in phone setup → Chores.
+- **Meal plan:** a Meals page with the week's dinners (and breakfast / lunch / snack if you like): type a meal or
+  tap a saved one, keep meals with their ingredients, put the ingredients on a list in one tap (what's already there is
+  skipped), move a meal to another day. Each day's dinner shows on Home.
 - **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
   full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
   something is open.

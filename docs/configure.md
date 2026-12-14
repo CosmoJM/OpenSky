@@ -71,6 +71,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `calendar` | month view (two weeks / one week from its toolbar), tap a day or event to see or edit it |
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
 | `chores` | chores for each person with stars and rewards — see *Chores* below |
+| `meals` | the week's meals — see *Meals* below |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
@@ -261,6 +262,20 @@ A **Chores** page (turn it on in phone setup → Chores, or add `"chores"` to `p
 - Kept on the Pi in `config/chores.json` (in backups). Ticks older than 120 days are forgotten. Without people, the
   page is one list of chores.
 - After 5 minutes without a touch the page goes back to today.
+
+## Meals
+```json
+"meals": { "slots": ["dinner"], "list": "Groceries", "onHome": true }
+```
+A **Meals** page (phone setup → Meals, or add `"meals"` to `pages`): the week, one column a day.
+- `slots`: which meals to plan — any of `"breakfast"`, `"lunch"`, `"dinner"`, `"snack"` (default: dinner).
+- Tap a slot to type a meal, or tap one of your **saved meals**. Tap *Save it as a saved meal* to keep a meal with its
+  ingredients for next time. A planned meal can be cleared or moved to another day of the week (swaps).
+- **Ingredients to a list:** a planned meal with ingredients has *Add to <list>*: each ingredient that isn't on the list
+  already is added. `list` is the list's name (default: your first list); any list works (on the Pi, Todoist, Home Assistant).
+- **Saved meals** (top right) can be renamed or deleted; also in phone setup → Meals.
+- `onHome`: each day's dinner (or its first meal) on its Home tile (default on).
+- Kept on the Pi in `config/meals.json` (in backups); days older than 60 days are forgotten.
 
 ## Photos
 ```json

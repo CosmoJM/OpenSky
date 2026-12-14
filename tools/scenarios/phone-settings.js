@@ -209,6 +209,21 @@ module.exports = async (page, h, app) => {
   S = settings();
   CHF = choresFile();
   ok("chores: renaming Zoe → Zoey carries her chore and reward over (the same chore: its id kept)", CHF.chores[0].who === "Zoey" && CHF.chores[0].id === firstId && JSON.stringify(CHF.rewards) === '{"Zoey":{"goal":15,"text":"Ice cream"}}', CHF);
+  // ---- Meals: page on, Lunch too, ingredients to Groceries, no dinner on Home, a saved meal ----
+  await tap("#meals", ".toggle", "Meals page");
+  await tap("#meals", ".seg.slots button", "Lunch");
+  await phone.selectOption("#meals select.input", "Groceries");
+  await tap("#meals", ".toggle", "Dinner on Home");
+  await tap("#meals", ".add", null);
+  await type(".sheet input.input[type=text]", "Tacos");
+  await type(".sheet textarea.input", "Tortillas\nBeef\n\nSalsa");
+  await sheetButton("Add");
+  await save();
+  const mealsFile = (() => { try { return JSON.parse(fs.readFileSync(path.join(OUT, "meals.test.json"), "utf8")); } catch (e) { return null; } })();
+  S = settings();
+  ok("meals: page on, Lunch + Dinner, ingredients to Groceries, no dinner on Home; a saved meal with its ingredients (blank lines dropped)",
+    S.pages.includes("meals") && JSON.stringify(S.meals.slots) === '["lunch","dinner"]' && S.meals.list === "Groceries" && S.meals.onHome === false &&
+    mealsFile && mealsFile.saved.length === 1 && JSON.stringify(mealsFile.saved[0].ingredients) === '["Tortillas","Beef","Salsa"]', { meals: S.meals, file: mealsFile });
   ok("people: renaming Zoe → Zoey follows into her calendars and lists; removing Mom unlinks her (and drops an empty link)",
     JSON.stringify(S.profiles.map((p) => p.name)) === '["Zoey"]' && JSON.stringify(byName(S.calendar.sources, "Kids").profiles) === '["Zoey"]' && JSON.stringify(byName(S.calendar.sources, "Family").profiles) === '["Zoey"]' &&
     !("profiles" in byName(S.lists.lists, "Groceries")) && JSON.stringify(byName(S.lists.lists, "Homework").profiles) === '["Zoey"]', S);

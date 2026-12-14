@@ -14,6 +14,8 @@
  *   text → OPENSKY_LIST_EDIT {source, listId, item}. No lists → the photo card takes the whole right side.
  * Photo card: a folder / USB stick (default) or Immich, via the node helper (/opensky-photo/<id>).
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
+ * Meals (with the Meals page): each day tile shows its dinner (or its first meal) — OPENSKY_MEALS_WANTED {from, days}
+ *   → MMM-OpenSky-Meals answers OPENSKY_MEALS {from, meals: {"YYYY-MM-DD": {slot: name}}}, and again on every change.
  * Photo frame mode: OPENSKY_FRAME_REQUEST (from the sidebar after photos.frameMinutes without a touch) → the same
  *   photos full screen, with the time, date, weather and the next event in a corner; a touch ends it (the touch
  *   does nothing else). Replies OPENSKY_FRAME_STATE {on}. OPENSKY_FRAME_CLOSE ends it (sleep).
@@ -36,6 +38,7 @@ Module.register("MMM-OpenSky-Home", {
     this.pools = new Map();      // sender identifier → events
     this.lists = new Map();      // list provider → lists
     this.weekOffset = 0;
+    this.mealsByDay = {};
     this.forecast = {};          // "YYYY-MM-DD" → { high, id }
     this.lastDay = new Date().toDateString();
     setInterval(() => {          // midnight: back to this week
@@ -78,6 +81,9 @@ Module.register("MMM-OpenSky-Home", {
       this.forecast = payload.daily || {};
       this.currentWx = payload.current || null;
       this.wxUnits = payload.units;
+      this.renderCalendar();
+    } else if (n === "OPENSKY_MEALS" && payload && payload.meals) {
+      this.mealsByDay = payload.meals;
       this.renderCalendar();
     } else if (n === "OPENSKY_FRAME_REQUEST") {
       this.openFrame();
@@ -359,6 +365,10 @@ Module.register("MMM-OpenSky-Home", {
     first.setDate(first.getDate() + this.weekOffset * 7);
     const todayKey = this.dayStart(new Date()).getTime();
     const last = new Date(first); last.setDate(last.getDate() + 6);
+    if (this.config.meals && this.mealsFrom !== this.dateKey(first)) {   // (the Meals page answers, and again on changes)
+      this.mealsFrom = this.dateKey(first);
+      this.sendNotification("OPENSKY_MEALS_WANTED", { from: this.mealsFrom, days: 7 });
+    }
     const fmt = (d, o) => d.toLocaleDateString(this.locale(), o);
     this.root.querySelector(".hd-week-range").textContent =
       `${fmt(first, { month: "short", day: "numeric" })} – ${fmt(last, { month: first.getMonth() === last.getMonth() ? undefined : "short", day: "numeric" })}`;
@@ -385,7 +395,7 @@ Module.register("MMM-OpenSky-Home", {
         <span class="hd-day-num">${day.getDate()}</span>
         <span class="hd-day-wx">${weather ? `${this.weatherIcon(weather.id)}<span>${weather.high}°</span>${this.config.weatherLow && Number.isFinite(weather.low) ? `<span class="hd-day-lo">${weather.low}°</span>` : ""}` : ""}</span>
       </div>
-      <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}</div>
+      <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}${this.mealOf(day)}</div>
       <div class="hd-day-events"></div>`;
     const list = tile.querySelector(".hd-day-events");
     const shown = this.eventsThatFit(events, this.config.maxEventsPerDay);
@@ -398,6 +408,15 @@ Module.register("MMM-OpenSky-Home", {
     }
     tile.onclick = (e) => { if (!e.target.closest(".hd-event")) this.sendNotification("CALENDAR_DAY_CLICKED", { date: day.getTime(), events }); };
     return tile;
+  },
+
+  // the day's dinner (or its first meal), small, on the "N events" line
+  mealOf(day) {
+    const m = this.config.meals && this.mealsByDay[this.dateKey(day)];
+    const name = m && (m.dinner || m.lunch || m.breakfast || m.snack);
+    if (!name) return "";
+    const esc = String(name).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    return `<span class="hd-meal" title="${esc}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/></svg><span>${esc}</span></span>`;
   },
 
   eventPill(ev, day) {

@@ -318,3 +318,8 @@
 .os-frame-next { display: flex; flex-direction: column; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .3); }
 .os-frame-next small { font-size: 17px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
 .os-frame-next span { font-size: 26px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* today's dinner (with the Meals page), on the "N events" line */
+.hd-meal { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-left: auto; padding: 2px 8px; border-radius: 10px; background: #fdf3e7; color: #9a5b13; font-size: 13px; font-weight: 700; }
+.hd-meal svg { flex: none; width: 14px; height: 14px; }
+.hd-meal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
