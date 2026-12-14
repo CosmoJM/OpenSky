@@ -4,13 +4,16 @@
  *   (the event editor shows them)
  * - two-line event names where a day has room (window.OpenSkyFit.cx3All after every redraw)
  * - back to this month on the idle reset (OPENSKY_IDLE_RESET)
+ * - Agenda view (#5): a Month | Agenda switch; the agenda lists every event from today on, grouped by day, drawn
+ *   a few weeks at a time as you scroll (events from CALENDAR_EVENTS, so it follows the profile filter too)
  * Event colors come from window.OpenSkyEventColors through CX3's eventTransformer (set in config.js).
  */
 Module.register("MMM-OpenSky-Calendar", {
   defaults: {
     instanceId: "OPENSKY",
     canAddEvents: false,
-    eventColors: null
+    eventColors: null,
+    view: "month"          // the view it opens with and returns to after the idle reset: "month" | "agenda"
   },
 
   getStyles() { return ["MMM-OpenSky-Calendar.css"]; },
@@ -18,6 +21,8 @@ Module.register("MMM-OpenSky-Calendar", {
 
   start() {
     this.offset = 0;   // months from this month
+    this.view = this.config.view === "agenda" ? "agenda" : "month";
+    this.events = [];
     // One delegated listener survives every CX3 redraw (month change, refresh)
     this.onTap = (e) => {
       if (!e.target.closest || !e.target.closest(".CX3") || e.target.closest(".module.hidden")) return;
@@ -44,15 +49,30 @@ Module.register("MMM-OpenSky-Calendar", {
     this.refit = refit;
   },
 
-  notificationReceived(n) {
-    if (n === "DOM_OBJECTS_CREATED" && window.OpenSkyEventColors) window.OpenSkyEventColors.configure(this.config.eventColors);
-    else if (n === "PAGE_CHANGED" && this.refit) this.refit();   // sizes are only measurable while visible
-    else if (n === "OPENSKY_IDLE_RESET" && this.offset !== 0) this.today();
+  notificationReceived(n, payload) {
+    if (n === "DOM_OBJECTS_CREATED") {
+      if (window.OpenSkyEventColors) window.OpenSkyEventColors.configure(this.config.eventColors);
+      this.setView(this.view);
+    } else if (n === "PAGE_CHANGED") {
+      if (this.refit) this.refit();   // sizes are only measurable while visible
+      if (this.view === "agenda") this.placeAgenda();
+    } else if (n === "CALENDAR_EVENTS" && Array.isArray(payload)) {
+      this.events = payload;
+      if (this.view === "agenda") this.drawAgenda(true);
+    } else if (n === "OPENSKY_IDLE_RESET") {
+      if (this.offset !== 0) this.today();
+      const home = this.config.view === "agenda" ? "agenda" : "month";
+      if (this.view !== home) this.setView(home);
+      else if (this.view === "agenda") this.drawAgenda(false);
+    }
   },
 
   getDom() {
+    const wrap = document.createElement("div");
+    wrap.className = "os-cal-wrap";
     const bar = document.createElement("div");
     bar.className = "os-cal-nav";
+    wrap.appendChild(bar);
     const button = (cls, html, onTap, label) => {
       const b = document.createElement("button");
       b.className = `os-nav-btn ${cls}`;
@@ -62,10 +82,173 @@ Module.register("MMM-OpenSky-Calendar", {
       bar.appendChild(b);
     };
     if (this.config.canAddEvents) button("os-nav-add", `${this.svg("M12 5v14M5 12h14")}<span class="os-nav-text">Add Event</span>`, () => this.sendNotification("CALENDAR_ADD_EVENT", { date: new Date() }), "Add event");
+    // Month | Agenda
+    const seg = document.createElement("div");
+    seg.className = "os-view-seg";
+    seg.setAttribute("role", "tablist");
+    for (const [v, label] of [["month", "Month"], ["agenda", "Agenda"]]) {
+      const b = document.createElement("button");
+      b.className = `os-view-btn os-view-${v}`;
+      b.dataset.view = v;
+      b.textContent = label;
+      b.setAttribute("role", "tab");
+      b.onclick = () => this.setView(v);
+      seg.appendChild(b);
+    }
+    bar.appendChild(seg);
     button("os-nav-prev", this.svg("M15 5l-7 7 7 7"), () => this.move(-1), "Previous month");
-    button("os-nav-today", `<span class="os-nav-text">Today</span>`, () => this.today(), "Today");
+    button("os-nav-today", `<span class="os-nav-text">Today</span>`, () => (this.view === "agenda" ? this.agendaTop() : this.today()), "Today");
     button("os-nav-next", this.svg("M9 5l7 7-7 7"), () => this.move(1), "Next month");
-    return bar;
+    // the agenda: covers the month view while it's chosen
+    const ag = document.createElement("div");
+    ag.className = "os-agenda";
+    ag.hidden = true;
+    ag.innerHTML = `<div class="os-ag-title">Agenda</div><div class="os-ag-list" tabindex="-1"></div>`;
+    wrap.appendChild(ag);
+    this.agendaEl = ag;
+    this.barEl = bar;
+    this.syncViewButtons();
+    return wrap;
+  },
+
+  /* ---------------- Agenda ---------------- */
+  setView(v) {
+    this.view = v === "agenda" ? "agenda" : "month";
+    document.body.classList.toggle("os-agenda-on", this.view === "agenda");
+    this.syncViewButtons();
+    if (!this.agendaEl) return;
+    this.agendaEl.hidden = this.view !== "agenda";
+    if (this.view === "agenda") { this.placeAgenda(); this.drawAgenda(false); } else if (this.refit) this.refit();
+  },
+
+  syncViewButtons() {
+    if (!this.barEl) return;
+    this.barEl.classList.toggle("os-in-agenda", this.view === "agenda");
+    this.barEl.querySelectorAll(".os-view-btn").forEach((b) => { const on = b.dataset.view === this.view; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+  },
+
+  // Over the month view's own box (measured: it fills the page area, whatever the screen size)
+  placeAgenda() {
+    const cx3 = document.querySelector(".CX3");
+    if (!cx3 || !this.agendaEl) return;
+    const r = cx3.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return;
+    Object.assign(this.agendaEl.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  },
+
+  // back to today (also stops a list still coasting from a fling: overflow off and on again ends the fling)
+  agendaTop() {
+    const l = this.agendaEl && this.agendaEl.querySelector(".os-ag-list");
+    if (!l) return;
+    l.style.overflowY = "hidden";
+    l.scrollTop = 0;
+    setTimeout(() => { l.style.overflowY = ""; l.scrollTop = 0; }, 150);   // long enough for the screen to drop the fling
+  },
+
+  dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); },
+  addDays(t, n) { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); },
+
+  // day (ms of local midnight) → [{ ev, kind }] from today on. An event that spans days shows on each of them
+  // (at most 60), with "until …" / "from …" times; all-day first, then by start time.
+  agendaDays() {
+    const today = this.dayStart(Date.now());
+    const byDay = new Map();
+    const seen = new Set();
+    for (const raw of this.events) {
+      const ev = { ...raw, startDate: Number(raw.startDate), endDate: Number(raw.endDate) };
+      if (!Number.isFinite(ev.startDate) || !ev.title) continue;
+      const allDay = ev.fullDayEvent === true || ev.fullDayEvent === "true";
+      const end = Number.isFinite(ev.endDate) && ev.endDate > ev.startDate ? ev.endDate : ev.startDate + (allDay ? 864e5 : 1);
+      if (end <= today) continue;
+      const key = `${ev.title}|${ev.startDate}|${ev.calendarName}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const first = this.dayStart(ev.startDate), last = this.dayStart(end - 1);
+      let d = Math.max(first, today);
+      for (let i = 0; d <= last && i < 60; i++, d = this.addDays(d, 1)) {
+        const kind = allDay ? "allday" : first === last ? "timed" : d === first ? "from" : d === last ? "until" : "allday";
+        if (!byDay.has(d)) byDay.set(d, []);
+        byDay.get(d).push({ ev, kind, allDay });
+      }
+    }
+    const order = { allday: 0, from: 1, until: 1, timed: 1 };
+    return [...byDay.entries()].sort((a, b) => a[0] - b[0])
+      .map(([day, items]) => [day, items.sort((a, b) => (order[a.kind] - order[b.kind]) || (a.kind === "until" ? -1 : 0) || (a.ev.startDate - b.ev.startDate) || a.ev.title.localeCompare(b.ev.title))]);
+  },
+
+  dayLabel(day) {
+    const loc = (typeof config !== "undefined" && config.locale) || "en-US";
+    const today = this.dayStart(Date.now());
+    const date = new Date(day).toLocaleDateString(loc, { weekday: "long", month: "long", day: "numeric" });
+    if (day === today) return ["Today", date];
+    if (day === this.addDays(today, 1)) return ["Tomorrow", date];
+    return [new Date(day).toLocaleDateString(loc, { weekday: "long" }), new Date(day).toLocaleDateString(loc, { month: "long", day: "numeric", year: new Date(day).getFullYear() === new Date().getFullYear() ? undefined : "numeric" })];
+  },
+
+  timeText(item) {
+    const loc = (typeof config !== "undefined" && config.locale) || "en-US";
+    const t = (ms) => new Date(ms).toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit", hour12: !(typeof config !== "undefined" && config.timeFormat === 24) });
+    const { ev, kind } = item;
+    if (kind === "allday") return ["All day", ""];
+    if (kind === "from") return [t(ev.startDate), "onwards"];
+    if (kind === "until") return ["Until", t(ev.endDate)];
+    return [t(ev.startDate), ev.endDate > ev.startDate ? t(ev.endDate) : ""];
+  },
+
+  // keep = keep the scroll position (new events arrived); else back to the top
+  drawAgenda(keep) {
+    if (!this.agendaEl || this.view !== "agenda") return;
+    const list = this.agendaEl.querySelector(".os-ag-list");
+    const top = keep ? list.scrollTop : 0;
+    const was = keep ? this.agendaShown || 0 : 0;
+    this.agendaData = this.agendaDays();
+    this.agendaShown = 0;
+    list.innerHTML = "";
+    if (!this.agendaData.length) {
+      list.innerHTML = `<div class="os-ag-empty">Nothing coming up</div>`;
+      return;
+    }
+    this.moreAgenda(Math.max(was, 21));
+    list.scrollTop = top;
+    if (!this.agendaWatch) {
+      this.agendaWatch = true;
+      list.addEventListener("scroll", () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 900) this.moreAgenda(21); }, { passive: true });
+    }
+  },
+
+  // the next n days that have events
+  moreAgenda(n) {
+    const list = this.agendaEl.querySelector(".os-ag-list");
+    const EC = window.OpenSkyEventColors;
+    const stop = Math.min(this.agendaData.length, this.agendaShown + n);
+    for (let i = this.agendaShown; i < stop; i++) {
+      const [day, items] = this.agendaData[i];
+      const group = document.createElement("section");
+      group.className = "os-ag-day";
+      if (day === this.dayStart(Date.now())) group.classList.add("os-ag-today");
+      const [big, small] = this.dayLabel(day);
+      const head = document.createElement("div");
+      head.className = "os-ag-head";
+      head.innerHTML = `<span class="os-ag-dow"></span><span class="os-ag-date"></span>`;
+      head.firstChild.textContent = big;
+      head.lastChild.textContent = small;
+      group.appendChild(head);
+      for (const item of items) {
+        const row = document.createElement("button");
+        row.className = "os-ag-ev";
+        if (EC) row.style.cssText = EC.vars(item.ev);
+        const [t1, t2] = this.timeText(item);
+        row.innerHTML = `<span class="os-ag-time"><b></b><small></small></span><span class="os-ag-body"><span class="os-ag-name"></span><span class="os-ag-meta"></span></span>`;
+        row.querySelector(".os-ag-time b").textContent = t1;
+        row.querySelector(".os-ag-time small").textContent = t2;
+        row.querySelector(".os-ag-name").textContent = item.ev.title;
+        row.querySelector(".os-ag-meta").textContent = [item.ev.location, item.ev.calendarName].filter((x) => x && x !== "undefined").join(" · ");
+        row.onclick = () => this.sendNotification("CALENDAR_EVENT_CLICKED", item.ev);
+        group.appendChild(row);
+      }
+      list.appendChild(group);
+    }
+    this.agendaShown = stop;
   },
 
   move(dir) {

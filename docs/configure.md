@@ -148,6 +148,10 @@ OpenSky can show any number of calendars, each with its own color. Some can also
 }
 ```
 
+- `"view": "agenda"` opens the Calendar page on the **agenda** (every event from today on, grouped by day) instead of
+  the month. Either way the page has a *Month | Agenda* switch, and it goes back to this view after 5 minutes
+  without a touch. On the phone: Calendars → Calendar page opens on.
+
 | Kind | How | Edit from the screen? |
 |---|---|---|
 | **On the Pi** | `"type": "local"`. Nothing to set up; events are kept on the Pi. | ✅ |

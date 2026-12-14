@@ -135,7 +135,7 @@ const PAGES = {
     {
       module: "MMM-OpenSky-Calendar",
       position: "fullscreen_above",
-      config: { instanceId: "OPENSKY", canAddEvents, eventColors: (s.calendar && s.calendar.colors) || null }
+      config: { instanceId: "OPENSKY", canAddEvents, eventColors: (s.calendar && s.calendar.colors) || null, view: (s.calendar && s.calendar.view) === "agenda" ? "agenda" : "month" }
     }
   ],
   home: () => [{
