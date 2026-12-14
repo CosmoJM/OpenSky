@@ -85,6 +85,21 @@ const fake = http.createServer((req, res) => {
   ok("18 and undone", !f.favorites["osm:node/1"] && f.chosen["osm:node/1"].length === 1 && !f.notes["osm:node/1"]);
   ok("19 a made-up id is refused", (() => { try { F.favorite("../../etc", true); return false; } catch (e) { return /Bad place/.test(e.message); } })());
 
+  // Google's real types (Boston, Dec 2026): kind + cuisine
+  const G = (primaryType, types) => F.fromGoogle({ id: "x", displayName: { text: "x" }, location: { latitude: 42.36, longitude: -71.06 }, primaryType, types }, { lat: 42.36, lon: -71.06 });
+  const real = [
+    ["pastry_shop", ["pastry_shop", "cake_shop", "dessert_shop", "bakery", "store"], "dessert", []],
+    ["coffee_shop", ["coffee_shop", "cafe", "food_store"], "cafe", []],
+    ["irish_pub", ["irish_pub", "bar_and_grill", "european_restaurant", "restaurant", "pub", "bar"], "bar", []],
+    ["brewery", ["brewery", "restaurant", "bar"], "bar", []],
+    ["seafood_restaurant", ["seafood_restaurant", "oyster_bar_restaurant", "restaurant"], "restaurant", ["Seafood"]],
+    ["live_music_venue", ["live_music_venue", "winery", "wine_bar", "restaurant", "bar"], "bar", []],
+    ["italian_restaurant", ["italian_restaurant", "pizza_restaurant", "european_restaurant", "restaurant"], "restaurant", ["Italian", "Pizza"]],
+    ["hamburger_restaurant", ["hamburger_restaurant", "fast_food_restaurant", "restaurant"], "fast", []],
+    ["vegan_restaurant", ["vegan_restaurant", "restaurant"], "restaurant", ["Vegan"]]
+  ];
+  const wrong = real.map(([p, t, kind, cuis]) => { const x = G(p, t); return x.kind === kind && JSON.stringify(x.cuisine) === JSON.stringify(cuis) ? null : `${p}: ${x.kind} ${JSON.stringify(x.cuisine)}`; }).filter(Boolean);
+  ok("20 Google's real types: pastry shop = dessert, pub/brewery = bar, oyster bar restaurant = restaurant, cuisines from the types", !wrong.length, wrong);
   console.log(`SUMMARY pass=${pass} fail=${fail}`);
   fake.close();
   process.exit(fail ? 1 : 0);
