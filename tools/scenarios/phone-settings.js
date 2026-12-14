@@ -197,7 +197,9 @@ module.exports = async (page, h, app) => {
   await type(".sheet input[type=number]", "15"); await type(".sheet input.input[type=text]", "Ice cream");
   await sheetButton("Done");
   ok("chores: the row says who, when and stars", (await subOf("#chores", "Feed the dog")) === "Zoe · Mon, Thu · Evening · 2★", await subOf("#chores", "Feed the dog"));
+  await tap("#chores", ".toggle", "Chores on Home");
   await save();
+  ok("chores: 'Chores on Home' off is saved", settings().chores?.onHome === false, settings().chores);
   let CHF = choresFile();
   ok("chores: saved on the Pi (chores.json) with the settings; the Chores page is on",
     settings().pages.includes("chores") && CHF && CHF.chores.length === 1 && CHF.chores[0].who === "Zoe" && JSON.stringify(CHF.chores[0].days) === "[1,4]" && CHF.chores[0].icon === "pet" && CHF.chores[0].stars === 2 && CHF.chores[0].time === "evening" &&

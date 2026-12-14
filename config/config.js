@@ -187,6 +187,7 @@ const PAGES = {
       },
       pickup: pickupSchedule(s.pickup),
       meals: pages.includes("meals") && !(s.meals && s.meals.onHome === false),   // each day's dinner on its tile
+      chores: pages.includes("chores") && !(s.chores && s.chores.onHome === false),   // today's chores left, on today's tile
       weatherLow: !!(s.weather && s.weather.showLow)   // day tiles: "45° 32°" instead of "45°"
     }
   }],

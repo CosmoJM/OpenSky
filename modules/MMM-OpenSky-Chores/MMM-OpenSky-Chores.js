@@ -5,6 +5,8 @@
  * - ‹ Today ›: other days (a week back or ahead), e.g. to tick off yesterday's.
  * - Edit: a pencil on each chore, "+ Add a chore", and a tap on a person's name sets their reward.
  * - the auto-return goes back to today and leaves Edit.
+ * Also tells Home what's left today: Home sends OPENSKY_CHORES_WANTED → OPENSKY_CHORES_TODAY {day, total, left, people},
+ * and again on every change.
  */
 Module.register("MMM-OpenSky-Chores", {
   defaults: {
@@ -53,11 +55,17 @@ Module.register("MMM-OpenSky-Chores", {
       if (this.offset !== 0 || this.editing) { this.offset = 0; this.editing = false; this.ask(); this.render(); }
     } else if (n === "PAGE_CHANGED") {
       this.closePopup();
+    } else if (n === "OPENSKY_CHORES_WANTED") {
+      if (this.todayLeft) this.sendNotification("OPENSKY_CHORES_TODAY", this.todayLeft);
+      this.sendSocketNotification("OS_CH_TODAY");
     }
   },
 
   socketNotificationReceived(n, p) {
-    if (n === "OS_CH_STATE") {
+    if (n === "OS_CH_TODAY") {
+      const key = JSON.stringify(p);
+      if (key !== this._todayKey) { this._todayKey = key; this.todayLeft = p; this.sendNotification("OPENSKY_CHORES_TODAY", p); }
+    } else if (n === "OS_CH_STATE") {
       if (p.day !== this.ymd(this.dayDate())) return;   // an answer for a day no longer shown
       const before = this.board;
       this.board = p;

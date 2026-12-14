@@ -275,6 +275,8 @@ A **Chores** page (turn it on in phone setup → Chores, or add `"chores"` to `p
 - Kept on the Pi in `config/chores.json` (in backups). Ticks older than 120 days are forgotten. Without people, the
   page is one list of chores.
 - After 5 minutes without a touch the page goes back to today.
+- **On Home:** today's tile shows how many chores each person has left (a small count in their color), and a check
+  when they're all done. Turn it off with `"chores": { "onHome": false }` (phone setup → Chores → *Chores on Home*).
 
 ## Meals
 ```json

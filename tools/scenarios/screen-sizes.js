@@ -24,7 +24,23 @@ module.exports = async (page, h) => {
   const cal = await page.evaluate(() => { const b = document.querySelector(".CX3 .bodice") || document.querySelector(".CX3"); const r = b.getBoundingClientRect(); return { bottom: Math.round(r.bottom), height: Math.round(r.height), H: innerHeight }; });
   ok("the month grid fills the page and ends on screen", cal.bottom <= cal.H + 1 && cal.height > cal.H * 0.6, cal);
   await h.shot("screen-1280");
+  // the 2.0 pages at the smallest size: on screen, nothing pushed past the right edge
+  for (const [pg, root, after] of [["chores", ".ch-root"], ["meals", ".ml-root"], ["food", ".fd-root"], ["calendar", ".os-agenda", ".os-view-agenda"]]) {
+    await h.tap(`.os-page-${pg}`); await h.sleep(1200);
+    if (after) { await page.evaluate((c) => document.querySelector(c)?.click(), after); await h.sleep(1200); }
+    const g = await page.evaluate((sel) => {
+      const el = document.querySelector(sel); if (!el) return { missing: sel };
+      const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+      const out = [...el.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.height && b.right > W + 2 && getComputedStyle(e).visibility !== "hidden"; }).slice(0, 5).map((e) => `${e.className}`.slice(0, 40));
+      return { right: Math.round(r.right), bottom: Math.round(r.bottom), W, H, out };
+    }, root);
+    ok(`1280×720: the ${pg === "calendar" ? "agenda" : pg} page fits, nothing past the right edge`, !g.missing && g.right <= g.W + 1 && g.bottom <= g.H + 1 && !g.out.length, g);
+    await h.shot(`screen-1280-${pg}`);
+  }
+  await page.evaluate(() => document.querySelector(".os-view-month")?.click());
   await page.setViewportSize({ width: 1920, height: 1080 }); await h.tap(".os-page-home"); await h.sleep(500);
   const f = Object.entries(R).filter(([, v]) => !v).map(([k]) => k);
   h.log(`SUMMARY: ${f.length ? "FAILED: " + f.join("; ") : "ALL CHECKS PASSED"} (${Object.keys(R).length} checks)`);
 };
+module.exports.writableSettings = true;
+module.exports.patchSettings = (s) => { s.pages = [...new Set([...(s.pages || []), "chores", "meals", "food"])]; };

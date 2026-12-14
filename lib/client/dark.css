@@ -62,6 +62,9 @@ body.os-dark .hd-ph-layer { background: #0b0f14 !important; }
 body.os-dark .hd-ph-caption { background: rgba(0, 0, 0, .55) !important; color: #fff !important; }
 body.os-dark .hd-photo-empty { color: var(--dk-muted) !important; }
 body.os-dark .hd-meal { background: #3a2a17 !important; color: #f3c98b !important; }
+body.os-dark .hd-chores { background: #2a3340 !important; color: #c9d2de !important; }
+body.os-dark .hd-chores-done { background: #17331f !important; color: #8fdca6 !important; }
+body.os-dark .hd-chore-n:not([style]) { background: #3a4554 !important; color: #e5e7eb !important; }
 body.os-dark .hd-cal-alert { background: #4a2a1d !important; color: #ffc9a8 !important; }
 
 /* events everywhere: the same hue on a dark tile, light text */

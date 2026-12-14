@@ -720,6 +720,8 @@
     return section("chores", "chores", "Chores", "Jobs for each person, with stars and rewards",
       el("div", { class: "line" }, el("span", {}, el("b", {}, "Chores page"), el("small", {}, on ? "On the screen" : "Off — turn it on to see the chores")),
         toggle(on, (v) => { if (v) S.pages.splice(Math.max(1, S.pages.indexOf("lists") + 1), 0, "chores"); else S.pages.splice(S.pages.indexOf("chores"), 1); change(); render(); }, "Chores page")),
+      on ? el("div", { class: "line" }, el("span", {}, el("b", {}, "Chores on Home"), el("small", {}, "Today's tile shows how many are left")),
+        toggle(!(S.chores && S.chores.onHome === false), (v) => { if (v) { if (S.chores) delete S.chores.onHome; } else S.chores = { ...(S.chores || {}), onHome: false }; change(); }, "Chores on Home")) : null,
       box,
       el("button", { type: "button", class: "add", onclick: () => editChore(-1) }, icon("plus"), "Add a chore"),
       S.profiles.length ? el("div", { class: "rows" }, ...rewards) : el("p", { class: "hint" }, "Add people under Family to give each their own chores, stars and rewards."));

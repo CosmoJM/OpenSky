@@ -16,6 +16,8 @@
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
  * Meals (with the Meals page): each day tile shows its dinner (or its first meal) — OPENSKY_MEALS_WANTED {from, days}
  *   → MMM-OpenSky-Meals answers OPENSKY_MEALS {from, meals: {"YYYY-MM-DD": {slot: name}}}, and again on every change.
+ * Chores (with the Chores page): today's tile shows what's left per person — OPENSKY_CHORES_WANTED → MMM-OpenSky-Chores
+ *   answers OPENSKY_CHORES_TODAY {day, total, left, people: [{name, color, anyone, total, left}]}, and on every change.
  * Photo frame mode: OPENSKY_FRAME_REQUEST (from the sidebar after photos.frameMinutes without a touch) → the same
  *   photos full screen, with the time, date, weather and the next event in a corner; a touch ends it (the touch
  *   does nothing else). Replies OPENSKY_FRAME_STATE {on}. OPENSKY_FRAME_CLOSE ends it (sleep).
@@ -39,6 +41,7 @@ Module.register("MMM-OpenSky-Home", {
     this.lists = new Map();      // list provider → lists
     this.weekOffset = 0;
     this.mealsByDay = {};
+    this.choresToday = null;
     this.forecast = {};          // "YYYY-MM-DD" → { high, id }
     this.lastDay = new Date().toDateString();
     setInterval(() => {          // midnight: back to this week
@@ -84,6 +87,9 @@ Module.register("MMM-OpenSky-Home", {
       this.renderCalendar();
     } else if (n === "OPENSKY_MEALS" && payload && payload.meals) {
       this.mealsByDay = payload.meals;
+      this.renderCalendar();
+    } else if (n === "OPENSKY_CHORES_TODAY" && payload && Array.isArray(payload.people)) {
+      this.choresToday = payload;
       this.renderCalendar();
     } else if (n === "OPENSKY_FRAME_REQUEST") {
       this.openFrame();
@@ -369,6 +375,10 @@ Module.register("MMM-OpenSky-Home", {
       this.mealsFrom = this.dateKey(first);
       this.sendNotification("OPENSKY_MEALS_WANTED", { from: this.mealsFrom, days: 7 });
     }
+    if (this.config.chores && this.choresAsked !== this.dateKey(new Date())) {   // (and again each new day)
+      this.choresAsked = this.dateKey(new Date());
+      this.sendNotification("OPENSKY_CHORES_WANTED");
+    }
     const fmt = (d, o) => d.toLocaleDateString(this.locale(), o);
     this.root.querySelector(".hd-week-range").textContent =
       `${fmt(first, { month: "short", day: "numeric" })} – ${fmt(last, { month: first.getMonth() === last.getMonth() ? undefined : "short", day: "numeric" })}`;
@@ -395,7 +405,7 @@ Module.register("MMM-OpenSky-Home", {
         <span class="hd-day-num">${day.getDate()}</span>
         <span class="hd-day-wx">${weather ? `${this.weatherIcon(weather.id)}<span>${weather.high}°</span>${this.config.weatherLow && Number.isFinite(weather.low) ? `<span class="hd-day-lo">${weather.low}°</span>` : ""}` : ""}</span>
       </div>
-      <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}${this.mealOf(day)}</div>
+      <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}${isToday ? this.choresLeft(day) : ""}${this.mealOf(day)}</div>
       <div class="hd-day-events"></div>`;
     const list = tile.querySelector(".hd-day-events");
     const shown = this.eventsThatFit(events, this.config.maxEventsPerDay);
@@ -417,6 +427,23 @@ Module.register("MMM-OpenSky-Home", {
     if (!name) return "";
     const esc = String(name).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     return `<span class="hd-meal" title="${esc}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/></svg><span>${esc}</span></span>`;
+  },
+
+  // today's chores still to do: a small count per person in their color ("✓ 2 · 1"), or a check when all are done
+  choresLeft(day) {
+    const c = this.config.chores && this.choresToday;
+    if (!c || !c.total || c.day !== this.dateKey(day)) return "";
+    const esc = (x) => String(x).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    const tick = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>`;
+    if (!c.left) return `<span class="hd-chores hd-chores-done" title="All of today's chores are done">${tick}</span>`;
+    const EC = window.OpenSkyEventColors;
+    const dots = c.people.filter((p) => p.left).map((p) => {
+      const col = !p.anyone && p.color && EC && EC.colorOf(p.color);
+      const pair = col ? EC.pair(col) : null;
+      const who = p.anyone ? "Anyone" : p.name;
+      return `<span class="hd-chore-n" title="${esc(who)} · ${p.left}"${pair ? ` style="background:${pair[0]};color:${pair[1]}"` : ""}>${p.left}</span>`;
+    }).join("");
+    return `<span class="hd-chores" title="${c.left} chore${c.left > 1 ? "s" : ""} left today">${tick}${dots}</span>`;
   },
 
   eventPill(ev, day) {
