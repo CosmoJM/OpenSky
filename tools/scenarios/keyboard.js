@@ -44,6 +44,20 @@ module.exports = async (page, h) => {
   ok("the hide key closes it", !(await kb()));
   await page.evaluate(() => document.querySelector(".event-close-btn, .event-btn-secondary")?.click());
 
+  // hold a letter for its accents (Spanish, French, German…), as on a phone
+  await page.evaluate(() => document.querySelector(".os-page-home")?.click()); await h.sleep(800);
+  await page.evaluate(() => document.querySelector(".hd-lists .lc-add-item").click());
+  for (let i = 0; i < 20 && !(await page.evaluate(() => document.body.classList.contains("kb-open"))); i++) await h.sleep(200);
+  await page.evaluate(() => { document.querySelector(".osl-input").value = "Caf"; const sh = document.querySelector(".okb-shift.on"); if (sh) sh.click(); });   // (typed "Caf": no capital next)
+  await h.sleep(200);
+  const ek = await page.evaluate(() => { const k = document.querySelector('.okb-key[data-key="e"]'); const r = k.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, dot: getComputedStyle(k, "::after").content !== "none" }; });
+  await page.mouse.move(ek.x, ek.y); await page.mouse.down(); await h.sleep(700); await page.mouse.up(); await h.sleep(300);
+  const acc = await page.evaluate(() => ({ keys: [...document.querySelectorAll(".okb-acc")].map((b) => b.textContent), value: document.querySelector(".osl-input").value }));
+  await page.evaluate(() => [...document.querySelectorAll(".okb-acc")].find((b) => b.textContent === "é")?.click()); await h.sleep(300);
+  const typed = await page.evaluate(() => ({ value: document.querySelector(".osl-input").value, open: !!document.querySelector(".okb-accents") }));
+  ok("hold a letter: its accents pop up (the hold types nothing); tapping one types it (Café)", ek.dot && acc.keys.join("") === "éèêë" && acc.value === "Caf" && typed.value === "Café" && !typed.open, { acc, typed });
+  await page.evaluate(() => [...document.querySelectorAll(".osl-btn")].find((b) => b.textContent === "Cancel")?.click()); await h.sleep(300);
+
   const f = Object.entries(R).filter(([, v]) => !v).map(([k]) => k);
   h.log(`SUMMARY: ${f.length ? "FAILED: " + f.join("; ") : "ALL CHECKS PASSED"} (${Object.keys(R).length} checks)`);
 };

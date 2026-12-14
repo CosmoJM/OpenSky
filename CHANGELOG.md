@@ -25,6 +25,7 @@
   text is a little darker, list badges and the list popup's Add button use the list's deeper shade.
 - **Languages:** the screen and the phone setup page in Spanish, French, German and Portuguese (phone setup → Family
   → Language). Dates and times follow the language too; what the family types is never translated.
+- **Accents on the on-screen keyboard:** hold a letter for á, é, ñ, ç, ü, ß and the rest (as on a phone).
 - **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
   full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
   something is open.

@@ -5,6 +5,7 @@
  * - Shift = one capital letter (an empty box starts with a capital, like a phone); "123" = numbers and symbols.
  * - Return: a new line in a multi-line box, otherwise an Enter key press (the popup's main button reacts to it).
  * - body.kb-open while it's up, so popups move above it (styles in MMM-OpenSky-Keyboard.css).
+ * - Hold a letter for its accents (á, é, ñ, ç, ü, ß…), as on a phone: they pop up above the key; tap one.
  * Other modules may call showKeyboard() / hideKeyboard() (never show()/hide(): those are MagicMirror's own).
  */
 Module.register("MMM-OpenSky-Keyboard", {
@@ -18,6 +19,9 @@ Module.register("MMM-OpenSky-Keyboard", {
       numbers: [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], ["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""], ["#", "%", "+", "=", "?", "!", "'", "*", "{back}"], ["{letters}", ",", "{space}", ".", "{enter}"]]
     }
   },
+
+  // press and hold a letter for these (Spanish, French, German, Portuguese and more)
+  ACCENTS: { a: "áàâäãåæ", e: "éèêë", i: "íìîï", o: "óòôöõœø", u: "úùûü", c: "ç", n: "ñ", s: "ß", y: "ÿý" },
 
   getStyles() { return ["MMM-OpenSky-Keyboard.css"]; },
 
@@ -63,9 +67,22 @@ Module.register("MMM-OpenSky-Keyboard", {
     this.root.addEventListener("pointerdown", (e) => e.preventDefault());
     this.root.addEventListener("mousedown", (e) => e.preventDefault());
     this.root.addEventListener("click", (e) => {
+      const acc = e.target.closest(".okb-acc");
+      if (acc) { this.closeAccents(); this.press(acc.dataset.key); return; }
       const k = e.target.closest(".okb-key");
-      if (k) this.press(k.dataset.key);
+      if (!k) { this.closeAccents(); return; }
+      if (this.heldShown === k) { this.heldShown = null; return; }   // the hold opened the accents: this lift isn't a press
+      this.closeAccents();
+      this.press(k.dataset.key);
     });
+    // hold a letter → its accents
+    this.root.addEventListener("pointerdown", (e) => {
+      const k = e.target.closest(".okb-key");
+      clearTimeout(this.holdTimer);
+      if (!k || !this.ACCENTS[k.dataset.key] || this.layer !== "letters") return;
+      this.holdTimer = setTimeout(() => this.openAccents(k), 450);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => this.root.addEventListener(ev, () => clearTimeout(this.holdTimer)));
     document.body.appendChild(this.root);
     this.draw();
   },
@@ -80,7 +97,7 @@ Module.register("MMM-OpenSky-Keyboard", {
     this.root.innerHTML = `<div class="okb-rows">${rows.map((row) => `<div class="okb-row">${row.map((k) => {
       const special = k.startsWith("{");
       const text = special ? label[k] : (this.shift && this.layer === "letters" ? k.toUpperCase() : k);
-      const cls = special ? ` okb-${k.slice(1, -1)}` : "";
+      const cls = special ? ` okb-${k.slice(1, -1)}` : this.ACCENTS[k] ? " okb-has-acc" : "";
       const on = k === "{shift}" && this.shift ? " on" : "";
       return `<button class="okb-key${cls}${on}" data-key="${k.replace(/"/g, "&quot;")}">${text}</button>`;
     }).join("")}</div>`).join("")}<button class="okb-key okb-hide" data-key="{hide}" aria-label="Hide keyboard"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>`;
@@ -109,6 +126,27 @@ Module.register("MMM-OpenSky-Keyboard", {
     if (this.shift) { this.shift = false; this.draw(); }   // shift is for one letter
     if (this.layer === "numbers" && ch === " ") { this.layer = "letters"; this.draw(); }   // back to letters after a space
   },
+
+  openAccents(key) {
+    this.closeAccents();
+    const up = this.shift;
+    const box = document.createElement("div");
+    box.className = "okb-accents";
+    for (const ch of this.ACCENTS[key.dataset.key]) {
+      const b = document.createElement("button");
+      b.className = "okb-acc";
+      b.dataset.key = ch;   // (press() makes it a capital while shift is on)
+      b.textContent = up ? ch.toUpperCase() : ch;
+      box.appendChild(b);
+    }
+    this.root.appendChild(box);
+    const r = key.getBoundingClientRect(), root = this.root.getBoundingClientRect();
+    box.style.left = `${Math.max(4, Math.min(root.width - box.offsetWidth - 4, r.left - root.left + r.width / 2 - box.offsetWidth / 2))}px`;
+    box.style.top = `${r.top - root.top - box.offsetHeight - 8}px`;
+    this.heldShown = key;
+  },
+
+  closeAccents() { const a = this.root && this.root.querySelector(".okb-accents"); if (a) a.remove(); },
 
   insert(el, text) {
     const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? el.value.length;
@@ -144,6 +182,7 @@ Module.register("MMM-OpenSky-Keyboard", {
 
   hideKeyboard() {
     if (!this.root || this.root.hidden) return;
+    this.closeAccents();
     this.root.hidden = true;
     this.target = null;
     this.watcher.disconnect();
