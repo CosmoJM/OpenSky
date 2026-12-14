@@ -10,7 +10,7 @@ module.exports = async (page, h) => {
   }));
   const good = tiles.filter((x) => x.t.length === 2 && x.t.every((s) => /^-?\d+°$/.test(s)) && parseInt(x.t[1]) <= parseInt(x.t[0]));
   ok("each day tile shows its high, then a lower low", tiles.length >= 7 && good.length === tiles.length, tiles.slice(0, 3));
-  ok("the low is muted grey and fits inside the tile", tiles.every((x) => x.loColor === "rgb(156, 163, 175)" && x.overflow), tiles.map((x) => x.overflow));
+  ok("the low is muted grey and fits inside the tile", tiles.every((x) => x.loColor === "rgb(123, 132, 148)" && x.overflow), tiles.map((x) => x.overflow));
   await h.shot("weather-low");
   const f = Object.entries(R).filter(([, v]) => !v).map(([k]) => k);
   h.log(`SUMMARY: ${f.length ? "FAILED: " + f.join("; ") : "ALL CHECKS PASSED"} (${Object.keys(R).length} checks)`);

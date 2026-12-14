@@ -152,7 +152,8 @@ Module.register("MMM-OpenSky-Chores", {
     const avatar = c.anyone ? `<span class="ch-avatar ch-avatar-any">${this.svg('<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.5 0 4.5 2 4.5 4.5"/>')}</span>`
       : c.photo ? `<span class="ch-avatar ch-avatar-photo" style="background-image:url('${this.esc(c.photo)}')"></span>`
         : `<span class="ch-avatar">${this.esc(Array.from(c.name)[0] || "?").toUpperCase()}</span>`;
-    const title = c.anyone ? (this.config.people.length ? "Anyone" : "Chores") : c.name;
+    const tr = (x) => (window.OpenSkyI18n ? window.OpenSkyI18n.t(x) : x);   // (the column title is skipped by the translator: it's a name)
+    const title = c.anyone ? tr(this.config.people.length ? "Anyone" : "Chores") : c.name;
     const goal = c.reward && c.reward.goal;
     const pct = goal ? Math.min(100, Math.round((c.stars / goal) * 100)) : 0;
     head.innerHTML = `${avatar}<span class="ch-who"><b></b><small></small></span>

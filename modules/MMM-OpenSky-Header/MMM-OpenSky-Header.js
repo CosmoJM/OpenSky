@@ -246,9 +246,8 @@ Module.register("MMM-OpenSky-Header", {
     const m = d.getMinutes().toString().padStart(2, "0");
     const s = d.getSeconds().toString().padStart(2, "0");
     if (this.config.time.format12) {
-      const ampm = h >= 12 ? "PM" : "AM";
-      h = h % 12 || 12;
-      return this.config.time.showSeconds ? `${h}:${m}:${s} ${ampm}` : `${h}:${m} ${ampm}`;
+      // the locale's own 12-hour form ("1:09 PM", "1:09 p. m.")
+      return d.toLocaleTimeString((typeof config !== "undefined" && config.locale) || "en-US", { hour: "numeric", minute: "2-digit", ...(this.config.time.showSeconds ? { second: "2-digit" } : {}), hour12: true });
     } else {
       h = h.toString().padStart(2, "0");
       return this.config.time.showSeconds ? `${h}:${m}:${s}` : `${h}:${m}`;

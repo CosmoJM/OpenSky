@@ -29,7 +29,11 @@ Module.register("MMM-OpenSky-Sidebar", {
   },
 
   getStyles() { return ["MMM-OpenSky-Sidebar.css", "modules/opensky-lib/client/dark.css"]; },
-  getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/sun.js"]; },
+  getScripts() {
+    // the screen's language (locale.language): the translator + the phrase table (lib/i18n/table.js)
+    const lang = typeof config !== "undefined" && /^(es|fr|de|pt)$/.test(String(config.language || "").slice(0, 2)) ? String(config.language).slice(0, 2) : null;
+    return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/sun.js", "modules/opensky-lib/client/i18n.js", ...(lang ? ["modules/opensky-lib/i18n/table.js"] : [])];
+  },
 
   start() {
     this.activeIndex = 0;        // MMM-pages starts on its first page
@@ -45,6 +49,11 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.applyAccent(this.config.accent);
     this.applyScale();
     window.addEventListener("resize", () => this.applyScale());
+    // translate what every page shows (lib/client/i18n.js); the family's own words are left alone
+    if (window.OpenSkyI18n) { document.documentElement.lang = window.OpenSkyI18n.lang; window.OpenSkyI18n.watch(document.body); }
+    // a label too wide for its tile (after translation) wraps onto two lines
+    this.fitLabels = () => document.querySelectorAll(".os-label").forEach((l) => { l.classList.remove("os-label-long"); if (l.scrollWidth > (l.parentElement.clientWidth || 76) - 4) l.classList.add("os-label-long"); });
+    setTimeout(this.fitLabels, 1500); setTimeout(this.fitLabels, 5000);
     this.theme = ["dark", "auto"].includes(this.config.theme) ? this.config.theme : "light";
     this.applyTheme();
     setInterval(() => this.applyTheme(), 60 * 1000);

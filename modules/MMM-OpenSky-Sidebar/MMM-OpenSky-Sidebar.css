@@ -75,7 +75,7 @@
   font-weight: 700;
   line-height: 1;
   letter-spacing: .1px;
-  white-space: nowrap;        /* one line for every label ("Smart Home" too) */
+  white-space: nowrap;        /* one line for every label ("Smart Home" too)… */
   color: var(--tile-label);
 }
 
@@ -118,3 +118,6 @@
 
 /* Soft sleep: black cover over everything (used when no screen service is installed); any touch wakes */
 .os-sleep-cover { position: fixed; inset: 0; z-index: 2147483000; background: #000; cursor: none; }
+
+/* …unless it's too long for the tile (some languages): two lines, a little smaller */
+.os-label.os-label-long { white-space: normal; line-height: 1.05; font-size: calc(var(--label-size, 12px) * .92); max-width: calc(var(--tile-size, 76px) + 6px); overflow-wrap: anywhere; }
