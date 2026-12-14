@@ -103,7 +103,7 @@ module.exports = async (page, h, app) => {
   await tap(".sheet", ".chip", "purple");
   await sheetButton("Add");
   await tap("#calendars", ".add", null);
-  await tap(".sheet", ".seg button", "iCloud & co.");
+  await tap(".sheet", ".seg button", "iCloud…");
   await type(".sheet .field:first-of-type input.input", "Work");
   await type(".sheet input[inputmode=email]", "someone@example.com");
   await type(".sheet input[type=password]", "abcd-efgh-ijkl-mnop");

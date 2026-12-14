@@ -71,7 +71,7 @@ module.exports = async (page, h) => {
 
   // a change shows up at once (event added from the editor)
   await h.tap(".os-nav-add"); await h.sleep(900);
-  await page.evaluate(() => { document.getElementById("event-title").value = "Added just now"; document.getElementById("event-start-time").value = "23:50"; document.getElementById("event-end-time").value = "23:55"; [...document.querySelectorAll(".event-btn-primary")].pop().click(); });
+  await page.evaluate(() => { document.getElementById("event-title").value = "Added just now"; const t = new Date(), k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; document.getElementById("event-start-date").value = k; document.getElementById("event-end-date").value = k; document.getElementById("event-start-time").value = "23:50"; document.getElementById("event-end-time").value = "23:55"; [...document.querySelectorAll(".event-btn-primary")].pop().click(); });
   const added = await until(() => page.evaluate(() => [...document.querySelectorAll(".os-ag-today .os-ag-name")].some((x) => x.textContent === "Added just now")));
   ok("an event added on the screen appears in today's group at once, the agenda still showing", added && await page.evaluate(() => !document.querySelector(".os-agenda").hidden));
 
