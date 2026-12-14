@@ -4,6 +4,9 @@
 - **Agenda view** (#5): the Calendar page has a *Month | Agenda* switch. The agenda lists every event from today on,
   grouped by day; it scrolls with a finger, an event spanning days shows on each of them, and a tap opens it.
   Phone setup → Calendars → "Calendar page opens on" chooses the view it starts with.
+- **Profiles** (#15, thanks @chelming): add the family's people (name, color, optional photo) in phone setup and
+  say who each calendar and list is for. The top bar shows a circle per person; a tap shows only their calendars and
+  lists (Home, month, agenda), a second tap shows everyone again, and so does the auto-return.
 - **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
   full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
   something is open.

@@ -116,6 +116,13 @@ Module.register("MMM-OpenSky-Header", {
 
   // Birthdays come from the calendar ("… Birthday" / "Bday" events), broadcast by the calendar module
   notificationReceived(n, payload) {
+    // after a while without a touch, everyone's calendars and lists are back (the person filter is cleared)
+    if (n === "OPENSKY_IDLE_RESET" && this.picked && this.picked.length) {
+      this.picked = [];
+      this.sendNotification("OPENSKY_PROFILE_FILTER", { selected: [] });
+      this.updateDom(0);
+      return;
+    }
     if (n !== "CALENDAR_EVENTS" || !Array.isArray(payload)) return;
     // countdown.holidays "calendar" (countries other than the US): the next days of the Holidays calendar
     if (this.config.countdown.holidays === "calendar") {

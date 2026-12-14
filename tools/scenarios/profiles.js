@@ -16,11 +16,11 @@ module.exports = async (page, h) => {
     MM.getModules().withClass("MMM-OpenSky-Calendars")[0].broadcast();
     MM.getModules().withClass("MMM-OpenSky-Lists")[0].broadcast();
   });
-  const circles = () => page.evaluate(() => [...document.querySelectorAll(".hb-profile")].map((b) => ({ t: b.textContent, on: b.classList.contains("hb-profile-on"), bg: getComputedStyle(b).backgroundColor, w: b.offsetWidth })));
+  const circles = () => page.evaluate(() => [...document.querySelectorAll(".hb-profile")].map((b) => ({ t: b.textContent, on: b.classList.contains("hb-profile-on"), bg: getComputedStyle(b).backgroundColor, img: /^url\("data:image\/png/.test(getComputedStyle(b).backgroundImage), w: b.offsetWidth })));
   const sent = () => page.evaluate(() => window.__sent);
   const tap = async (name) => { await page.click(`.hb-profile[aria-label="${name}"]`); await h.sleep(600); };
   const c0 = await circles();
-  ok("one circle per profile, with its initial and color", c0.length === 2 && c0[0].t === "M" && c0[1].t === "K" && c0[0].bg !== c0[1].bg && c0.every((c) => !c.on && c.w === 44), c0);
+  ok("one circle per profile: an initial on its color, or the person's photo (Kid)", c0.length === 2 && c0[0].t === "M" && !c0[0].img && c0[1].t === "" && c0[1].img && c0[0].bg !== c0[1].bg && c0.every((c) => !c.on && c.w === 44), c0);
   const ph = await page.evaluate(() => [...document.querySelectorAll(".hb-profile")].map((b) => ({ img: getComputedStyle(b).backgroundImage.startsWith("url("), txt: b.textContent })));
   ok("a profile with a photo shows it instead of the initial; one without keeps the initial", !ph[0].img && ph[0].txt === "M" && ph[1].img && ph[1].txt === "", ph);
   const all = await sent();
@@ -38,6 +38,14 @@ module.exports = async (page, h) => {
   await tap("Mom");   // the picked person again
   s = await sent();
   ok("tapping the picked person again → everyone is back on, no circle marked", s.cal.includes("School") && s.cal.includes("Family") && s.lists.length === 2 && (await circles()).every((c) => !c.on), s);
+
+  // the auto-return clears the filter
+  await page.evaluate(() => [...document.querySelectorAll(".hb-profile")][0].click()); await h.sleep(600);
+  const picked = await page.evaluate(() => document.querySelectorAll(".hb-profile-on").length);
+  await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Sidebar")[0].sendNotification("OPENSKY_IDLE_RESET")); await h.sleep(800);
+  const back = await sent();
+  ok("after a while without a touch everyone is back (no circle on, all calendars and lists)", picked === 1 && (await page.evaluate(() => document.querySelectorAll(".hb-profile-on").length)) === 0 &&
+    JSON.stringify(back.cal) === '["Family","School"]' && JSON.stringify(back.lists) === '["Chores","Groceries"]', back);
 
   const f = Object.entries(R).filter(([, v]) => !v).map(([k]) => k);
   h.log(`SUMMARY: ${f.length ? "FAILED: " + f.join("; ") : "ALL CHECKS PASSED"} (${Object.keys(R).length} checks)`);
