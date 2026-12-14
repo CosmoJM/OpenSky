@@ -8,8 +8,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, .5);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, .6);   /* plain dim: a backdrop blur re-blurs the whole screen on every scroll frame */
   animation: osl-fade .2s ease;
 }
 @keyframes osl-fade { from { opacity: 0; } to { opacity: 1; } }
