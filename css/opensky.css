@@ -60,7 +60,7 @@ html, body {
   --vh: calc(1vh / var(--os-zoom, 1));
   --vw: calc(1vw / var(--os-zoom, 1));
   --os-accent: #e8663f;
-  --os-accent-mid: #ff9f7f;
+  --os-accent-mid: #e8663f;   /* filled buttons with white text: the full accent (was #ff9f7f, 2:1 — too faint) */
   --os-accent-light: #ffb08f;
   --os-accent-soft: #ffd8c9;
   --os-accent-tint: #fff1ea;

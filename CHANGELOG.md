@@ -19,6 +19,10 @@
 - **Outlook / Microsoft 365 calendars with editing:** sign in with a code from phone setup (Calendars → Add a
   calendar → Outlook; your own free app registration, see docs/outlook-calendar.md), then add, edit and delete events
   from the screen like Google and iCloud calendars.
+- **Dark look:** Settings → Look → Light / Dark / Automatic (dark from sunset to sunrise). Every page and popup is
+  checked for readable text in both looks (tools/scenarios/dark.js).
+- **Easier to read:** filled buttons use the full accent color (white text on light peach was hard to read), grey
+  text is a little darker, list badges and the list popup's Add button use the list's deeper shade.
 - **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
   full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
   something is open.

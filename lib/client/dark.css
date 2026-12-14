@@ -178,9 +178,14 @@ body.os-dark :is(.osu-card h2, .osu-steps, .osu-code span) { color: var(--dk-tex
 body.os-dark .osu-code span { background: var(--dk-tile) !important; }
 
 /* ---------- second pass (from the contrast check) ---------- */
-body.os-dark :is(.timer-setup-screen, .timer-number-input, .timer-display) { background: var(--dk-card) !important; box-shadow: 0 8px 28px rgba(0, 0, 0, .35) !important; }
+body.os-dark :is(.timer-setup-screen, .timer-display) { background: var(--dk-card) !important; box-shadow: 0 8px 28px rgba(0, 0, 0, .35) !important; }
 body.os-dark .timer-control-btn.cancel { background: var(--dk-raise) !important; color: var(--dk-sub) !important; }
 body.os-dark .timer-banner-stop { background: #fff !important; color: #1f2937 !important; }
 body.os-dark .wg-drow { color: var(--dk-sub) !important; }
 body.os-dark .wg-bar { background: #3a4557 !important; color: var(--dk-text) !important; }
 body.os-dark .wg-bar.today { background: var(--wg-g) !important; color: #fff !important; }
+/* lists set their colors on the column itself (inline), so the dark ones go on the properties directly */
+body.os-dark .lc-list { background: color-mix(in srgb, var(--list-accent) 14%, #19202a) !important; }
+body.os-dark :is(.lc-list-title, .lc-add-item) { color: color-mix(in srgb, var(--list-accent) 60%, white) !important; }
+body.os-dark .lc-badge { background: color-mix(in srgb, var(--list-accent) 72%, black) !important; }
+body.os-dark .lc-add-item { background: rgba(255, 255, 255, .05) !important; }

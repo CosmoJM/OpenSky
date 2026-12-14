@@ -76,7 +76,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     if (!a) return;
     const root = document.documentElement.style, mix = (pct, other) => `color-mix(in srgb, ${a} ${pct}%, ${other})`;
     root.setProperty("--os-accent", a);
-    root.setProperty("--os-accent-mid", mix(70, "white"));
+    root.setProperty("--os-accent-mid", a);   // filled buttons with white text: the full accent (readable)
     root.setProperty("--os-accent-light", mix(60, "white"));
     root.setProperty("--os-accent-soft", mix(28, "white"));
     root.setProperty("--os-accent-tint", mix(9, "white"));

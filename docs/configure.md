@@ -59,6 +59,9 @@ default peach. Pick it on the screen (Settings → Look & extras: a chip, or typ
 the phone (Extras: a chip, the color picker, or a code). A very light color gets a warning: the text on buttons is
 white.
 
+
+**Light or dark:** `"look": { "theme": "dark" }` (or `"auto"`: dark from sunset to sunrise at your town, worked out
+on the Pi — no internet needed). Also on the screen (Settings → Look, works at once) and in phone setup → Extras.
 ## Pages
 ```json
 "pages": ["home", "calendar", "lists", "timer"]

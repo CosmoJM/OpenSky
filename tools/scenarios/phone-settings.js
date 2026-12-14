@@ -355,6 +355,7 @@ module.exports = async (page, h, app) => {
 
   // ---- Extras: accent, trash day, city schedule, pickup link, sports, word game, weather + key ----
   await tap("#extras", ".chip", "teal");
+  await tap("#extras", ".seg button", "Automatic");
   await pick("#extras", "Trash day", "thursday");
   await pick("#extras", "City pickup schedule", "");
   await type("#extras input[inputmode=url]", "https://recollect.example/ics/abc123");
@@ -367,7 +368,7 @@ module.exports = async (page, h, app) => {
   await save();
   S = settings(); sec = secrets();
   ok("extras: accent teal, Thursday trash, no city schedule, pickup link (secret), NBA/BOS, OpenSky's words, OpenWeatherMap + key (secret), highs and lows",
-    S.look?.accent === "teal" && S.pickup.trashDay === "thursday" && S.pickup.preset === "" && S.pickup.url === "secret" && sec.calendar.sources?.Pickup === "https://recollect.example/ics/abc123" &&
+    S.look?.accent === "teal" && S.look?.theme === "auto" && S.pickup.trashDay === "thursday" && S.pickup.preset === "" && S.pickup.url === "secret" && sec.calendar.sources?.Pickup === "https://recollect.example/ics/abc123" &&
     S.header.sports.league === "nba" && S.header.sports.team === "BOS" && S.wordgame.source === "opensky" && S.weather.provider === "openweathermap" && sec.weather?.openweathermap?.apiKey === "owm-key-123456" && S.weather.showLow === true,
     { look: S.look, pickup: S.pickup, sports: S.header.sports, wordgame: S.wordgame, weather: S.weather });
 
