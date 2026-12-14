@@ -6,7 +6,7 @@
  *   - colors: window.OpenSkyEventColors (calendar.colors in opensky.json)
  *   - tap an event → CALENDAR_EVENT_CLICKED, a day → CALENDAR_DAY_CLICKED, "Add Event" → CALENDAR_ADD_EVENT
  *     (the event editor module answers these; "Add Event" only shows when one is installed)
- *   - daily high + icon from the header's shared forecast (OPENSKY_WEATHER)
+ *   - daily high (and low, with weather.showLow) + icon from the header's shared forecast (OPENSKY_WEATHER)
  *   - curbside pickup icons next to the "N events" counter (pickup in opensky.json, lib/client/pickup.js)
  * Lists card: whatever list providers broadcast as OPENSKY_LISTS { source, lists: [{ id, title, color, items, loaded, error }] }
  *   (an item with done: true is shown checked — e.g. while its Undo is offered).
@@ -306,7 +306,7 @@ Module.register("MMM-OpenSky-Home", {
       <div class="hd-day-head">
         <span class="hd-day-name">${day.toLocaleDateString(this.locale(), { weekday: "short" })}</span>
         <span class="hd-day-num">${day.getDate()}</span>
-        <span class="hd-day-wx">${weather ? `${this.weatherIcon(weather.id)}<span>${weather.high}°</span>` : ""}</span>
+        <span class="hd-day-wx">${weather ? `${this.weatherIcon(weather.id)}<span>${weather.high}°</span>${this.config.weatherLow && Number.isFinite(weather.low) ? `<span class="hd-day-lo">${weather.low}°</span>` : ""}` : ""}</span>
       </div>
       <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}</div>
       <div class="hd-day-events"></div>`;

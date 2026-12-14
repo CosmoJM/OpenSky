@@ -154,7 +154,8 @@ const PAGES = {
         url: (s.photos && s.photos.url) || null,
         intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
       },
-      pickup: pickupSchedule(s.pickup)
+      pickup: pickupSchedule(s.pickup),
+      weatherLow: !!(s.weather && s.weather.showLow)   // day tiles: "45° 32°" instead of "45°"
     }
   }],
   lists: () => [{

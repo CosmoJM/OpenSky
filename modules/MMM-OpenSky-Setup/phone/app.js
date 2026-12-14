@@ -615,7 +615,8 @@
       field("Word game", seg([["nyt", "NYT's daily word"], ["opensky", "OpenSky's words"]], wg.source === "opensky" ? "opensky" : "nyt", (v) => { wg.source = v; change(); })),
       ...musicFields(),
       field("Weather from", seg([["open-meteo", "Open-Meteo (free)"], ["openweathermap", "OpenWeatherMap"]], w.provider || "open-meteo", (v) => { w.provider = v; change(); drawWeather(v); })),
-      weatherKey);
+      weatherKey,
+      field("Forecast on Home", seg([["high", "High"], ["both", "High and low"]], w.showLow ? "both" : "high", (v) => { w.showLow = v === "both"; change(); })));
   }
 
   // Music page: this screen as a speaker (the add-on: name, AirPlay / Spotify) and other speakers to control

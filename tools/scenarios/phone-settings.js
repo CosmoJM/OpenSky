@@ -252,11 +252,12 @@ module.exports = async (page, h, app) => {
   await tap("#extras", ".seg button", "OpenSky's words");
   await tap("#extras", ".seg button", "OpenWeatherMap");
   await type("#extras input[placeholder='Paste the key']", "owm-key-123456");
+  await tap("#extras", ".seg button", "High and low");
   await save();
   S = settings(); sec = secrets();
-  ok("extras: accent teal, Thursday trash, no city schedule, pickup link (secret), NBA/BOS, OpenSky's words, OpenWeatherMap + key (secret)",
+  ok("extras: accent teal, Thursday trash, no city schedule, pickup link (secret), NBA/BOS, OpenSky's words, OpenWeatherMap + key (secret), highs and lows",
     S.look?.accent === "teal" && S.pickup.trashDay === "thursday" && S.pickup.preset === "" && S.pickup.url === "secret" && sec.calendar.sources?.Pickup === "https://recollect.example/ics/abc123" &&
-    S.header.sports.league === "nba" && S.header.sports.team === "BOS" && S.wordgame.source === "opensky" && S.weather.provider === "openweathermap" && sec.weather?.openweathermap?.apiKey === "owm-key-123456",
+    S.header.sports.league === "nba" && S.header.sports.team === "BOS" && S.wordgame.source === "opensky" && S.weather.provider === "openweathermap" && sec.weather?.openweathermap?.apiKey === "owm-key-123456" && S.weather.showLow === true,
     { look: S.look, pickup: S.pickup, sports: S.header.sports, wordgame: S.wordgame, weather: S.weather });
 
   // ---- accent: any color as a code (typed, any case) or from the phone's color picker; then back to teal ----

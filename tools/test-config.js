@@ -56,6 +56,7 @@ ok("11 nothing private in the built config (served to the network)", !/private|2
 ok("12 security basics: localhost only, webview on", c.address === "localhost" && c.ipWhitelist.includes("127.0.0.1") && c.electronOptions.webPreferences.webviewTag === true);
 const d = build({});
 ok("13 empty settings → a working default (home + timer, no crash)", JSON.stringify(mod(d, "MMM-pages").config.modules) === JSON.stringify([["MMM-OpenSky-Home"], ["MMM-OpenSky-Timer"]]));
+ok("13b forecast lows: off by default, on with weather.showLow (#25)", mod(d, "MMM-OpenSky-Home").config.weatherLow === false && mod(build({ weather: { showLow: true } }), "MMM-OpenSky-Home").config.weatherLow === true);
 
 // Event names come from anyone who can send an invitation: the month view (CX3 draws them as HTML) gets plain text,
 // and a tapped event reads back exactly as it was named

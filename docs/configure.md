@@ -109,6 +109,8 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
 ```
 - `"open-meteo"` (default) is free and needs no account or key.
 - `"openweathermap"` needs a free API key from <https://openweathermap.org/>, put in `secrets.json → weather.openweathermap.apiKey`.
+- `"showLow": true` shows each day's low next to its high on the Home week ("45° 32°"). Default: the high only.
+  On the phone: Extras → Forecast on Home.
 
 ## Header (top bar)
 ```json

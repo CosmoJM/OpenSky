@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2 — 2026-12-13
+- **Smoother scrolling in popups** (#27, thanks @rfahlen): Settings, the list popups, the event editor and phone
+  setup dim the screen behind them instead of blurring it. The blur was redrawn on every frame while scrolling,
+  which made Settings stutter on a Raspberry Pi.
+- **Highs and lows on Home** (#25, thanks @will-priest): phone setup → Extras → Forecast on Home → *High and low*
+  shows each day's low next to its high. Or `"weather": { "showLow": true }` in opensky.json.
+
 ## 1.1.1 — 2026-12-13
 - **Dropdowns and date/time pickers work with a finger.** On a touchscreen, the lists that open from a dropdown
   couldn't be dragged to scroll, so some choices needed a keyboard. The event editor's date, time and calendar

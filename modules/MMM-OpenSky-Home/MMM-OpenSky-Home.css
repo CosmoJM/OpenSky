@@ -175,6 +175,7 @@
   font-weight: 700;
   color: #6b7280;
 }
+.hd-day-lo { font-weight: 600; color: #9ca3af; }
 .hd-wx-icon, .hd-wx-icon svg { width: 26px; height: 26px; display: block; }
 .hd-day-count {
   margin: 2px 2px 10px;
