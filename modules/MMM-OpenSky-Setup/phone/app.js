@@ -182,6 +182,7 @@
       S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; info = d; dirty = false; saved = false;
       CH = d.chores && Array.isArray(d.chores.chores) ? d.chores : { chores: [], rewards: {}, icons: {} }; chDirty = false; renames = [];
       ML = d.meals && Array.isArray(d.meals.saved) ? d.meals : { saved: [] }; mlDirty = false;
+      speak();
       if (!S.meals || typeof S.meals !== "object") S.meals = {};
       for (const k of ["family", "locale", "location", "weather", "header", "calendar", "lists", "photos", "pickup", "wordgame", "embeds"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
       if (!Array.isArray(S.pages)) S.pages = ["home", "calendar", "lists", "timer"];
@@ -280,7 +281,21 @@
       el("div", { class: "two" },
         field("Temperature", seg([["imperial", "°F"], ["metric", "°C"]], S.locale.units || "imperial", (v) => { S.locale.units = v; change(); })),
         field("Clock", seg([[12, "12-hour"], [24, "24-hour"]], S.locale.timeFormat === 24 ? 24 : 12, (v) => { S.locale.timeFormat = v; change(); }))),
-      field("Week starts on", seg([[0, "Sunday"], [1, "Monday"]], S.locale.firstDayOfWeek === 1 ? 1 : 0, (v) => { S.locale.firstDayOfWeek = v; change(); })));
+      field("Week starts on", seg([[0, "Sunday"], [1, "Monday"]], S.locale.firstDayOfWeek === 1 ? 1 : 0, (v) => { S.locale.firstDayOfWeek = v; change(); })),
+      field("Language", select(Object.entries((window.OpenSkyI18n && window.OpenSkyI18n.NAMES) || { en: "English" }), (S.locale.language || "en").slice(0, 2), (v) => {
+        S.locale.language = v;
+        S.locale.locale = `${v}-${S.locale.country || { en: "US", es: "ES", fr: "FR", de: "DE", pt: "BR" }[v]}`;   // dates and times on the screen
+        change(); speak(); render();
+      }), "The screen and this page; dates follow it too."));
+  }
+  // this page in the family's language (the screen's is set when it restarts)
+  function speak() {
+    const I = window.OpenSkyI18n;
+    if (!I) return;
+    I.set((S && S.locale && S.locale.language) || "en");
+    document.documentElement.lang = I.lang;
+    // (the family's own names in the rows — calendars, lists, people, chores, meals — stay as typed)
+    if (!speak.watching && I.lang !== "en") { speak.watching = true; I.watch(document.body, ".row-main > b, .person, .brand small, .place-now b"); }
   }
 
   /* ---------------- people (profiles): name + color; calendars and lists link to them by name ---------------- */
@@ -1026,5 +1041,7 @@
 
   /* ---------------- start ---------------- */
   window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-  load();
+  // the screen's language, before pairing (the pairing page itself): not private, so asked without the pairing
+  fetch("/api/lang").then((r) => r.json()).then((d) => { if (!S && d && d.language) { S = null; const I = window.OpenSkyI18n; if (I) { I.set(d.language); document.documentElement.lang = I.lang; if (I.lang !== "en" && !speak.watching) { speak.watching = true; I.watch(document.body, ".row-main > b, .person, .brand small, .place-now b"); } } } }).catch(() => {}).finally(() => load());
+
 })();

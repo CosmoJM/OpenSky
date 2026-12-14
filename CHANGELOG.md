@@ -23,6 +23,8 @@
   checked for readable text in both looks (tools/scenarios/dark.js).
 - **Easier to read:** filled buttons use the full accent color (white text on light peach was hard to read), grey
   text is a little darker, list badges and the list popup's Add button use the list's deeper shade.
+- **Languages:** the screen and the phone setup page in Spanish, French, German and Portuguese (phone setup → Family
+  → Language). Dates and times follow the language too; what the family types is never translated.
 - **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
   full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
   something is open.

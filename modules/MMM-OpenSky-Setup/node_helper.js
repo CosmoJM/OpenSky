@@ -51,6 +51,8 @@ const STATIC = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
   "/opensky-client.js": [path.join("..", "..", "..", "lib", "client", "opensky-client.js"), "text/javascript; charset=utf-8"],
+  "/i18n.js": [path.join("..", "..", "..", "lib", "client", "i18n.js"), "text/javascript; charset=utf-8"],
+  "/i18n-table.js": [path.join("..", "..", "..", "lib", "i18n", "table.js"), "text/javascript; charset=utf-8"],
   "/icon.png": [path.join("..", "..", "..", "lib", "client", "assets", "opensky-icon.png"), "image/png"],
   "/apple-touch-icon.png": [path.join("..", "..", "..", "lib", "client", "assets", "opensky-touch-icon.png"), "image/png"]
 };
@@ -240,6 +242,8 @@ module.exports = NodeHelper.create({
       return this.send(res, 200, fs.readFileSync(path.join(PHONE, file)), { "Content-Type": type });
     }
     if (!url.pathname.startsWith("/api/")) return this.send(res, 404, { error: "Not found" });
+    // the screen's language, for the pairing page (not private)
+    if (url.pathname === "/api/lang" && req.method === "GET") { const st = readJson(SETTINGS, {}) || {}; return this.send(res, 200, { language: String((st.locale && st.locale.language) || "en").slice(0, 5) }); }
     if (req.method === "POST" && req.headers["x-opensky"] !== "1") return this.send(res, 403, { error: "Refused" });
 
     if (url.pathname === "/api/pair" && req.method === "POST") {

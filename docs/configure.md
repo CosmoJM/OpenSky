@@ -46,6 +46,14 @@ After changing either file, run **`opensky restart`**. If the screen doesn't com
 - `locale.locale`: how dates are written (`"en-US"`, `"en-GB"`…) — on the screen and in date boxes.
 - The **time zone** comes from the Pi itself. To change it: `sudo raspi-config nonint do_change_timezone America/Chicago` (use your zone).
 
+## Language
+```json
+"locale": { "language": "es", "locale": "es-ES" }
+```
+The screen and the phone setup page speak **English, Spanish (`es`), French (`fr`), German (`de`) or Portuguese
+(`pt`)**. Dates and times follow `locale` (e.g. `es-MX`, `fr-CA`, `de-AT`, `pt-PT`). Phone setup → Family → Language
+sets both. What the family types (event titles, list items, names) is never translated.
+
 ## Accent color and size
 ```json
 "look": { "accent": "teal", "scale": "auto" }
