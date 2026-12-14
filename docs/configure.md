@@ -189,6 +189,7 @@ OpenSky can show any number of calendars, each with its own color. Some can also
 | **On the Pi** | `"type": "local"`. Nothing to set up; events are kept on the Pi. | ✅ |
 | **A calendar link** (Google, Outlook, iCloud, school or team calendars…) | `"url": "…"` in opensky.json if it's public, or no url and the link in `secrets.json → calendar.sources.<name>` if it's private | read-only |
 | **Google, with editing** | `"type": "google", "calendarId": "primary"` — a one-time Google key + sign-in, guided on the phone: [google-calendar.md](google-calendar.md) | ✅ |
+| **Outlook / Microsoft 365, with editing** | `"type": "outlook", "calendarId": "default"` — register OpenSky once in your Microsoft account + a code sign-in, guided on the phone: [outlook-calendar.md](outlook-calendar.md) | ✅ |
 | **iCloud, Fastmail, Nextcloud (CalDAV)** | `"type": "caldav"` and the account in `secrets.json` (below) | ✅ |
 
 - `holidays`: your country's public holidays as a calendar (and in the countdown pill): a two-letter country code —

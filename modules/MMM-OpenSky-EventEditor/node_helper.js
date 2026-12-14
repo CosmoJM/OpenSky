@@ -2,12 +2,13 @@
  *   OS_EV {id, op: "create"|"update"|"delete", calendar, ref: {originalTitle, originalStart}, data} → OS_EV_RESULT {id, ok, error}
  * type "local"  → lib/local-calendar.js (the on-device calendar)
  * type "caldav" → OpenSky's calendar service on this Pi (services/calendar-service, 127.0.0.1 only)
- * type "google" → the Google Calendar API (lib/google-calendar.js)
+ * type "google" → the Google Calendar API (lib/google-calendar.js) · type "outlook" → Microsoft Graph (lib/outlook-calendar.js)
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
 const local = require(path.join(global.root_path, "modules", "opensky-lib", "local-calendar.js"));
 const google = require(path.join(global.root_path, "modules", "opensky-lib", "google-calendar.js"));
+const outlook = require(path.join(global.root_path, "modules", "opensky-lib", "outlook-calendar.js"));
 
 module.exports = NodeHelper.create({
   socketNotificationReceived(n, p) {
@@ -28,11 +29,11 @@ module.exports = NodeHelper.create({
       if (op === "update") return local.update(calendar, ref, data);
       return local.remove(calendar, ref);
     }
-    if (cal.type === "google") {
-      const id = cal.calendarId || "primary";
-      if (op === "create") return google.create(id, data);
-      if (op === "update") return google.update(id, ref, data);
-      return google.remove(id, ref);
+    if (cal.type === "google" || cal.type === "outlook") {
+      const api = cal.type === "outlook" ? outlook : google, id = cal.calendarId || (cal.type === "outlook" ? "default" : "primary");
+      if (op === "create") return api.create(id, data);
+      if (op === "update") return api.update(id, ref, data);
+      return api.remove(id, ref);
     }
     // CalDAV through the calendar service (it holds the account; the page never sees it)
     let res;

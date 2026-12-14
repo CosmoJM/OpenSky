@@ -389,7 +389,7 @@
 
   function calendarsCard() {
     const cal = S.calendar, list = el("div", { class: "rows" });
-    const kind = (c) => c.type === "local" ? "On this screen · add & edit on the screen" : c.type === "caldav" ? "iCloud / CalDAV · add & edit" : c.type === "google" ? `Google${c.readOnly ? " · view only" : " · add & edit"}` : "Calendar link · read-only";
+    const kind = (c) => c.type === "local" ? "On this screen · add & edit on the screen" : c.type === "caldav" ? "iCloud / CalDAV · add & edit" : c.type === "google" ? `Google${c.readOnly ? " · view only" : " · add & edit"}` : c.type === "outlook" ? `Outlook${c.readOnly ? " · view only" : " · add & edit"}` : "Calendar link · read-only";
     cal.sources.forEach((c, i) => list.append(row(hex(shownColor(c) || "blue"), c.name, kind(c), () => editCalendar(i))));
     if (!cal.sources.length) list.append(el("p", { class: "empty" }, "No calendars yet."));
     return section("calendars", "calendar", "Calendars", "Each with its own color",
@@ -410,7 +410,8 @@
 
   function addCalendar() {
     const d = { kind: "link", name: "", link: "", server: "icloud", url: "", user: "", pass: "", remote: "",
-      g: null, gcals: null, gcal: "", gurl: "", cid: "", csec: "", gaddr: "", gbusy: false, gerr: "" };
+      g: null, gcals: null, gcal: "", gurl: "", cid: "", csec: "", gaddr: "", gbusy: false, gerr: "",
+      o: null, ocals: null, ocal: "", ocid: "", ocode: null, obusy: false, oerr: "" };
     d.st = { color: COLORS[S.calendar.sources.length % COLORS.length], who: [], sync: false };
     const err = el("p", { class: "err" });
     sheet("Add a calendar", (b) => {
@@ -418,7 +419,8 @@
       const draw = () => {
         parts.replaceChildren(
           ...(d.kind === "google" ? [googleBox()] : []),
-          ...(d.kind !== "google" || d.gcals ? [
+          ...(d.kind === "outlook" ? [outlookBox()] : []),
+          ...((d.kind !== "google" || d.gcals) && (d.kind !== "outlook" || d.ocals) ? [
             field("Name", text(d.name, (v) => { d.name = v.trim(); d.named = true; }, { placeholder: d.kind === "local" ? "e.g. Family" : "e.g. Mom, School, Soccer" })),
             whoColor(d.st)] : []),
           ...(d.kind === "link" ? [
@@ -448,7 +450,8 @@
         if (d.g.signedIn) {
           if (!d.gcals && !d.gbusy && !d.gerr) run(async () => { d.gcals = (await api("GET", "/api/google/calendars")).calendars; });
           if (d.gcals) {
-            const pick = (id) => { d.gcal = id; const c = d.gcals.find((x) => x.id === id); if (c && !d.named) d.name = c.primary ? "Family" : c.name.slice(0, 30); };
+            const taken = (n) => S.calendar.sources.some((x) => x.name.toLowerCase() === n.toLowerCase());
+            const pick = (id) => { d.gcal = id; const c = d.gcals.find((x) => x.id === id); if (c && !d.named) d.name = c.primary ? (taken("Family") ? "Google" : "Family") : c.name.slice(0, 30); };
             if (!d.gcal && d.gcals.length) pick(d.gcals[0].id);
             box.append(el("p", { class: "good-note" }, "Signed in to Google ✓"),
               field("Which Google calendar?", select(d.gcals.map((c) => [c.id, `${c.primary ? "Main calendar" : c.name}${c.canEdit ? "" : " (view only)"}`]), d.gcal, (v) => { pick(v); draw(); })));
@@ -478,19 +481,67 @@
         if (d.gerr) box.append(el("p", { class: "err" }, d.gerr));
         return box;
       };
-      b.append(seg([["link", "Link"], ["google", "Google"], ["caldav", "iCloud & co."], ["local", "On screen"]], d.kind, (v) => { d.kind = v; draw(); }), parts);
+      // Outlook / Microsoft 365: sign in with a code (on any phone or computer), then pick one of the account's calendars
+      const outlookBox = () => {
+        const box = el("div", { class: "gbox" });
+        const run = async (fn) => { d.obusy = true; d.oerr = ""; draw(); try { await fn(); } catch (e) { d.oerr = e.message; d.ocode = null; } d.obusy = false; draw(); };
+        if (!d.o) { box.append(el("p", { class: "hint" }, "Checking Outlook…")); api("GET", "/api/outlook").then((o) => { d.o = o; d.ocid = o.clientId || ""; draw(); }, (e) => { d.oerr = e.message; d.o = { signedIn: false }; draw(); }); return box; }
+        if (d.o.signedIn && !d.ocals && !d.obusy && !d.oerr) run(async () => { d.ocals = (await api("GET", "/api/outlook/calendars")).calendars; });
+        if (d.ocals) {
+          const taken = (n) => S.calendar.sources.some((x) => x.name.toLowerCase() === n.toLowerCase());
+          const pick = (id) => { d.ocal = id; const c = d.ocals.find((x) => x.id === id); if (c && !d.named) d.name = (c.primary ? (taken("Family") ? "Outlook" : "Family") : c.name).slice(0, 30); };
+          if (!d.ocal && d.ocals.length) pick((d.ocals.find((c) => c.primary) || d.ocals[0]).id);
+          box.append(el("p", { class: "good-note" }, "Signed in to Outlook ✓"),
+            field("Which Outlook calendar?", select(d.ocals.map((c) => [c.id, `${c.name}${c.canEdit ? "" : " (view only)"}`]), d.ocal, (v) => { pick(v); draw(); })));
+        } else if (!d.o.signedIn) {
+          box.append(el("details", { class: "help", open: !d.ocid },
+            el("summary", {}, "First: register OpenSky with Microsoft (once, about 5 minutes)"),
+            el("p", {}, "On a computer, open portal.azure.com (sign in with the same Microsoft account) and:"),
+            el("ol", { class: "steps" },
+              el("li", {}, "Search “App registrations” → New registration: name “OpenSky”; supported accounts: “Accounts in any organizational directory and personal Microsoft accounts”; no redirect address → Register."),
+              el("li", {}, "Authentication → Advanced settings → “Allow public client flows” → Yes → Save."),
+              el("li", {}, "API permissions → Add a permission → Microsoft Graph → Delegated → Calendars.ReadWrite → Add."),
+              el("li", {}, "Overview → copy the Application (client) ID below.")),
+            el("p", {}, "More detail: ", el("a", { href: "https://github.com/CosmoJM/OpenSky/blob/main/docs/outlook-calendar.md", target: "_blank", rel: "noopener" }, "the Outlook setup guide"), ".")));
+          if (!d.ocode) box.append(
+            field("Application (client) ID", text(d.ocid, (v) => { d.ocid = v.trim(); }, { placeholder: "1a2b3c4d-…", autocapitalize: "off" })),
+            el("button", { type: "button", class: "btn primary block", disabled: d.obusy, onclick: () => run(async () => {
+              d.ocode = await api("POST", "/api/outlook/start", { clientId: d.ocid });
+              // wait for the sign-in, asking the Pi every few seconds (stops when this sheet is gone)
+              const every = Math.max(3, d.ocode.interval || 5) * 1000, until = Date.now() + (d.ocode.expiresIn || 900) * 1000;
+              const tick = async () => {
+                if (!document.body.contains(box) && !document.querySelector(".gbox .ocode")) return;
+                if (!d.ocode || d.ocals) return;
+                if (Date.now() > until) { d.oerr = "The code has expired — get a new one"; d.ocode = null; draw(); return; }
+                try { const r = await api("POST", "/api/outlook/poll"); if (r.calendars) { d.ocals = r.calendars; d.o.signedIn = true; d.ocode = null; draw(); return; } }
+                catch (e) { d.oerr = e.message; d.ocode = null; draw(); return; }
+                setTimeout(tick, every);
+              };
+              setTimeout(tick, every);
+            }) }, d.obusy ? "One moment…" : "Get a sign-in code"));
+          else box.append(
+            el("p", {}, "On this phone or any computer, open ", el("a", { href: d.ocode.link, target: "_blank", rel: "noopener" }, d.ocode.link.replace(/^https?:\/\//, "")), " and enter:"),
+            el("div", { class: "ocode" }, d.ocode.code),
+            el("p", { class: "hint" }, "Then sign in with your Microsoft account and accept. This page carries on by itself when you're done."));
+        }
+        if (d.oerr) box.append(el("p", { class: "err" }, d.oerr));
+        return box;
+      };
+      b.append(seg([["link", "Link"], ["google", "Google"], ["outlook", "Outlook"], ["caldav", "iCloud…"], ["local", "On screen"]], d.kind, (v) => { d.kind = v; draw(); }), parts);
       draw();
     }, [["Cancel", "", () => {}], ["Add", "primary", () => {
       const bad = nameOk(d.name, S.calendar.sources.map((c) => c.name)) ||
         (d.kind === "link" && !/^(https?|webcal):\/\/\S+$/i.test(d.link) ? "Paste the calendar's link (it starts with https:// or webcal://)" : null) ||
         (d.kind === "caldav" && (!d.user || !d.pass) ? "Please fill in the username and password" : null) ||
         (d.kind === "google" && !d.gcal ? "Sign in to Google and pick a calendar first" : null) ||
+        (d.kind === "outlook" && !d.ocal ? "Sign in to Outlook and pick a calendar first" : null) ||
         (d.kind === "caldav" && d.server === "other" && !/^https?:\/\//.test(d.url) ? "Please add the server address" : null);
       if (bad) { err.textContent = bad; return false; }
       const src = { name: d.name, color: d.st.color };
       setLinks(src, d.st.who);
       if (d.st.sync && d.st.who.length === 1) src.colorFromProfile = true;
       if (d.kind === "local") src.type = "local";
+      if (d.kind === "outlook") { src.type = "outlook"; src.calendarId = d.ocal; const c = (d.ocals || []).find((x) => x.id === d.ocal); if (c && !c.canEdit) src.readOnly = true; }
       if (d.kind === "google") { src.type = "google"; src.calendarId = d.gcal; const c = (d.gcals || []).find((x) => x.id === d.gcal); if (c && !c.canEdit) src.readOnly = true; }
       if (d.kind === "caldav") {
         src.type = "caldav";
@@ -508,7 +559,7 @@
     const st = { color: c.color || "blue", who: linked(c), sync: !!c.colorFromProfile };
     sheet(c.name, (b) => {
       b.append(whoColor(st));
-      if (c.type !== "local" && c.type !== "caldav" && c.type !== "google") b.append(field("Replace the link", el("textarea", { class: "input", rows: "2", placeholder: isSet(`calendar.sources.${c.name}`) ? "Saved ✓ — paste a new link to replace it" : "https://… or webcal://…", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.sources.${c.name}`] = e.target.value.trim(); } })));
+      if (c.type !== "local" && c.type !== "caldav" && c.type !== "google" && c.type !== "outlook") b.append(field("Replace the link", el("textarea", { class: "input", rows: "2", placeholder: isSet(`calendar.sources.${c.name}`) ? "Saved ✓ — paste a new link to replace it" : "https://… or webcal://…", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.sources.${c.name}`] = e.target.value.trim(); } })));
       if (c.type === "caldav") b.append(field("New password", el("input", { type: "password", class: "input", placeholder: "Saved ✓ — type to replace", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.caldav.${c.name}`] = { password: e.target.value.trim() }; } })));
       if (c.type === "local") b.append(el("p", { class: "hint" }, "Removing it here takes it off the screen. Its events stay saved on the Pi."));
     }, [["Remove", "danger", () => {

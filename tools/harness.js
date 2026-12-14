@@ -89,7 +89,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       OPENSKY_CHORES: CHORES,
       OPENSKY_MEALS: MEALS,
       OPENSKY_FOOD: FOOD, OPENSKY_FOOD_CACHE: FOOD_CACHE,
-      OPENSKY_OVERPASS_URL: "http://127.0.0.1:9/overpass", OPENSKY_PLACES_URL: "http://127.0.0.1:9/places",   // never the real ones (a scenario may bring a fake)
+      OPENSKY_OVERPASS_URL: "http://127.0.0.1:9/overpass", OPENSKY_PLACES_URL: "http://127.0.0.1:9/places",
+      OPENSKY_MS_LOGIN_URL: "http://127.0.0.1:9/ms", OPENSKY_MS_GRAPH_URL: "http://127.0.0.1:9/graph",   // never the real ones (a scenario may bring a fake)
       OPENSKY_SETUP_PORT: "8091",
       OPENSKY_WELCOME_FILE: WELCOME,
       OPENSKY_NYT_URL: "http://127.0.0.1:9/nyt",   // never the real NYT from tests: unreachable → OpenSky's own word

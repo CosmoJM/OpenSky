@@ -12,6 +12,7 @@ const { secret } = require(path.join(global.root_path, "modules", "opensky-lib",
 const local = require(path.join(global.root_path, "modules", "opensky-lib", "local-calendar.js"));
 const holidays = require(path.join(global.root_path, "modules", "opensky-lib", "holidays.js"));
 const google = require(path.join(global.root_path, "modules", "opensky-lib", "google-calendar.js"));
+const outlook = require(path.join(global.root_path, "modules", "opensky-lib", "outlook-calendar.js"));
 const Log = require("logger");
 
 // MagicMirror's fetcher writes each calendar's link into the log ("Broadcasting 12 events from <url>"). A private link
@@ -66,7 +67,8 @@ module.exports = NodeHelper.create({
     }
     const load = () => {
       const now = Date.now();
-      return google.mmEvents(src.calendarId || "primary", now - 30 * 86400e3, now + (days || 400) * 86400e3).then(
+      const api = src.type === "outlook" ? outlook : google;   // (the same shape: mmEvents(calendarId, from, to))
+      return api.mmEvents(src.calendarId || (src.type === "outlook" ? "default" : "primary"), now - 30 * 86400e3, now + (days || 400) * 86400e3).then(
         (events) => { this.googleLists.set(src.name, events); if (this.lastError) this.lastError.delete(src.name); this.sendSocketNotification("OS_CAL_EVENTS", { name: src.name, events }); },
         (e) => this.error(src.name, e.message));
     };
@@ -88,7 +90,7 @@ module.exports = NodeHelper.create({
     for (const src of p.sources) {
       if (src.type === "local") { this.localNames.add(src.name); this.sendLocal(src.name); continue; }   // on this Pi
       if (src.type === "holidays") { this.startHolidays(src); continue; }                                // any country
-      if (src.type === "google") { this.startGoogle(src, p.days); continue; }                             // Google Calendar API
+      if (src.type === "google" || src.type === "outlook") { this.startGoogle(src, p.days); continue; }   // Google Calendar API / Microsoft Graph
       if (this.fetchers.has(src.name)) { this.fetchers.get(src.name).broadcastEvents(); continue; }   // page reload
       let url = src.url || secret(`calendar.sources.${src.name}`);
       if (!url) { this.error(src.name, `no link for "${src.name}" (set calendar.sources in opensky.json or secrets.json)`); continue; }

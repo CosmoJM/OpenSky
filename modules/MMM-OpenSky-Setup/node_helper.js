@@ -14,6 +14,8 @@
  *   POST /api/pair {code} · GET /api/state · POST /api/save {settings, secrets} · GET /api/geocode?q= · POST /api/done
  *   Google Calendar sign-in: GET /api/google · POST /api/google/start {clientId?, clientSecret?} → {url}
  *     · POST /api/google/finish {address} → {calendars} · GET /api/google/calendars
+ *   Outlook sign-in (device code): GET /api/outlook → {signedIn} · POST /api/outlook/start {clientId, tenant?} → {code, link}
+ *     · POST /api/outlook/poll → {waiting} | {calendars} · GET /api/outlook/calendars
  *   GET /api/music/speakers → {speakers: [{id, name, state}]} (Home Assistant media players, for the Music page)
  *   Photos in the Pi's folder: GET /api/photos → {folder, photos: [{id, name, size}]} · GET /api/photos/<id> (the image)
  *     · POST /api/photos?name= (the raw image as the body) · POST /api/photos/delete {id}
@@ -30,6 +32,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
 const google = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "google-calendar.js"));
+const outlook = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "outlook-calendar.js"));
 const backup = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "backup.js"));
 const photos = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "photos.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
@@ -349,6 +352,29 @@ module.exports = NodeHelper.create({
         console.log("[OpenSky] phone setup: signed in to Google Calendar");
         return this.send(res, 200, { calendars: await google.listCalendars() });
       } catch (e) { return this.send(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
+    }
+    if (url.pathname === "/api/outlook" && req.method === "GET") {
+      const o = readJson(SECRETS, {}).outlook || {};
+      return this.send(res, 200, { signedIn: !!o.refreshToken, clientId: o.clientId || "" });
+    }
+    if (url.pathname === "/api/outlook/start" && req.method === "POST") {
+      const { clientId, tenant } = await this.body(req);
+      try {
+        this.outlookPending = await outlook.startSignIn(String(clientId || readJson(SECRETS, {}).outlook?.clientId || ""), tenant);
+        return this.send(res, 200, { code: this.outlookPending.userCode, link: this.outlookPending.verificationUri, expiresIn: this.outlookPending.expiresIn, interval: this.outlookPending.interval });
+      } catch (e) { return this.send(res, e.status || 400, { error: e.message }); }
+    }
+    if (url.pathname === "/api/outlook/poll" && req.method === "POST") {
+      try {
+        const r = await outlook.pollSignIn(this.outlookPending);
+        if (r.waiting) return this.send(res, 200, { waiting: true });
+        this.outlookPending = null;
+        return this.send(res, 200, { calendars: await outlook.listCalendars() });
+      } catch (e) { return this.send(res, e.status || 400, { error: e.message }); }
+    }
+    if (url.pathname === "/api/outlook/calendars" && req.method === "GET") {
+      try { return this.send(res, 200, { calendars: await outlook.listCalendars() }); }
+      catch (e) { return this.send(res, e.status || 502, { error: e.message }); }
     }
     if (url.pathname === "/api/google/calendars" && req.method === "GET") {
       try { return this.send(res, 200, { calendars: await google.listCalendars() }); }

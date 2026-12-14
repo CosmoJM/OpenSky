@@ -93,9 +93,10 @@ const profileColor = (c) => {
 };
 const calendarSources = (Array.isArray(cal.sources) ? cal.sources : []).filter((c) => c && c.name)
   .filter((c) => c.name !== "Pickup" && c.name !== "Holidays")   // (names OpenSky uses itself)
-  .map((c) => ({ name: String(c.name), type: ["local", "caldav", "google"].includes(c.type) ? c.type : "link", url: c.url || null, color: profileColor(c) || c.color || null, fetchMinutes: c.fetchMinutes || 5,
+  .map((c) => ({ name: String(c.name), type: ["local", "caldav", "google", "outlook"].includes(c.type) ? c.type : "link", url: c.url || null, color: profileColor(c) || c.color || null, fetchMinutes: c.fetchMinutes || 5,
     profiles: linkedProfiles(c.profiles),
-    ...(c.type === "google" ? { calendarId: String(c.calendarId || "primary"), readOnly: !!c.readOnly } : {}) }));
+    ...(c.type === "google" ? { calendarId: String(c.calendarId || "primary"), readOnly: !!c.readOnly } : {}),
+    ...(c.type === "outlook" ? { calendarId: String(c.calendarId || "default"), readOnly: !!c.readOnly } : {}) }));
 // calendar.colors.calendars (a color per calendar name) wins over a source's own color, so a synced color goes in there too
 const syncedColors = Object.fromEntries((Array.isArray(cal.sources) ? cal.sources : []).filter((c) => c && c.name && profileColor(c)).map((c) => [String(c.name), profileColor(c)]));
 const eventColors = Object.keys(syncedColors).length ? { ...(cal.colors || {}), calendars: { ...((cal.colors || {}).calendars || {}), ...syncedColors } } : (cal.colors || null);
@@ -116,8 +117,8 @@ const familyLists = (Array.isArray(listSettings.lists) ? listSettings.lists : []
 // or a private one in secrets.json → calendar.sources.Pickup (with pickup.url: "secret")
 const pk = s.pickup || {};
 if (pk.url) calendarSources.push({ name: "Pickup", type: "link", role: "pickup", url: pk.url === "secret" ? null : pk.url, color: "gray", fetchMinutes: 720 });
-const editableCalendars = calendarSources.filter((c) => c.type === "local" || c.type === "caldav" || (c.type === "google" && !c.readOnly))
-  .map((c) => ({ name: c.name, type: c.type, ...(c.type === "google" ? { calendarId: c.calendarId } : {}) }));
+const editableCalendars = calendarSources.filter((c) => c.type === "local" || c.type === "caldav" || ((c.type === "google" || c.type === "outlook") && !c.readOnly))
+  .map((c) => ({ name: c.name, type: c.type, ...(c.type === "google" || c.type === "outlook" ? { calendarId: c.calendarId } : {}) }));
 const canAddEvents = editableCalendars.length > 0;
 
 // Photo frame mode: photos.frameMinutes (default 10; 0 = off); never without photos
