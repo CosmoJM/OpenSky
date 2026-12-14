@@ -134,7 +134,7 @@ Module.register("MMM-OpenSky-Sidebar", {
 
   uiBusy() {
     return document.body.classList.contains("kb-open") ||
-      !!document.querySelector(".calendar-editor-overlay, .osl-overlay, .osp-overlay, .osu-overlay, .ost-overlay:not([hidden]), .timer-banner:not([hidden])");
+      !!document.querySelector(".calendar-editor-overlay, .osl-overlay, .osp-overlay, .osu-overlay, .os-pop-overlay, .ost-overlay:not([hidden]), .timer-banner:not([hidden])");
   },
 
   /* ---------------- DOM ---------------- */

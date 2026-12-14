@@ -48,6 +48,7 @@ const PAGE_INFO = {
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Word Game" },
   timer: { label: "Timer" },
+  chores: { label: "Chores" },
   music: { label: "Music" }
 };
 
@@ -197,6 +198,11 @@ const PAGES = {
       source: (s.wordgame && s.wordgame.source === "opensky") ? "opensky" : "nyt",
       extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : []
     }
+  }],
+  chores: () => [{
+    module: "MMM-OpenSky-Chores",
+    position: "fullscreen_above",
+    config: { people: profiles, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 }
   }],
   timer: () => [{
     module: "MMM-OpenSky-Timer",

@@ -246,6 +246,21 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
   long-lived access token (HA → your profile → Security) in `secrets.json → homeassistant.url / .token`.
 - Home shows the first three lists; the **Lists** page shows them all (`columns` fit across, more scroll sideways). Tap **Add item** to add, tap the circle to check off (with Undo), or tap an item to edit or delete it.
 
+## Chores
+A **Chores** page (turn it on in phone setup → Chores, or add `"chores"` to `pages`): a column for each person (see
+*People* above) with today's chores to tick off, and a column for chores anyone can do.
+- **Tick off** with a tap; tap again to undo. A chore for anyone asks who did it, and they get the stars.
+- **Stars:** each chore is worth 1–5 stars. A person's stars for the week are in their column. With a **reward**
+  ("20 stars → Movie night") a bar fills up, and the screen celebrates when it's reached.
+- **When:** every day, some days of the week, or once a week (it stays on the list every day until it's done that
+  week). Morning / afternoon / evening chores are grouped.
+- **Other days:** ‹ › go up to a week back or ahead (to tick off yesterday's, or see what's coming).
+- **Add and change chores** on the screen (**Edit** → *Add a chore*, or a chore's pencil; tap a person's name for their
+  reward) or on the phone (phone setup → Chores). The week starts on `locale.firstDayOfWeek`.
+- Kept on the Pi in `config/chores.json` (in backups). Ticks older than 120 days are forgotten. Without people, the
+  page is one list of chores.
+- After 5 minutes without a touch the page goes back to today.
+
 ## Photos
 ```json
 "photos": { "enabled": true, "provider": "folder", "folder": "~/Pictures", "usb": true, "intervalSeconds": 30, "frameMinutes": 10 }

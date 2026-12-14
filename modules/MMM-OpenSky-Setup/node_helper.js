@@ -17,6 +17,8 @@
  *   GET /api/music/speakers → {speakers: [{id, name, state}]} (Home Assistant media players, for the Music page)
  *   Photos in the Pi's folder: GET /api/photos → {folder, photos: [{id, name, size}]} · GET /api/photos/<id> (the image)
  *     · POST /api/photos?name= (the raw image as the body) · POST /api/photos/delete {id}
+ *   Chores (lib/chores.js) come with GET /api/state ({chores, rewards, icons}) and are saved with POST /api/save
+ *     ({…, chores: {chores, rewards}, renames: [[from, to]]}: a renamed person's chores, ticks and reward follow them)
  *   GET /api/backup[?secrets=1] (a download: settings + on-device data, passwords only when asked) · POST /api/restore {backup}
  */
 const NodeHelper = require("node_helper");
@@ -30,6 +32,7 @@ const google = require(path.join(global.root_path || process.cwd(), "modules", "
 const backup = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "backup.js"));
 const photos = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "photos.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
+const chores = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "chores.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
 const MM_CONFIG = path.join(global.root_path || process.cwd(), "config");
@@ -269,12 +272,12 @@ module.exports = NodeHelper.create({
       return this.send(res, 200, {
         settings: settings || readJson(EXAMPLE, {}), secretsSet: secretPaths(readJson(SECRETS, {})), shown: shownSecrets(readJson(SECRETS, {})), presets,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, service: !!process.env.INVOCATION_ID || DRY,
-        addons: { music: musicInstalled() }
+        addons: { music: musicInstalled() }, chores: chores.list()
       });
     }
 
     if (url.pathname === "/api/save" && req.method === "POST") {
-      const { settings, secrets } = await this.body(req);
+      const { settings, secrets, chores: choreSet, renames } = await this.body(req);
       if (!settings || typeof settings !== "object" || Array.isArray(settings)) return this.send(res, 400, { error: "Nothing to save" });
       if (settings.pages && !Array.isArray(settings.pages)) return this.send(res, 400, { error: "Pages must be a list" });
       const changes = secrets && typeof secrets === "object" ? Object.entries(secrets) : [];
@@ -290,9 +293,14 @@ module.exports = NodeHelper.create({
         }
         writeJson(SECRETS, cur, 0o600);
       }
+      // chores: a renamed person's chores, ticks and reward first, then the phone's list (when it was changed)
+      try {
+        for (const r of Array.isArray(renames) ? renames.slice(0, 50) : []) if (Array.isArray(r) && r[0] && r[1] && r[0] !== r[1]) chores.renamePerson(String(r[0]), String(r[1]));
+        if (choreSet && typeof choreSet === "object") chores.replaceAll(choreSet);
+      } catch (e) { console.error(`[OpenSky] phone setup: chores not saved (${e.message})`); }
       console.log("[OpenSky] phone setup: settings saved");
       this.sendSocketNotification("OS_SETUP_SAVED", {});
-      return this.send(res, 200, { ok: true, secretsSet: secretPaths(readJson(SECRETS, {})), shown: shownSecrets(readJson(SECRETS, {})) });
+      return this.send(res, 200, { ok: true, secretsSet: secretPaths(readJson(SECRETS, {})), shown: shownSecrets(readJson(SECRETS, {})), chores: chores.list() });
     }
 
     if (url.pathname === "/api/geocode" && req.method === "GET") {

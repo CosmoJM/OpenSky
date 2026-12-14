@@ -6,6 +6,8 @@
   "use strict";
   const $app = document.getElementById("app");
   let S = null;              // opensky.json being edited
+  let CH = { chores: [], rewards: {}, icons: {} };   // chores.json (saved with the settings when changed)
+  let chDirty = false, renames = [];
   let shown = {};            // saved secrets that are only addresses, shown as plain text
   let secretsSet = new Set(); // dotted paths of secrets already saved on the Pi
   let pending = {};          // secret changes to send: path → value | null (remove)
@@ -54,6 +56,7 @@
     down: `<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`,
     trash: `<svg viewBox="0 0 24 24"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13"/></svg>`,
     check: `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+    chores: `<svg viewBox="0 0 24 24"><path d="M10 6h10.5M10 12h10.5M10 18h10.5"/><path d="m3.5 6 1.5 1.5L8 4.5M3.5 12l1.5 1.5 3-3"/><path d="m6 16.2.8 1.6 1.7.3-1.2 1.2.3 1.7L6 20.2l-1.6.8.3-1.7-1.2-1.2 1.7-.3z"/></svg>`,
     lock: `<svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="11" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>`,
     chevron: `<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>`,
     backup: `<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`
@@ -175,6 +178,7 @@
     try {
       const d = await api("GET", "/api/state");
       S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; info = d; dirty = false; saved = false;
+      CH = d.chores && Array.isArray(d.chores.chores) ? d.chores : { chores: [], rewards: {}, icons: {} }; chDirty = false; renames = [];
       for (const k of ["family", "locale", "location", "weather", "header", "calendar", "lists", "photos", "pickup", "wordgame", "embeds"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
       if (!Array.isArray(S.pages)) S.pages = ["home", "calendar", "lists", "timer"];
       if (!Array.isArray(S.profiles)) S.profiles = [];
@@ -189,8 +193,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["chores", "Chores"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), choresCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -210,8 +214,9 @@
     busy = true;
     const btn = document.querySelector(".bar .btn"); if (btn) { btn.textContent = "Saving…"; btn.disabled = true; }
     try {
-      const r = await api("POST", "/api/save", { settings: S, secrets: pending });
-      secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; dirty = false; saved = true; busy = false;
+      const r = await api("POST", "/api/save", { settings: S, secrets: pending, ...(chDirty ? { chores: { chores: CH.chores, rewards: CH.rewards } } : {}), ...(renames.length ? { renames } : {}) });
+      secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; dirty = false; saved = true; busy = false; chDirty = false; renames = [];
+      if (r.chores && Array.isArray(r.chores.chores)) CH = r.chores;   // (as saved: new chores now have their ids, so their ticks stay theirs)
       toast("Saved", "good"); render();
     } catch (e) { busy = false; toast(e.message, "bad"); renderBar(); }
   }
@@ -363,7 +368,13 @@
         if (bad) { err.textContent = bad; return false; }
         p.name = name; p.color = color;
         if (photo) p.photo = photo; else delete p.photo;
-        if (name !== was) [...S.calendar.sources, ...S.lists.lists].forEach((x) => setLinks(x, linked(x).map((n) => (n === was ? name : n))));
+        if (name !== was) {
+          [...S.calendar.sources, ...S.lists.lists].forEach((x) => setLinks(x, linked(x).map((n) => (n === was ? name : n))));
+          // their chores, ticks and reward follow them (the Pi renames the ticks when this is saved)
+          CH.chores.forEach((c) => { if (c.who === was) c.who = name; });
+          if (CH.rewards[was]) { CH.rewards[name] = CH.rewards[was]; delete CH.rewards[was]; }
+          renames.push([was, name]); chDirty = true;
+        }
         change(); render();
       }]]);
   }
@@ -618,8 +629,82 @@
         "Without a touch for this long, the screen shows the photos full screen, with the time and what's next. A touch goes back."));
   }
 
+  /* ---------------- chores (chores.json, saved with the settings) ---------------- */
+  const choreChange = () => { chDirty = true; change(); render(); };
+  const choreIcon = (n) => `<svg viewBox="0 0 24 24">${(CH.icons || {})[n] || (CH.icons || {}).star || ""}</svg>`;
+  function choreWhen(c) {
+    const loc = (S.locale && S.locale.locale) || undefined;
+    const dn = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(loc, { weekday: "short" });
+    const when = c.weekly ? "Once a week" : c.days && c.days.length ? c.days.map(dn).join(", ") : "Every day";
+    return [c.who || "Anyone", when, { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }[c.time], `${c.stars || 1}★`].filter(Boolean).join(" · ");
+  }
+  function choresCard() {
+    const on = S.pages.includes("chores");
+    const box = el("div", { class: "rows" });
+    const personColor = (name) => { const p = S.profiles.find((q) => q.name === name); return hex((p && p.color) || "gray"); };
+    CH.chores.forEach((c, i) => box.append(row(personColor(c.who), c.name, choreWhen(c), () => editChore(i))));
+    if (!CH.chores.length) box.append(el("p", { class: "empty" }, "No chores yet."));
+    const rewards = S.profiles.map((p) => { const r = CH.rewards[p.name]; return row(hex(p.color || "blue"), `${p.name}'s reward`, r ? `${r.goal} stars a week → ${r.text || "a reward"}` : "None", () => editReward(p.name)); });
+    return section("chores", "chores", "Chores", "Jobs for each person, with stars and rewards",
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Chores page"), el("small", {}, on ? "On the screen" : "Off — turn it on to see the chores")),
+        toggle(on, (v) => { if (v) S.pages.splice(Math.max(1, S.pages.indexOf("lists") + 1), 0, "chores"); else S.pages.splice(S.pages.indexOf("chores"), 1); change(); render(); }, "Chores page")),
+      box,
+      el("button", { type: "button", class: "add", onclick: () => editChore(-1) }, icon("plus"), "Add a chore"),
+      S.profiles.length ? el("div", { class: "rows" }, ...rewards) : el("p", { class: "hint" }, "Add people under Family to give each their own chores, stars and rewards."));
+  }
+  function editChore(i) {
+    const c = i >= 0 ? { ...CH.chores[i], days: [...(CH.chores[i].days || [])] } : { name: "", who: S.profiles[0] ? S.profiles[0].name : "", icon: "star", days: [], weekly: false, time: "", stars: 1 };
+    let mode = c.weekly ? "weekly" : c.days.length ? "some" : "every";
+    const err = el("p", { class: "err" });
+    const daysBox = el("div");
+    const loc = (S.locale && S.locale.locale) || undefined, first = S.locale && S.locale.firstDayOfWeek === 1 ? 1 : 0;
+    const drawDays = () => {
+      daysBox.replaceChildren();
+      if (mode !== "some") return;
+      const b = el("div", { class: "seg days" });
+      for (let k = 0; k < 7; k++) {
+        const d = (k + first) % 7;
+        b.append(el("button", { type: "button", class: c.days.includes(d) ? "on" : "", onclick: (e) => { c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); e.currentTarget.classList.toggle("on"); } },
+          new Date(2024, 0, 7 + d).toLocaleDateString(loc, { weekday: "short" })));
+      }
+      daysBox.append(b);
+    };
+    drawDays();
+    const icons = el("div", { class: "icon-grid" });
+    Object.keys(CH.icons || {}).forEach((n) => icons.append(el("button", { type: "button", class: `icon-pick${n === c.icon ? " on" : ""}`, "aria-label": n, html: choreIcon(n),
+      onclick: (e) => { icons.querySelectorAll(".icon-pick").forEach((x) => x.classList.remove("on")); e.currentTarget.classList.add("on"); c.icon = n; } })));
+    sheet(i >= 0 ? "Change chore" : "Add a chore", (b) => b.append(
+      field("Chore", text(c.name, (v) => { c.name = v; }, { placeholder: "e.g. Make the bed", maxlength: "60" })),
+      S.profiles.length ? field("Who", seg([...S.profiles.map((p) => [p.name, p.name]), ["", "Anyone"]], c.who || "", (v) => { c.who = v; })) : null,
+      field("Picture", icons),
+      field("When", seg([["every", "Every day"], ["some", "Some days"], ["weekly", "Once a week"]], mode, (v) => { mode = v; drawDays(); })), daysBox,
+      field("Time of day", seg([["", "Any"], ["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]], c.time || "", (v) => { c.time = v; })),
+      field("Stars", seg([[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], c.stars || 1, (v) => { c.stars = Number(v); })), err),
+      [...(i >= 0 ? [["Delete", "danger", () => { CH.chores.splice(i, 1); choreChange(); }]] : []), ["Cancel", "", () => {}], [i >= 0 ? "Done" : "Add", "primary", () => {
+        c.name = String(c.name || "").replace(/\s+/g, " ").trim();
+        if (!c.name) { err.textContent = "Please give the chore a name"; return false; }
+        if (mode === "some" && !c.days.length) { err.textContent = "Pick at least one day"; return false; }
+        const out = { ...c, weekly: mode === "weekly", days: mode === "some" ? c.days : [] };
+        if (i >= 0) CH.chores[i] = out; else CH.chores.push(out);
+        choreChange();
+      }]]);
+  }
+  function editReward(name) {
+    const r = CH.rewards[name] || { goal: 20, text: "" };
+    let goal = r.goal, what = r.text;
+    const err = el("p", { class: "err" });
+    sheet(`${name}'s reward`, (b) => b.append(
+      field("Stars a week", el("input", { type: "number", class: "input", min: "1", max: "999", inputmode: "numeric", value: String(goal), oninput: (e) => { goal = Number(e.target.value); } })),
+      field("Reward", text(what, (v) => { what = v; }, { placeholder: "e.g. Movie night", maxlength: "60" }), "When they reach the stars in a week, the screen celebrates."), err),
+      [...(CH.rewards[name] ? [["No reward", "danger", () => { delete CH.rewards[name]; choreChange(); }]] : []), ["Cancel", "", () => {}], ["Done", "primary", () => {
+        if (!(goal >= 1 && goal <= 999)) { err.textContent = "Between 1 and 999 stars"; return false; }
+        CH.rewards[name] = { goal: Math.round(goal), text: String(what || "").trim() };
+        choreChange();
+      }]]);
+  }
+
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });

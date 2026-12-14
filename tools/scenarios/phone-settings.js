@@ -179,10 +179,36 @@ module.exports = async (page, h, app) => {
     JSON.stringify(byName(S.calendar.sources, "Kids").profiles) === '["Mom","Zoe"]' && JSON.stringify(byName(S.calendar.sources, "Family").profiles) === '["Zoe"]' && !("profiles" in byName(S.calendar.sources, "Work")) &&
     JSON.stringify(byName(S.lists.lists, "Groceries").profiles) === '["Mom"]' && JSON.stringify(byName(S.lists.lists, "Homework").profiles) === '["Zoe"]', S.profiles);
   ok("people: each row says how many calendars and lists", (await subOf("#people", "Mom")) === "1 calendar · 1 list" && (await subOf("#people", "Zoe")) === "2 calendars · 1 list", [await subOf("#people", "Mom"), await subOf("#people", "Zoe")]);
+  // ---- Chores: page on, a chore for Zoe on some days, a reward; then the rename below carries them over ----
+  const choresFile = () => { try { return JSON.parse(fs.readFileSync(path.join(OUT, "chores.test.json"), "utf8")); } catch (e) { return null; } };
+  await tap("#chores", ".toggle", "Chores page");
+  await tap("#chores", ".add", null);
+  await type(".sheet input.input[type=text]", "Feed the dog");
+  await tap(".sheet", ".seg button", "Zoe");
+  await tap(".sheet", ".icon-pick", null);
+  await phone.evaluate(() => document.querySelector('.sheet .icon-pick[aria-label="pet"]').click());
+  await tap(".sheet", ".seg button", "Some days");
+  await sheetButton("Add");
+  ok("chores: 'Some days' without a day isn't saved (the sheet says so)", await phone.evaluate(() => /Pick at least one day/.test(document.querySelector(".sheet .err")?.textContent || "")));
+  await tap(".sheet", ".seg.days button", "Mon"); await tap(".sheet", ".seg.days button", "Thu");
+  await tap(".sheet", ".seg button", "Evening"); await tap(".sheet", ".seg button", "2");
+  await sheetButton("Add");
+  await row("#chores", "Zoe's reward");
+  await type(".sheet input[type=number]", "15"); await type(".sheet input.input[type=text]", "Ice cream");
+  await sheetButton("Done");
+  ok("chores: the row says who, when and stars", (await subOf("#chores", "Feed the dog")) === "Zoe · Mon, Thu · Evening · 2★", await subOf("#chores", "Feed the dog"));
+  await save();
+  let CHF = choresFile();
+  ok("chores: saved on the Pi (chores.json) with the settings; the Chores page is on",
+    settings().pages.includes("chores") && CHF && CHF.chores.length === 1 && CHF.chores[0].who === "Zoe" && JSON.stringify(CHF.chores[0].days) === "[1,4]" && CHF.chores[0].icon === "pet" && CHF.chores[0].stars === 2 && CHF.chores[0].time === "evening" &&
+    JSON.stringify(CHF.rewards) === '{"Zoe":{"goal":15,"text":"Ice cream"}}', CHF);
+  const firstId = CHF && CHF.chores[0] && CHF.chores[0].id;
   await row("#people", "Zoe"); await type(".sheet input.input[type=text]", "Zoey"); await sheetButton("Done");
   await row("#people", "Mom"); await sheetButton("Remove");
   await save();
   S = settings();
+  CHF = choresFile();
+  ok("chores: renaming Zoe → Zoey carries her chore and reward over (the same chore: its id kept)", CHF.chores[0].who === "Zoey" && CHF.chores[0].id === firstId && JSON.stringify(CHF.rewards) === '{"Zoey":{"goal":15,"text":"Ice cream"}}', CHF);
   ok("people: renaming Zoe → Zoey follows into her calendars and lists; removing Mom unlinks her (and drops an empty link)",
     JSON.stringify(S.profiles.map((p) => p.name)) === '["Zoey"]' && JSON.stringify(byName(S.calendar.sources, "Kids").profiles) === '["Zoey"]' && JSON.stringify(byName(S.calendar.sources, "Family").profiles) === '["Zoey"]' &&
     !("profiles" in byName(S.lists.lists, "Groceries")) && JSON.stringify(byName(S.lists.lists, "Homework").profiles) === '["Zoey"]', S);
