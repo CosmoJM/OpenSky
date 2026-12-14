@@ -10,8 +10,11 @@ free, about 5 minutes. It works with personal accounts (Outlook.com, Hotmail, Li
 accounts (if your organization allows it).
 
 ## 1. Register OpenSky (on a computer)
-1. Open **<https://portal.azure.com>** and sign in with the Microsoft account that has your calendars. (A personal
-   account can use the portal for free; you don't need an Azure subscription for this.)
+1. Open **<https://portal.azure.com>** and sign in with the Microsoft account that has your calendars.
+   **Personal account and the portal says "Selected user account does not exist in tenant 'Microsoft Services'"?**
+   Microsoft now asks personal accounts to have their own directory first: sign up once at
+   **<https://azure.microsoft.com/free>** with the same account (it asks for a phone and a card to check who you are;
+   registering an app is free and nothing is charged unless you turn on paid services yourself), then come back here.
 2. Search the top bar for **App registrations** → **New registration**:
    - Name: `OpenSky`
    - Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**
@@ -42,6 +45,8 @@ Birthdays…) is shown but can't be edited from the screen.
 - **"…sign-in has expired — sign in again"**: Microsoft ended the sign-in (a password change, a long time unused, or
   the access removed at account.microsoft.com → Privacy → Apps and services). Add the calendar again in phone setup
   (Calendars → Add a calendar → Outlook); the old one can be removed.
+- **The portal: "Selected user account does not exist in tenant 'Microsoft Services'"**: see step 1.1 (a personal
+  account needs its own free directory first).
 - **"Turn on Allow public client flows"**: step 1.3.
 - **"Microsoft doesn't know that Application ID"**: copy the *Application (client) ID* from the app's Overview (not the
   Object ID or the Directory ID).
