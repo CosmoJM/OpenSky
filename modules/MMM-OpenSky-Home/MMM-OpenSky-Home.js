@@ -14,6 +14,9 @@
  *   text → OPENSKY_LIST_EDIT {source, listId, item}. No lists → the photo card takes the whole right side.
  * Photo card: a folder / USB stick (default) or Immich, via the node helper (/opensky-photo/<id>).
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
+ * Photo frame mode: OPENSKY_FRAME_REQUEST (from the sidebar after photos.frameMinutes without a touch) → the same
+ *   photos full screen, with the time, date, weather and the next event in a corner; a touch ends it (the touch
+ *   does nothing else). Replies OPENSKY_FRAME_STATE {on}. OPENSKY_FRAME_CLOSE ends it (sleep).
  */
 Module.register("MMM-OpenSky-Home", {
   defaults: {
@@ -73,7 +76,13 @@ Module.register("MMM-OpenSky-Home", {
       this.renderCalendar();
     } else if (n === "OPENSKY_WEATHER" && payload) {
       this.forecast = payload.daily || {};
+      this.currentWx = payload.current || null;
+      this.wxUnits = payload.units;
       this.renderCalendar();
+    } else if (n === "OPENSKY_FRAME_REQUEST") {
+      this.openFrame();
+    } else if (n === "OPENSKY_FRAME_CLOSE") {
+      this.closeFrame();
     } else if (n === "OPENSKY_LISTS" && payload && payload.source) {
       this.lists.set(payload.source, Array.isArray(payload.lists) ? payload.lists : []);
       this.renderLists();
@@ -182,7 +191,8 @@ Module.register("MMM-OpenSky-Home", {
   // Preload, then crossfade. Two portrait photos → side by side, each filling its half. A single photo close to the
   // card's shape fills the card; any other single photo is shown whole on a blurred copy of itself (no cropped heads).
   showPhoto(p) {
-    const card = this.root && this.root.querySelector(".hd-photo");
+    if (p && p.photos && p.photos.length) this.hasPhotos = true;
+    const card = this.frame ? this.frame.querySelector(".os-frame-photos") : this.root && this.root.querySelector(".hd-photo");
     const photos = ((p && p.photos) || []).filter((ph) => ph && ph.id).slice(0, 2);
     if (!card || !photos.length) { this.photoPending = 0; return; }
     const url = (ph) => `/opensky-photo/${encodeURIComponent(ph.id)}`;
@@ -209,6 +219,73 @@ Module.register("MMM-OpenSky-Home", {
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("shown")));
       setTimeout(() => { [...card.querySelectorAll(".hd-ph-layer")].slice(0, -1).forEach((l) => l.remove()); card.querySelector(".hd-photo-empty")?.remove(); }, 1200);
     }).catch(() => { this.photoPending = 0; });
+  },
+
+  /* ======================= photo frame mode ======================= */
+  openFrame() {
+    if (this.frame || !this.photosOn() || !this.hasPhotos) { this.sendNotification("OPENSKY_FRAME_STATE", { on: !!this.frame }); return; }
+    const f = document.createElement("div");
+    f.className = "os-frame";
+    f.setAttribute("role", "button");
+    f.setAttribute("aria-label", "Photo frame: touch to go back");
+    f.innerHTML = `<div class="hd-photo os-frame-photos"></div>
+      <div class="os-frame-info"><div class="os-frame-time"></div><div class="os-frame-date"></div>
+        <div class="os-frame-wx"></div><div class="os-frame-next"></div></div>`;
+    // the touch that ends it does nothing else: the frame takes it, and goes only after the click has landed on it
+    const end = (e) => { e.preventDefault(); e.stopPropagation(); };
+    f.addEventListener("pointerdown", end);
+    f.addEventListener("click", (e) => { end(e); this.closeFrame(); });
+    document.body.appendChild(f);
+    this.frame = f;
+    requestAnimationFrame(() => f.classList.add("shown"));
+    this.frameInfo();
+    this.frameClock = setInterval(() => this.frameInfo(), 15000);
+    this.photoPending = 0;
+    this.nextPhoto();
+    this.framePhotos = setInterval(() => this.nextPhoto(), Math.max(5, this.config.photos.intervalSeconds || 30) * 1000);
+    this.sendNotification("OPENSKY_FRAME_STATE", { on: true });
+  },
+
+  closeFrame() {
+    if (!this.frame) return;
+    const f = this.frame;
+    this.frame = null;
+    clearInterval(this.frameClock); clearInterval(this.framePhotos);
+    this.photoPending = 0;
+    f.classList.remove("shown");
+    setTimeout(() => f.remove(), 350);
+    this.sendNotification("OPENSKY_FRAME_STATE", { on: false });
+  },
+
+  frameInfo() {
+    if (!this.frame) return;
+    const now = new Date(), q = (s) => this.frame.querySelector(s);
+    q(".os-frame-time").textContent = now.toLocaleTimeString(this.locale(), { hour: "numeric", minute: "2-digit", hour12: !(typeof config !== "undefined" && config.timeFormat === 24) });
+    q(".os-frame-date").textContent = now.toLocaleDateString(this.locale(), { weekday: "long", month: "long", day: "numeric" });
+    const wx = this.currentWx, day = this.forecast[this.dateKey(now)];
+    q(".os-frame-wx").innerHTML = wx && Number.isFinite(Number(wx.temp)) ? `${this.weatherIcon(wx.id)}<span>${Math.round(wx.temp)}°</span>${day ? `<small>${day.high}° / ${day.low}°</small>` : ""}` : "";
+    const next = this.nextEvent(now);
+    const nx = q(".os-frame-next");
+    nx.replaceChildren();
+    if (next) {
+      const when = document.createElement("small"), what = document.createElement("span");
+      when.textContent = next.when; what.textContent = next.title;
+      nx.append(when, what);
+    }
+  },
+
+  // The next thing on the calendar (within a week): an event still to come today, or the next day's first one
+  nextEvent(now) {
+    const t = now.getTime(), today = new Date(now); today.setHours(0, 0, 0, 0);
+    const week = today.getTime() + 8 * 864e5;
+    const evs = this.allEvents().filter((ev) => (ev.allDay ? ev.endDate > t && ev.startDate >= today.getTime() : ev.startDate > t) && ev.startDate < week)
+      .sort((a, b) => a.startDate - b.startDate || (b.allDay - a.allDay));
+    const ev = evs[0];
+    if (!ev) return null;
+    const d = new Date(ev.startDate), dayDiff = Math.round((new Date(d).setHours(0, 0, 0, 0) - today.getTime()) / 864e5);
+    const dayWord = dayDiff === 0 ? "Today" : dayDiff === 1 ? "Tomorrow" : d.toLocaleDateString(this.locale(), { weekday: "long" });
+    const time = ev.allDay ? "" : ` · ${d.toLocaleTimeString(this.locale(), { hour: "numeric", minute: "2-digit", hour12: !(typeof config !== "undefined" && config.timeFormat === 24) })}`;
+    return { title: ev.title, when: `${dayWord}${time}` };
   },
 
   photoCaption(p) {

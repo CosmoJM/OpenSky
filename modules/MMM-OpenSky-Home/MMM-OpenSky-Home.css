@@ -300,3 +300,21 @@
 .hd-root.hd-no-lists .hd-photo { flex: 1 1 auto; }
 /* Two-weekly recycling gets its own icon */
 .hd-pickup-recycle { color: #2e8bd6; }
+
+/* ---------- photo frame mode (on <body>; below the evening dim, the timer banner and the sleep cover) ---------- */
+.os-frame { position: fixed; inset: 0; z-index: 9980; background: #000; opacity: 0; transition: opacity .35s ease; cursor: pointer; }
+.os-frame.shown { opacity: 1; }
+.os-frame .os-frame-photos { position: absolute; inset: 0; border-radius: 0; box-shadow: none; background: #000; }
+.os-frame .hd-ph-layer { background: #000; gap: 6px; }
+.os-frame .hd-ph-caption { left: auto; right: 28px; bottom: 28px; font-size: 17px; background: rgba(0, 0, 0, .45); color: #fff; }
+.os-frame-info { position: absolute; left: 36px; bottom: 32px; z-index: 2; max-width: 46%; padding: 20px 28px 22px; border-radius: 26px;
+  background: rgba(0, 0, 0, .42); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .35); pointer-events: none; }
+.os-frame-time { font-size: 72px; font-weight: 700; line-height: 1; letter-spacing: -1px; }
+.os-frame-date { margin-top: 6px; font-size: 26px; font-weight: 600; opacity: .95; }
+.os-frame-wx { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 26px; font-weight: 700; }
+.os-frame-wx:empty, .os-frame-next:empty { display: none; }
+.os-frame-wx .hd-wx-icon, .os-frame-wx .hd-wx-icon svg { width: 34px; height: 34px; }
+.os-frame-wx small { margin-left: 6px; font-size: 20px; font-weight: 600; opacity: .85; }
+.os-frame-next { display: flex; flex-direction: column; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .3); }
+.os-frame-next small { font-size: 17px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
+.os-frame-next span { font-size: 26px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

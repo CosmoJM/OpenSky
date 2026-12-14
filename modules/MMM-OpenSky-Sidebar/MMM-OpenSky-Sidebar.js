@@ -18,6 +18,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     familyInitial: "H",
     screenServiceUrl: null,      // e.g. "http://127.0.0.1:5000" when the OpenSky screen service is installed
     idleReturnMinutes: 5,
+    frameMinutes: 10,      // photo frame mode after this long without a touch (0 = never); Home shows it
     showSettings: false,         // true once a settings page/module is installed
     accent: null,                // opensky.json → look.accent: a palette color name ("teal") or "#rrggbb"; null = peach
     scale: "auto",               // opensky.json → look.scale: "auto" fits the 1920×1080 design to the screen; or a number (e.g. 1.2)
@@ -34,6 +35,9 @@ Module.register("MMM-OpenSky-Sidebar", {
     const touch = () => { this.lastActivity = Date.now(); this.idleHandled = false; };
     ["pointerdown", "touchstart", "keydown", "wheel"].forEach((ev) => document.addEventListener(ev, touch, { capture: true, passive: true }));
     if (this.config.idleReturnMinutes > 0) setInterval(() => this.checkIdle(), 10 * 1000);
+    this.frameMinutes = Number(this.config.frameMinutes) || 0;
+    this.frameOn = false;
+    setInterval(() => this.checkFrame(), 10 * 1000);
     document.documentElement.style.setProperty("--os-side-width", `${this.config.ui.width}px`);
     this.applyAccent(this.config.accent);
     this.applyScale();
@@ -74,6 +78,11 @@ Module.register("MMM-OpenSky-Sidebar", {
       this.lastActivity = Date.now(); this.idleHandled = false;
     } else if (n === "OPENSKY_SLEEP") {
       if (!this.isAsleep()) this.sleep();
+    } else if (n === "OPENSKY_FRAME_STATE" && payload) {
+      this.frameOn = !!payload.on;
+      if (!this.frameOn) { this.lastActivity = Date.now(); this.idleHandled = false; }
+    } else if (n === "OPENSKY_FRAME_MINUTES") {   // Settings changed it
+      this.frameMinutes = Number(payload) || 0;
     } else if (n === "OPENSKY_TOAST" && payload && payload.message) {
       window.OpenSkyToast(payload.message, payload.type || "info");
     }
@@ -104,6 +113,28 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.sendNotification("OPENSKY_IDLE_RESET");
     this.sendNotification("HIDE_KEYBOARD");
     if (this.activeIndex !== 0) this.goPage(0);
+  },
+
+  // Photo frame mode: after frameMinutes without a touch, while awake, with nothing in progress (a timer, a popup,
+  // the keyboard); Home decides whether there are photos to show
+  async checkFrame() {
+    const limit = this.frameMinutes * 60 * 1000;
+    if (!(limit > 0) || this.frameOn || this.isAsleep() || Date.now() - this.lastActivity < limit) return;
+    if (this.config.screenServiceUrl) {   // touches inside embedded pages
+      try {
+        const r = await fetch(`${this.config.screenServiceUrl}/idle`, { signal: AbortSignal.timeout(3000) });
+        const secs = (await r.json()).idle_seconds;
+        if (typeof secs === "number") this.lastActivity = Math.max(this.lastActivity, Date.now() - secs * 1000);
+      } catch (e) { /* page events only */ }
+    }
+    if (Date.now() - this.lastActivity < limit || this.frameOn || this.isAsleep() || this.timerBusy() || this.uiBusy()) return;
+    this.sendNotification("HIDE_KEYBOARD");
+    this.sendNotification("OPENSKY_FRAME_REQUEST");
+  },
+
+  uiBusy() {
+    return document.body.classList.contains("kb-open") ||
+      !!document.querySelector(".calendar-editor-overlay, .osl-overlay, .osp-overlay, .osu-overlay, .ost-overlay:not([hidden]), .timer-banner:not([hidden])");
   },
 
   /* ---------------- DOM ---------------- */
@@ -155,6 +186,7 @@ Module.register("MMM-OpenSky-Sidebar", {
 
   /* ---------------- sleep / wake ---------------- */
   async sleep() {
+    this.sendNotification("OPENSKY_FRAME_CLOSE");   // photo frame mode ends with sleep
     this.sendNotification("HIDE_KEYBOARD");
     if (this.config.screenServiceUrl) {
       try {

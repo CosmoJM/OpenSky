@@ -57,6 +57,7 @@ ok("12 security basics: localhost only, webview on", c.address === "localhost" &
 const d = build({});
 ok("13 empty settings → a working default (home + timer, no crash)", JSON.stringify(mod(d, "MMM-pages").config.modules) === JSON.stringify([["MMM-OpenSky-Home"], ["MMM-OpenSky-Timer"]]));
 ok("13c Calendar page view: month by default, agenda when chosen", mod(c, "MMM-OpenSky-Calendar").config.view === "month" && mod(build({ pages: ["calendar"], calendar: { view: "agenda", sources: [{ name: "F", type: "local" }] } }), "MMM-OpenSky-Calendar").config.view === "agenda");
+ok("13d photo frame: 10 min by default, as set, off without photos", mod(d, "MMM-OpenSky-Sidebar").config.frameMinutes === 10 && mod(build({ photos: { frameMinutes: 0 } }), "MMM-OpenSky-Sidebar").config.frameMinutes === 0 && mod(build({ photos: { frameMinutes: 30, enabled: false } }), "MMM-OpenSky-Sidebar").config.frameMinutes === 0);
 ok("13b forecast lows: off by default, on with weather.showLow (#25)", mod(d, "MMM-OpenSky-Home").config.weatherLow === false && mod(build({ weather: { showLow: true } }), "MMM-OpenSky-Home").config.weatherLow === true);
 
 // Event names come from anyone who can send an invitation: the month view (CX3 draws them as HTML) gets plain text,

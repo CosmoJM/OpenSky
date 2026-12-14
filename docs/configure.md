@@ -219,8 +219,12 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
 
 ## Photos
 ```json
-"photos": { "enabled": true, "provider": "folder", "folder": "~/Pictures", "usb": true, "intervalSeconds": 30 }
+"photos": { "enabled": true, "provider": "folder", "folder": "~/Pictures", "usb": true, "intervalSeconds": 30, "frameMinutes": 10 }
 ```
+- **Photo frame mode** (`frameMinutes`, default 10; `0` = never): after that many minutes without a touch the screen
+  shows the photos full screen, with the time, date, weather and what's next on the calendar. A touch goes back to
+  where you were (that touch does nothing else). It doesn't start while a timer runs, a popup or the keyboard is open,
+  or during the sleep schedule. Also in Settings (on the screen, works at once) and phone setup → Photos.
 - `folder`: pictures in this folder and its sub-folders, shuffled. **Add and delete them from your phone:** Set up from your phone →
   **Photos** → *Add photos from this phone* (pick one or many; JPEG, PNG or WebP, up to 40 MB each). Tap a thumbnail to delete that
   photo from the Pi. The list shows the folder as last saved. Or copy files over the network, or with a USB stick and the file manager.

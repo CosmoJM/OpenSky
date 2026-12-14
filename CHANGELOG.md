@@ -4,6 +4,9 @@
 - **Agenda view** (#5): the Calendar page has a *Month | Agenda* switch. The agenda lists every event from today on,
   grouped by day; it scrolls with a finger, an event spanning days shows on each of them, and a tap opens it.
   Phone setup → Calendars → "Calendar page opens on" chooses the view it starts with.
+- **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
+  full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
+  something is open.
 
 ## 1.1.2 — 2026-12-13
 - **Smoother scrolling in popups** (#27, thanks @rfahlen): Settings, the list popups, the event editor and phone

@@ -509,7 +509,9 @@
     return section("photos", "photos", "Photos", "A slideshow on the Home page",
       seg([["folder", "On the Pi"], ["immich", "Immich"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
       body,
-      field("Change photo every", select([[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]], Number(P.intervalSeconds) || 30, (v) => { P.intervalSeconds = Number(v); change(); })));
+      field("Change photo every", select([[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]], Number(P.intervalSeconds) || 30, (v) => { P.intervalSeconds = Number(v); change(); })),
+      field("Photo frame after", select([[0, "Never"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]], "frameMinutes" in P ? Number(P.frameMinutes) : 10, (v) => { P.frameMinutes = Number(v); change(); }),
+        "Without a touch for this long, the screen shows the photos full screen, with the time and what's next. A touch goes back."));
   }
 
   function pagesCard() {

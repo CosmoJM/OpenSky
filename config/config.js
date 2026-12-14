@@ -97,6 +97,13 @@ const editableCalendars = calendarSources.filter((c) => c.type === "local" || c.
   .map((c) => ({ name: c.name, type: c.type, ...(c.type === "google" ? { calendarId: c.calendarId } : {}) }));
 const canAddEvents = editableCalendars.length > 0;
 
+// Photo frame mode: photos.frameMinutes (default 10; 0 = off); never without photos
+function frameMinutes(p) {
+  if (p && p.enabled === false) return 0;
+  const m = Number(p && p.frameMinutes);
+  return p && "frameMinutes" in p && Number.isFinite(m) ? Math.max(0, Math.min(240, Math.round(m))) : 10;
+}
+
 // Timer buttons: whole minutes; anything else (one number instead of a list, words) → the usual buttons
 function quickMinutes(v) {
   const list = (Array.isArray(v) ? v : [v]).map(Number).filter((m) => Number.isInteger(m) && m > 0 && m <= 24 * 60);
@@ -266,6 +273,7 @@ const fixed = [
       familyInitial: (familyName.replace(/^the\s+/i, "")[0] || "H").toUpperCase(),
       idleReturnMinutes: (s.sidebar && Number.isFinite(s.sidebar.idleReturnMinutes)) ? s.sidebar.idleReturnMinutes : 5,
       screenServiceUrl: (s.screen && s.screen.serviceUrl) || null,
+      frameMinutes: frameMinutes(s.photos),
       showSettings: true,
       accent: accentOf(s.look && s.look.accent),
       scale: (s.look && s.look.scale) || "auto"

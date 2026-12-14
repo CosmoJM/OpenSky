@@ -266,6 +266,8 @@ Module.register("MMM-OpenSky-Settings", {
         <div class="ost-note ost-hex-note">Any color as a code, e.g. your team's color (the # is optional).</div>
         <div class="ost-row"><span class="ost-label">Word game</span><span class="ost-seg" data-seg="wordgame"><button data-v="nyt" class="${P.prefs.wordgame === "nyt" ? "on" : ""}">NYT's daily word</button><button data-v="opensky" class="${P.prefs.wordgame === "opensky" ? "on" : ""}">OpenSky's words</button></span></div>
         <div class="ost-row">${this.toggle("photos", P.prefs.photos)}<span class="ost-label">Photo slideshow on Home</span></div>
+        ${P.prefs.photos ? `<div class="ost-row"><span class="ost-label">Photo frame after</span><select class="ost-select" data-pref="frameMinutes">${[[0, "Never"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]].concat([[0, 5, 10, 15, 30, 60].includes(P.prefs.frameMinutes) ? [] : [[P.prefs.frameMinutes, `${P.prefs.frameMinutes} minutes`]]]).map(([v, l]) => `<option value="${v}" ${v === P.prefs.frameMinutes ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <p class="ost-note">Without a touch, the screen shows your photos full screen, with the time and what's next.</p>` : ""}
         <div class="ost-row"><span class="ost-label">Trash day</span><select class="ost-select" data-pref="trashDay">${[["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.trashDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="ost-note">Calendars, lists and passwords: Set up from your phone (below), which has the keyboard-friendly forms.</div>
       </section>
@@ -321,6 +323,8 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelectorAll('[data-seg="wordgame"] button').forEach((b) => { b.onclick = () => this.savePrefs({ wordgame: b.dataset.v }); });
     box.querySelector('.ost-toggle[data-id="photos"]').onclick = () => this.savePrefs({ photos: !P.prefs.photos });
     box.querySelector('[data-pref="trashDay"]').onchange = (e) => this.savePrefs({ trashDay: e.target.value });
+    const fm = box.querySelector('[data-pref="frameMinutes"]');
+    if (fm) fm.onchange = () => { const m = Number(fm.value) || 0; this.savePrefs({ frameMinutes: m }); this.sendNotification("OPENSKY_FRAME_MINUTES", m); };
     box.querySelectorAll("[data-backup]").forEach((el) => { el.onchange = (e) => this.savePrefs({ backup: { [el.dataset.backup]: el.dataset.backup === "keep" ? Number(e.target.value) : e.target.value } }); });
     box.querySelector('.ost-toggle[data-id="secrets"]').onclick = () => this.savePrefs({ backup: { includeSecrets: !P.backup.includeSecrets } });
     box.querySelector(".ost-backup-now").onclick = (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Backing up…"; this.sendSocketNotification("OS_SET_BACKUP_RUN"); };
