@@ -4,7 +4,7 @@
 A friendly family wall calendar and home dashboard for a Raspberry Pi touchscreen — the week ahead, shared lists,
 timers, photos, weather and smart-home controls on one screen. Built on [MagicMirror²](https://magicmirror.builders/).
 
-> **v1.0** — what's in it: [CHANGELOG.md](CHANGELOG.md). Where it's heading: [PLAN.md](PLAN.md).
+> **v2.0** — what's in it: [CHANGELOG.md](CHANGELOG.md). Where it's heading: [PLAN.md](PLAN.md).
 
 **Watch the intro video** (YouTube):
 
@@ -24,11 +24,16 @@ timers, photos, weather and smart-home controls on one screen. Built on [MagicMi
 <sub>Screenshots use a made-up family and demo pictures (`node tools/harness.js tools/demo/screenshots.js`).</sub>
 
 ## What you get
-- **Home:** the week ahead with everyone's events in their colors, weather, trash-day icons, your lists and a photo.
-- **Calendar:** month / two-week / week view; tap to see, add, edit or delete events.
-- **Lists:** to-dos and groceries — kept on the Pi, or in Todoist. Check off with Undo.
-- **Timer**, holiday & birthday countdown, your team's game day, sleep button, photos from your phone, a folder, a USB stick or Immich.
-- Works with Google, Outlook, iCloud, Fastmail, Nextcloud or any calendar link — or no account at all.
+- **Home:** the week ahead with everyone's events in their colors, weather, trash-day icons, tonight's dinner, your lists and a photo.
+- **Calendar:** month or agenda; tap to see, add, edit or delete events.
+- **People:** a circle for each person at the top — tap one to see just their calendars and lists.
+- **Chores:** a column per person with today's chores, stars and a weekly reward.
+- **Meals:** plan the week's meals; a saved meal's ingredients go on your grocery list in one tap.
+- **Lists:** to-dos and groceries — kept on the Pi, in Todoist or Home Assistant. Check off with Undo.
+- **Food:** places to eat near home — open now, takeout, favorites, "Surprise me".
+- **Timer**, word game, holiday & birthday countdown, your team's game day, photos from your phone, a folder, a USB stick or Immich — and a **photo frame** when nobody's using it.
+- Works with Google, Outlook / Microsoft 365, iCloud, Fastmail, Nextcloud or any calendar link — or no account at all.
+- **Light or dark** (or automatic at sunset), and in **English, Español, Français, Deutsch or Português**.
 - **Add-on — Music:** the screen becomes an AirPlay and Spotify speaker, with a Music page
   ([docs/music.md](docs/music.md)): `opensky addon music`.
 
@@ -39,6 +44,7 @@ git clone https://github.com/CosmoJM/OpenSky.git ~/OpenSky && cd ~/OpenSky && ./
 ```
 Step by step: [docs/install.md](docs/install.md) · settings: [docs/configure.md](docs/configure.md) ·
 Google Calendar with editing: [docs/google-calendar.md](docs/google-calendar.md) ·
+Outlook with editing: [docs/outlook-calendar.md](docs/outlook-calendar.md) ·
 help: [docs/troubleshooting.md](docs/troubleshooting.md)
 
 ## Docs
