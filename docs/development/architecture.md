@@ -115,4 +115,8 @@ Phone page: `modules/MMM-OpenSky-Setup/phone/` (no libraries). QR: `lib/client/v
   default user via the adm group); `journalctl --user` finds nothing.
 - Port 5050 (first choice for the calendar helper) clashed with another program on a real Pi → 5747, and the service
   now says plainly when its port is taken.
+- Never use the browser's own `<select>`, `<input type=time>` or `<input type=date>` on the screen: Electron opens
+  them in a separate native popup that a finger can't drag to scroll (a user needed a keyboard). Use
+  `lib/client/picker.js` (`OpenSkyPicker.enhance(root)` after drawing; the original stays hidden as the value
+  holder, so `.value` and `change` keep working). Tested with real touch events in `tools/scenarios/touch-pickers.js`.
 

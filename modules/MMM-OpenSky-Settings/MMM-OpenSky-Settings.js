@@ -11,8 +11,8 @@ Module.register("MMM-OpenSky-Settings", {
     resleepMinutes: 3     // at night, back to sleep after this long without a touch
   },
 
-  getStyles() { return ["MMM-OpenSky-Settings.css"]; },
-  getScripts() { return ["modules/opensky-lib/client/opensky-client.js"]; },
+  getStyles() { return ["modules/opensky-lib/client/picker.css", "MMM-OpenSky-Settings.css"]; },
+  getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/picker.js"]; },
 
   start() {
     this.state = null;
@@ -131,7 +131,7 @@ Module.register("MMM-OpenSky-Settings", {
     this.sendSocketNotification("OS_SET_PREFS");
   },
 
-  close() { if (this.panel) this.panel.hidden = true; this.confirming = null; },
+  close() { if (this.panel) this.panel.hidden = true; this.confirming = null; if (window.OpenSkyPicker) window.OpenSkyPicker.closeAll(); },
 
   change(c) { this.inflight = (this.inflight || 0) + 1; this.sendSocketNotification("OS_SET_CHANGE", c); },
 
@@ -221,6 +221,7 @@ Module.register("MMM-OpenSky-Settings", {
     this.panel.querySelectorAll("[data-act]").forEach((b) => { b.onclick = () => this.system(b); });
     this.renderStatus();
     this.renderPrefs();
+    if (window.OpenSkyPicker) window.OpenSkyPicker.enhance(this.panel);   // touch-friendly dropdowns
   },
 
   /* ---------------- pages, look & extras, backups (also on the phone page) ---------------- */
@@ -325,6 +326,7 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelector(".ost-backup-now").onclick = (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Backing up…"; this.sendSocketNotification("OS_SET_BACKUP_RUN"); };
     const rb = box.querySelector(".ost-restart [data-act]");
     if (rb) rb.onclick = () => this.system(rb);
+    if (window.OpenSkyPicker) window.OpenSkyPicker.enhance(box);
   },
 
   /* ---------------- add / edit a web page ---------------- */

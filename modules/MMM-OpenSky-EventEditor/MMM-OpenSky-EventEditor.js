@@ -12,8 +12,8 @@ Module.register("MMM-OpenSky-EventEditor", {
     servicePort: 5747
   },
 
-  getStyles() { return ["MMM-OpenSky-EventEditor.css"]; },
-  getScripts() { return ["modules/opensky-lib/client/opensky-client.js"]; },
+  getStyles() { return ["modules/opensky-lib/client/picker.css", "MMM-OpenSky-EventEditor.css"]; },
+  getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/picker.js"]; },
 
   start() {
     this.currentEvent = null;
@@ -43,11 +43,15 @@ Module.register("MMM-OpenSky-EventEditor", {
       document.body.appendChild(this.host);
     }
     this.host.innerHTML = "";
+    if (window.OpenSkyPicker) window.OpenSkyPicker.closeAll();
     if (this.mode) this.host.appendChild(this.createModal());
+    // touch-friendly calendar, date and time pickers (the built-in ones can't be scrolled with a finger)
+    if (window.OpenSkyPicker) window.OpenSkyPicker.enhance(this.host, { firstDayOfWeek: this.config.firstDayOfWeek });
   },
 
   notificationReceived(notification, payload) {
     if (notification === "OPENSKY_IDLE_RESET") {
+      if (window.OpenSkyPicker) window.OpenSkyPicker.closeAll();
       if (this.mode && !this.busy) this.closeModal(); // nobody touched it for a while (MMM-OpenSky-Sidebar)
       return;
     }

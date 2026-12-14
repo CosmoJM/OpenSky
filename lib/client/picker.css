@@ -1,0 +1,45 @@
+/* OpenSky touch pickers (picker.js). The field keeps the classes of the control it replaces (form-input, ost-select…). */
+.osp-field { display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.osp-field .osp-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.osp-field .osp-ic, .osp-field .osp-chev { display: inline-flex; flex: none; width: 20px; height: 20px; color: #9ca3af; }
+.osp-field .osp-ic { color: var(--os-accent, #e8663f); }
+.osp-field svg { width: 100%; height: 100%; }
+.osp-field:disabled { opacity: .55; cursor: default; }
+
+.osp-overlay { position: fixed; inset: 0; z-index: 100005; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, .45); }
+.osp-sheet { display: flex; flex-direction: column; width: min(520px, 100%); max-height: calc(100vh - 48px); padding: 22px 22px 18px; border-radius: 24px; background: #fff; color: #1f2937; box-shadow: 0 20px 60px rgba(0, 0, 0, .25); box-sizing: border-box; overflow: hidden; }
+.osp-kind-time .osp-sheet { width: min(760px, 100%); }
+.osp-title { margin: 0 4px 14px; font-size: 24px; font-weight: 700; }
+
+/* list: scrolls with a finger */
+.osp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; margin: 0 -8px; padding: 0 8px; }
+.osp-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 62px; margin: 0 0 6px; padding: 0 18px; border: 0; border-radius: 16px; background: #f3f4f6; color: #1f2937; font: inherit; font-size: 20px; text-align: left; touch-action: pan-y; }
+.osp-option svg { width: 24px; height: 24px; flex: none; }
+.osp-option.on { background: var(--os-accent-tint, #fff1ea); color: var(--os-accent-dark, #c2410c); font-weight: 700; }
+.osp-option:disabled { opacity: .4; }
+
+/* time + date */
+.osp-preview { margin: -4px 4px 16px; font-size: 40px; font-weight: 700; color: var(--os-accent, #e8663f); }
+.osp-time-body { display: flex; gap: 22px; }
+.osp-col { flex: 1; min-width: 0; }
+.osp-sub { margin: 0 4px 8px; font-size: 15px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+.osp-grid { display: grid; gap: 8px; }
+.osp-h12, .osp-mins { grid-template-columns: repeat(4, 1fr); }
+.osp-h24 { grid-template-columns: repeat(6, 1fr); }
+.osp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.osp-cell, .osp-day, .osp-nav, .osp-btn { border: 0; font: inherit; color: #1f2937; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.osp-cell { min-height: 56px; border-radius: 14px; background: #f3f4f6; font-size: 20px; font-weight: 600; }
+.osp-cell.on, .osp-day.on { background: var(--os-accent, #e8663f); color: #fff; }
+
+.osp-month-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.osp-month { font-size: 21px; font-weight: 700; }
+.osp-nav { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: #f3f4f6; }
+.osp-nav svg { width: 26px; height: 26px; }
+.osp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.osp-dow { padding: 4px 0; text-align: center; font-size: 14px; font-weight: 700; color: #9ca3af; }
+.osp-day { height: 54px; border-radius: 14px; background: transparent; font-size: 19px; font-weight: 600; }
+.osp-day.today:not(.on) { box-shadow: inset 0 0 0 2px var(--os-accent-mid, #ff9f7f); }
+
+.osp-actions { display: flex; gap: 12px; margin-top: 18px; }
+.osp-btn { flex: 1; min-height: 56px; border-radius: 28px; background: #f3f4f6; font-size: 19px; font-weight: 700; }
+.osp-primary { background: var(--os-accent, #e8663f); color: #fff; }

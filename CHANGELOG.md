@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 — 2026-12-13
+- **Dropdowns and date/time pickers work with a finger.** On a touchscreen, the lists that open from a dropdown
+  couldn't be dragged to scroll, so some choices needed a keyboard. The event editor's date, time and calendar
+  choices and the Settings dropdowns now open OpenSky's own pickers: a list you can drag, a month to tap for dates,
+  and hour/minute buttons for times.
+
 ## 1.1.0 — 2026-12-01
 - **Add photos to the slideshow from your phone** (#22, thanks @chelming): in phone setup → Photos, tap *Add photos
   from this phone* and pick one or many (JPEG, PNG or WebP, up to 40 MB each). Tap a photo there to delete it; it asks
