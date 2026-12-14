@@ -33,6 +33,7 @@ module.exports = async (page, h) => {
   await until(async () => !!(await homeChores()));
   const hc = await homeChores();
   ok("Home: today's tile shows the chores left per person (Mom 2, Kid 2, Anyone 1), on today only", hc && hc.n === "2,2,1" && hc.onlyToday === 1 && /5 chores left today/.test(hc.title), hc);
+  await h.shot("chores-home");
   await h.tap(".os-page-chores"); await until(() => page.evaluate(() => document.querySelectorAll(".ch-col").length > 0)); await h.sleep(500);
   let c = await cols();
   ok("a column per person in profile order, then Anyone", JSON.stringify(c.map((x) => x.who)) === '["Mom","Kid","Anyone"]', c.map((x) => x.who));
