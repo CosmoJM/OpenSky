@@ -197,8 +197,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["chores", "Chores"], ["meals", "Meals"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), choresCard(), mealsCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["chores", "Chores"], ["meals", "Meals"], ["food", "Food"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), choresCard(), mealsCard(), foodCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -750,8 +750,27 @@
       }]]);
   }
 
+  /* ---------------- food (places to eat nearby) ---------------- */
+  function foodCard() {
+    if (!S.food || typeof S.food !== "object") S.food = {};
+    const F = S.food, on = S.pages.includes("food"), metric = S.locale && S.locale.units === "metric";
+    const key = el("div");
+    const drawKey = (p) => key.replaceChildren(...(p === "google" ? [field("Google Places API key", secretInput("food.google.apiKey", "Paste the key"),
+      "Google Cloud → APIs & Services → enable “Places API (New)” → Credentials → API key. About 9 searches a month (refreshed monthly), usually within Google's free monthly credit.")] : []));
+    drawKey(F.provider === "google" ? "google" : "osm");
+    const radii = metric ? [[3, "3 km"], [5, "5 km"], [8, "8 km"], [12, "12 km"], [20, "20 km"]] : [[3.2, "2 miles"], [4.8, "3 miles"], [8, "5 miles"], [12.1, "7.5 miles"], [16.1, "10 miles"]];
+    const cur = Number(F.radiusKm) || 8;
+    const opts = radii.some(([v]) => Math.abs(v - cur) < 0.05) ? radii : [...radii, [cur, metric ? `${cur} km` : `${Math.round(cur * 0.621371 * 10) / 10} miles`]];
+    return section("food", "food", "Food", "Places to eat near home",
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Food page"), el("small", {}, on ? "On the screen" : "Off — turn it on to see places nearby")),
+        toggle(on, (v) => { if (v) S.pages.splice(Math.max(1, S.pages.length - (S.pages.includes("timer") ? 1 : 0)), 0, "food"); else S.pages.splice(S.pages.indexOf("food"), 1); change(); render(); }, "Food page")),
+      field("How far", select(opts.map(([v, l]) => [v, l]), opts.find(([v]) => Math.abs(v - cur) < 0.05)[0], (v) => { F.radiusKm = Number(v); change(); }), "Around the town set under Family."),
+      field("Places from", seg([["osm", "OpenStreetMap (free)"], ["google", "Google"]], F.provider === "google" ? "google" : "osm", (v) => { if (v === "google") F.provider = "google"; else delete F.provider; change(); drawKey(v); })),
+      key);
+  }
+
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });

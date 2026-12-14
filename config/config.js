@@ -50,6 +50,7 @@ const PAGE_INFO = {
   timer: { label: "Timer" },
   chores: { label: "Chores" },
   meals: { label: "Meals" },
+  food: { label: "Food" },
   music: { label: "Music" }
 };
 
@@ -213,6 +214,17 @@ const PAGES = {
       slots: (Array.isArray(s.meals && s.meals.slots) ? s.meals.slots : ["dinner"]).filter((x) => ["breakfast", "lunch", "dinner", "snack"].includes(x)),
       list: (s.meals && typeof s.meals.list === "string" && s.meals.list) || "",
       firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0
+    }
+  }],
+  food: () => [{
+    module: "MMM-OpenSky-Food",
+    position: "fullscreen_above",
+    config: {
+      provider: s.food && s.food.provider === "google" ? "google" : "osm",
+      lat: Number.isFinite(s.location && s.location.latitude) ? s.location.latitude : null,   // (not `loc`: defined below)
+      lon: Number.isFinite(s.location && s.location.longitude) ? s.location.longitude : null,
+      radiusKm: Math.max(1, Math.min(40, Number(s.food && s.food.radiusKm) || 8)),
+      units: locale.units === "metric" ? "metric" : "imperial"
     }
   }],
   timer: () => [{

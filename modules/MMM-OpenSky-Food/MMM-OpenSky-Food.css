@@ -1,0 +1,75 @@
+/* MMM-OpenSky-Food — the Food page (popups: .os-pop-* in css/opensky.css) */
+.fd-root { position: fixed; top: 92px; bottom: 22px; left: var(--os-content-left, 112px); right: 24px; display: flex; flex-direction: column;
+  padding: 18px 20px 20px; border-radius: 26px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(31, 41, 55, .07);
+  box-sizing: border-box; color: #1f2937; font-family: inherit; }
+.fd-head { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 4px 12px; padding-bottom: 12px; border-bottom: 1px solid #374151; text-transform: none; font-family: inherit; line-height: normal; }
+.fd-title { display: inline-flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 800; color: #1f2937; }
+.fd-title svg { width: 26px; height: 26px; color: var(--os-accent); }
+.fd-count { margin-left: 8px; font-size: 18px; font-weight: 600; color: #6b7280; }
+.fd-spacer { flex: 1; }
+.fd-btn { height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: var(--os-accent-mid); color: #fff; font: inherit; font-size: 17px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; touch-action: manipulation; }
+.fd-btn svg { width: 22px; height: 22px; }
+.fd-btn:disabled { opacity: .4; }
+
+.fd-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 4px 12px; }
+.fd-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.fd-kinds { padding-right: 10px; border-right: 1px solid #e5e7eb; }
+.fd-chip { height: 46px; padding: 0 16px; border: 2px solid #e5e7eb; border-radius: 23px; background: #fff; color: #374151; font: inherit; font-size: 16px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; touch-action: manipulation; }
+.fd-chip svg { width: 18px; height: 18px; }
+.fd-chip.on { border-color: var(--os-accent); background: var(--os-accent-tint); color: var(--os-accent-dark); }
+.fd-select, .fd-bar .osp-field { height: 46px; min-width: 170px; padding: 0 14px; border: 0; border-radius: 14px; background: #f3f4f6; color: #1f2937; font: inherit; font-size: 16px; font-weight: 600; }
+
+.fd-msg { margin: 6px 4px 12px; padding: 12px 16px; border-radius: 14px; background: #fdf3e7; color: #8a4b0f; font-size: 17px; font-weight: 600; }
+.fd-msg[hidden] { display: none; }
+.fd-cards { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 12px; padding: 2px 4px 20px; }
+.fd-card { display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding: 14px 16px; border: 0; border-radius: 18px; background: #f8f9fb; color: #1f2937; font: inherit; text-align: left;
+  cursor: pointer; touch-action: pan-y; border-left: 6px solid var(--fd-k, #9ca3af); box-sizing: border-box; }
+.fd-k-restaurant { --fd-k: #ec7a2c; } .fd-k-fast { --fd-k: #e04848; } .fd-k-cafe { --fd-k: #b8864b; } .fd-k-bar { --fd-k: #7b4ae2; } .fd-k-dessert { --fd-k: #dd4f98; }
+.fd-card.closed { opacity: .62; }
+.fd-card-top { display: flex; align-items: flex-start; gap: 8px; }
+.fd-name { flex: 1; font-size: 20px; font-weight: 800; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fd-fav svg { width: 22px; height: 22px; color: #e04848; fill: #e04848; }
+.fd-what { font-size: 15px; font-weight: 600; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-status { align-self: flex-start; padding: 3px 10px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+.fd-status.open { background: #e6f4ea; color: #2f7a45; }
+.fd-status.shut { background: #f3f4f6; color: #6b7280; }
+.fd-status.unknown { background: #f3f4f6; color: #9ca3af; }
+.fd-meta { margin-top: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; font-weight: 700; color: #4b5563; }
+.fd-meta svg { width: 16px; height: 16px; }
+.fd-dist, .fd-rating, .fd-chosen, .fd-tag { display: inline-flex; align-items: center; gap: 4px; }
+.fd-rating svg { fill: #f5b301; color: #d69e00; }
+.fd-chosen { color: #2f855a; }
+.fd-price { color: #2f855a; letter-spacing: 1px; }
+
+/* detail */
+.fd-detail { width: min(900px, 100%); }
+.fd-surprised { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 6px 14px; border-radius: 14px; background: var(--os-accent-tint); color: var(--os-accent-dark); font-weight: 800; font-size: 16px; }
+.fd-surprised svg { width: 20px; height: 20px; }
+.fd-d-what { font-size: 18px; font-weight: 600; color: #4b5563; }
+.fd-d-row { display: flex; align-items: center; gap: 14px; }
+.fd-d-row .fd-status { font-size: 16px; padding: 5px 12px; }
+.fd-d-dist { font-size: 16px; font-weight: 600; color: #6b7280; }
+.fd-d-cols { display: flex; gap: 24px; align-items: flex-start; }
+.fd-d-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.fd-d-hours { display: grid; gap: 4px; }
+.fd-d-hours.none { font-size: 16px; color: #6b7280; }
+.fd-h { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; color: #4b5563; }
+.fd-h.today { font-weight: 800; color: #1f2937; }
+.fd-d-info { display: flex; flex-direction: column; gap: 6px; }
+.fd-i { display: flex; align-items: center; gap: 8px; font-size: 16px; color: #374151; }
+.fd-i svg { width: 18px; height: 18px; flex: none; color: #9ca3af; }
+.fd-web { padding-left: 26px; color: #2e8bd6; font-weight: 600; word-break: break-all; }
+.fd-d-qr { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fd-qr { width: 170px; height: 170px; }
+.fd-qr svg { width: 100%; height: 100%; }
+.fd-d-qr small { font-size: 14px; font-weight: 700; color: #6b7280; }
+.fd-d-family { display: flex; gap: 10px; }
+.fd-act { flex: 1; min-height: 54px; border: 2px solid #e5e7eb; border-radius: 27px; background: #fff; color: #374151; font: inherit; font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.fd-act svg { width: 20px; height: 20px; }
+.fd-act-fav.on { border-color: #e04848; color: #c02b2b; background: #fdecec; }
+.fd-act-fav.on svg { fill: #e04848; }
+.fd-act-chose.on { border-color: #2f855a; color: #2f855a; background: #e6f4ea; }
+.fd-d-tally { font-size: 15px; font-weight: 600; color: #6b7280; }
+.fd-d-tally:empty { display: none; }

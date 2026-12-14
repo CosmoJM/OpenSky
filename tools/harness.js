@@ -35,6 +35,9 @@ const CHORES = path.join(OUT, "chores.test.json");
 fs.rmSync(CHORES, { force: true });
 const MEALS = path.join(OUT, "meals.test.json");
 fs.rmSync(MEALS, { force: true });
+// Food: the family's picks and the cached places, fresh each run
+const FOOD = path.join(OUT, "food.test.json"), FOOD_CACHE = path.join(OUT, "food-cache.test.json");
+fs.rmSync(FOOD, { force: true }); fs.rmSync(FOOD_CACHE, { force: true });
 // on-device lists, seeded fresh each run (Groceries: Milk, Apples · Chores: empty)
 const LOCAL_LISTS = path.join(OUT, "lists.test.json");
 fs.mkdirSync(OUT, { recursive: true });
@@ -85,6 +88,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       OPENSKY_WORDGAME: WORDGAME,
       OPENSKY_CHORES: CHORES,
       OPENSKY_MEALS: MEALS,
+      OPENSKY_FOOD: FOOD, OPENSKY_FOOD_CACHE: FOOD_CACHE,
+      OPENSKY_OVERPASS_URL: "http://127.0.0.1:9/overpass", OPENSKY_PLACES_URL: "http://127.0.0.1:9/places",   // never the real ones (a scenario may bring a fake)
       OPENSKY_SETUP_PORT: "8091",
       OPENSKY_WELCOME_FILE: WELCOME,
       OPENSKY_NYT_URL: "http://127.0.0.1:9/nyt",   // never the real NYT from tests: unreachable → OpenSky's own word

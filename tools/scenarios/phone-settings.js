@@ -209,6 +209,14 @@ module.exports = async (page, h, app) => {
   S = settings();
   CHF = choresFile();
   ok("chores: renaming Zoe → Zoey carries her chore and reward over (the same chore: its id kept)", CHF.chores[0].who === "Zoey" && CHF.chores[0].id === firstId && JSON.stringify(CHF.rewards) === '{"Zoey":{"goal":15,"text":"Ice cream"}}', CHF);
+  // ---- Food: page on, 3 miles, Google with a key (the key only in secrets) ----
+  await tap("#food", ".toggle", "Food page");
+  await phone.selectOption("#food select.input", "4.8");
+  await tap("#food", ".seg button", "Google");
+  await type("#food input[placeholder='Paste the key']", "places-key-42");
+  await save();
+  S = settings(); sec = secrets();
+  ok("food: page on, 3 miles (4.8 km), Google, the key in secrets only", S.pages.includes("food") && S.food.radiusKm === 4.8 && S.food.provider === "google" && sec.food?.google?.apiKey === "places-key-42" && !JSON.stringify(S).includes("places-key-42"), S.food);
   // ---- Meals: page on, Lunch too, ingredients to Groceries, no dinner on Home, a saved meal ----
   await tap("#meals", ".toggle", "Meals page");
   await tap("#meals", ".seg.slots button", "Lunch");

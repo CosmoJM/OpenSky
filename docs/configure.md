@@ -72,6 +72,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
 | `chores` | chores for each person with stars and rewards — see *Chores* below |
 | `meals` | the week's meals — see *Meals* below |
+| `food` | places to eat near home — see *Food* below |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
@@ -276,6 +277,26 @@ A **Meals** page (phone setup → Meals, or add `"meals"` to `pages`): the week,
 - **Saved meals** (top right) can be renamed or deleted; also in phone setup → Meals.
 - `onHome`: each day's dinner (or its first meal) on its Home tile (default on).
 - Kept on the Pi in `config/meals.json` (in backups); days older than 60 days are forgotten.
+
+## Food
+```json
+"food": { "radiusKm": 8, "provider": "osm" }
+```
+A **Food** page (phone setup → Food, or add `"food"` to `pages`): places to eat around the town set under Family.
+- **Places from** OpenStreetMap (`"osm"`, the default — free, no account; restaurants, cafés, fast food, bars and ice
+  cream, with cuisine, takeout / delivery, phone, website and opening hours where people have added them), or
+  **Google** (`"google"`): ratings, price level and hours for more places, with your own Google Places API key in
+  `secrets.json → food.google.apiKey` (Google Cloud → enable *Places API (New)* → an API key). OpenSky runs about 9
+  searches a month, usually within Google's free monthly credit.
+- `radiusKm`: how far (1–40 km; phone setup offers 2–10 miles or 3–20 km). Distances and rough drive times are straight
+  lines with a winding-road allowance, not real routes.
+- Chips for the kind of place, **Open now**, takeout, delivery and favorites; a cuisine and a sort (closest, A–Z, top
+  rated with Google, most chosen). **Surprise me** picks one of the places shown (open ones first).
+- Tap a place: its hours for the week, address and phone, a QR code that opens directions on a phone, ♥ favorite,
+  **We chose this!** (a tally, with the last time) and the family's note.
+- The list is kept on the Pi and fetched again every 30 days (or when the town, distance or source changes); the family's
+  favorites, picks and notes are in `config/food.json` (in backups). Opening hours OpenSky can't read for sure show as
+  "Hours not listed" rather than a guess.
 
 ## Photos
 ```json

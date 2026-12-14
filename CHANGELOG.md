@@ -13,6 +13,9 @@
 - **Meal plan:** a Meals page with the week's dinners (and breakfast / lunch / snack if you like): type a meal or
   tap a saved one, keep meals with their ingredients, put the ingredients on a list in one tap (what's already there is
   skipped), move a meal to another day. Each day's dinner shows on Home.
+- **Food page** (from the reference build, rebuilt for anyone): places to eat near home from OpenStreetMap (free, no
+  key) or Google Places (your own key): open now, takeout / delivery, cuisine, favorites, "We chose this!", notes,
+  "Surprise me", and a QR code for directions.
 - **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
   full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
   something is open.
