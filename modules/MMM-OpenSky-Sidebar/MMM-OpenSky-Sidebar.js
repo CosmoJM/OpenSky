@@ -21,12 +21,15 @@ Module.register("MMM-OpenSky-Sidebar", {
     frameMinutes: 10,      // photo frame mode after this long without a touch (0 = never); Home shows it
     showSettings: false,         // true once a settings page/module is installed
     accent: null,                // opensky.json → look.accent: a palette color name ("teal") or "#rrggbb"; null = peach
+    theme: "light",              // look.theme: "light" | "dark" | "auto" (dark from sunset to sunrise at lat/lon)
+    lat: null,
+    lon: null,
     scale: "auto",               // opensky.json → look.scale: "auto" fits the 1920×1080 design to the screen; or a number (e.g. 1.2)
     ui: { width: 92, gap: 8, tile: 76, icon: 28, font: 12 }
   },
 
-  getStyles() { return ["MMM-OpenSky-Sidebar.css"]; },
-  getScripts() { return ["modules/opensky-lib/client/opensky-client.js"]; },
+  getStyles() { return ["MMM-OpenSky-Sidebar.css", "modules/opensky-lib/client/dark.css"]; },
+  getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/sun.js"]; },
 
   start() {
     this.activeIndex = 0;        // MMM-pages starts on its first page
@@ -42,6 +45,9 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.applyAccent(this.config.accent);
     this.applyScale();
     window.addEventListener("resize", () => this.applyScale());
+    this.theme = ["dark", "auto"].includes(this.config.theme) ? this.config.theme : "light";
+    this.applyTheme();
+    setInterval(() => this.applyTheme(), 60 * 1000);
   },
 
   // OpenSky is laid out for 1920×1080; other screens get the same layout scaled to fit (a 1280×720 screen at 2/3,
@@ -52,6 +58,15 @@ Module.register("MMM-OpenSky-Sidebar", {
     const z = fixed > 0 ? fixed : Math.max(0.5, Math.min(2.5, auto));
     document.body.style.zoom = Math.abs(z - 1) < 0.01 ? "" : String(z);
     document.documentElement.style.setProperty("--os-zoom", String(z));
+  },
+
+  // Light / dark look: body.os-dark (lib/client/dark.css); "auto" follows the sun at home. OPENSKY_THEME {theme} if changed.
+  applyTheme() {
+    const S = window.OpenSkySun;
+    const dark = this.theme === "dark" || (this.theme === "auto" && !!S && S.isDark(new Date(), Number(this.config.lat ?? NaN), Number(this.config.lon ?? NaN)));
+    if (document.body.classList.contains("os-dark") === dark) return;
+    document.body.classList.toggle("os-dark", dark);
+    this.sendNotification("OPENSKY_THEME", { dark });
   },
 
   // The accent color for every module (css/opensky.css defines the default peach tones)
@@ -81,6 +96,9 @@ Module.register("MMM-OpenSky-Sidebar", {
     } else if (n === "OPENSKY_FRAME_STATE" && payload) {
       this.frameOn = !!payload.on;
       if (!this.frameOn) { this.lastActivity = Date.now(); this.idleHandled = false; }
+    } else if (n === "OPENSKY_LOOK" && payload) {   // Settings changed it (works at once)
+      this.theme = ["dark", "auto"].includes(payload.theme) ? payload.theme : "light";
+      this.applyTheme();
     } else if (n === "OPENSKY_FRAME_MINUTES") {   // Settings changed it
       this.frameMinutes = Number(payload) || 0;
     } else if (n === "OPENSKY_TOAST" && payload && payload.message) {

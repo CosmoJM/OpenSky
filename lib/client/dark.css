@@ -1,0 +1,186 @@
+/* OpenSky dark look (body.os-dark — set by MMM-OpenSky-Sidebar from look.theme: "dark", or "auto" between sunset and
+ * sunrise). Loaded on every page. The light look is each module's own CSS; this only overrides colors.
+ * Surfaces: page < card < tile < raised; text: main / sub / muted. Event and list colors keep their hue, darkened. */
+body.os-dark {
+  --dk-bg: #0f141b; --dk-card: #19202a; --dk-tile: #212935; --dk-raise: #2b3443; --dk-line: #364153;
+  --dk-text: #e8ebf1; --dk-sub: #b7bfcb; --dk-muted: #8e99a9;
+  --os-accent-tint: color-mix(in srgb, var(--os-accent) 18%, #19202a);
+  --os-accent-soft: color-mix(in srgb, var(--os-accent) 34%, #19202a);
+  background: var(--dk-bg) !important;
+  color: var(--dk-text);
+  color-scheme: dark;
+}
+body.os-dark, body.os-dark .region, body.os-dark .container { background-color: transparent; }
+html:has(body.os-dark) { background: #0f141b; }
+
+/* ---------- shared: cards, popups, chips ---------- */
+body.os-dark :is(.hd-card, .lp-root, .ch-root, .ml-root, .fd-root, .wg-root, .os-pop, .osl-modal, .ost-panel, .calendar-editor-modal, .osp-sheet, .osu-card, .oe-card) {
+  background: var(--dk-card) !important; color: var(--dk-text); box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 28px rgba(0, 0, 0, .35);
+}
+body.os-dark :is(.hd-card-label, .lp-title, .ch-title, .ml-title, .fd-title, .os-pop-title, .osl-title, .ost-title, .osp-title, .os-ag-title, .event-view-title, .event-edit-header h2) { color: var(--dk-text) !important; }
+body.os-dark :is(.lp-head, .ch-head, .ml-head, .fd-head, .hd-card-head) { border-bottom-color: var(--dk-line) !important; }
+body.os-dark :is(.os-pop-x, .osl-x, .ost-x, .event-close-btn, .osu-x) { background: var(--dk-raise) !important; color: var(--dk-sub) !important; }
+body.os-dark :is(.os-pop-btn, .osl-cancel, .osp-btn, .ost-btn, .event-btn-secondary) { background: var(--dk-raise) !important; color: var(--dk-text) !important; border-color: var(--dk-line) !important; }
+body.os-dark :is(.os-pop-btn.primary, .osp-primary, .osl-primary, .ost-primary, .event-btn-primary) { background: var(--os-accent) !important; color: #fff !important; }
+body.os-dark :is(.os-pop-btn.danger, .ost-danger) { background: #4a2424 !important; color: #ffb4a8 !important; }
+body.os-dark :is(.os-pop-input, .osl-input, .ost-input, .form-input, .form-textarea, .timer-input-field) { background: var(--dk-tile) !important; color: var(--dk-text) !important; border-color: var(--dk-line) !important; }
+body.os-dark :is(.os-pop-input, .osl-input, .ost-input, .form-input, .form-textarea)::placeholder { color: var(--dk-muted); }
+body.os-dark :is(.os-pop-label, .osp-sub, .form-group label, .ost-section h3) { color: var(--dk-muted) !important; }
+body.os-dark :is(.os-chip, .fd-chip, .ost-chip, .osp-option, .osp-cell, .osp-nav) { background: var(--dk-tile) !important; color: var(--dk-text) !important; border-color: var(--dk-line) !important; }
+body.os-dark :is(.os-chip.on, .fd-chip.on, .ost-chip.on, .osp-option.on) { background: var(--os-accent-tint) !important; border-color: var(--os-accent) !important; color: var(--dk-text) !important; }
+body.os-dark :is(.osp-cell.on, .osp-day.on) { background: var(--os-accent) !important; color: #fff !important; }
+body.os-dark :is(.osp-day) { color: var(--dk-text); }
+body.os-dark :is(.osp-month, .osp-preview) { color: var(--dk-text); }
+body.os-dark .osp-preview { color: var(--os-accent); }
+body.os-dark .osp-field { color: var(--dk-text); }
+body.os-dark .os-toast { box-shadow: 0 8px 28px rgba(0, 0, 0, .5); }
+
+/* ---------- header + sidebar ---------- */
+body.os-dark :is(.hb-title, .hb-time, .hb-wx-temp) { color: var(--dk-text) !important; }
+body.os-dark .hb-countdown { background: var(--dk-card) !important; color: var(--dk-text); }
+body.os-dark .hb-cd-when { color: var(--dk-sub) !important; }
+body.os-dark .hb-game { background: var(--dk-card) !important; color: var(--dk-text) !important; }
+body.os-dark .hb-game-off { background: var(--dk-tile) !important; color: var(--dk-muted) !important; }
+body.os-dark .os-side-track { background: #141a22 !important; border-color: var(--dk-line) !important; }
+body.os-dark .os-tile { color: var(--dk-sub); }
+body.os-dark .os-label { color: var(--dk-sub); }
+body.os-dark .os-tile.active { background: var(--dk-tile) !important; }
+body.os-dark .os-tile.active .os-label { color: var(--os-accent-mid) !important; }
+
+/* ---------- Home ---------- */
+body.os-dark .hd-day { background: var(--dk-tile) !important; }
+body.os-dark .hd-day.hd-is-today { background: color-mix(in srgb, var(--os-accent) 14%, #212935) !important; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--os-accent) 55%, #212935) !important; }
+body.os-dark :is(.hd-day-name, .hd-nw-title, .hd-nw-name) { color: var(--dk-text) !important; }
+body.os-dark :is(.hd-day-num, .hd-day-wx, .hd-day-count, .hd-nw-day, .hd-week-range, .hd-nw-more, .hd-day-lo) { color: var(--dk-muted) !important; }
+body.os-dark .hd-day.hd-is-today .hd-day-num { color: #fff !important; }
+body.os-dark :is(.hd-nav-btn, .hd-see-all, .hd-more) { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .hd-today.active { background: var(--os-accent-soft) !important; color: #fff !important; }
+body.os-dark .hd-nav-btn.hd-add { background: var(--os-accent-mid) !important; color: #fff !important; }
+body.os-dark .hd-nextweek { background: linear-gradient(160deg, #2a2320 0%, #1d2533 100%) !important; }
+body.os-dark .hd-photo { background: var(--dk-tile) !important; }
+body.os-dark .hd-ph-layer { background: #0b0f14 !important; }
+body.os-dark .hd-ph-caption { background: rgba(0, 0, 0, .55) !important; color: #fff !important; }
+body.os-dark .hd-photo-empty { color: var(--dk-muted) !important; }
+body.os-dark .hd-meal { background: #3a2a17 !important; color: #f3c98b !important; }
+body.os-dark .hd-cal-alert { background: #4a2a1d !important; color: #ffc9a8 !important; }
+
+/* events everywhere: the same hue on a dark tile, light text */
+body.os-dark :is(.hd-event, .os-ag-ev) { background: color-mix(in srgb, var(--evc-bar, #9ca3af) 30%, #19202a) !important; color: var(--dk-text) !important; }
+body.os-dark .CX3 .event[class*="evc-"] { background: color-mix(in srgb, var(--evc-bar) 30%, #19202a) !important; }
+body.os-dark :is(.hd-event-title, .os-ag-name, .CX3 .event .title, .CX3 .event .time, .CX3 .event *) { color: var(--dk-text) !important; }
+body.os-dark :is(.hd-event-time, .os-ag-meta, .os-ag-time small) { color: var(--dk-sub) !important; }
+body.os-dark .hd-event.passed { opacity: .55; }
+
+/* lists (Home card + Lists page): the list's hue, darkened */
+body.os-dark .lc-list { --list-tint: color-mix(in srgb, var(--list-accent) 14%, #19202a); --list-dark: color-mix(in srgb, var(--list-accent) 70%, white); }
+body.os-dark .lc-list.alt { --list-tint: color-mix(in srgb, var(--os-accent) 14%, #19202a); --list-dark: color-mix(in srgb, var(--os-accent) 70%, white); }
+body.os-dark .lc-item-text { color: var(--dk-text) !important; }
+body.os-dark .lc-item { border-color: var(--dk-line) !important; }
+body.os-dark :is(.lc-empty, .lc-all-done) { color: var(--dk-muted) !important; }
+body.os-dark .lc-add-item { color: var(--list-dark) !important; }
+
+/* ---------- Calendar (month + agenda) ---------- */
+body.os-dark .CX3 { --defaultcolor: #e8ebf1; --cellbgcolor: #19202a; --celllinecolor: #364153; }
+body.os-dark .CX3 .cell { background-color: var(--dk-card) !important; border-color: var(--dk-line) !important; }
+body.os-dark .CX3 .cell:not(.focusMonth) { background-color: #151b24 !important; }
+body.os-dark :is(.CX3 .headerTitle, .CX3 .cellDate) { color: var(--dk-text) !important; }
+body.os-dark :is(.CX3 .headerContainer, .CX3 .headerContainer .weekday, .CX3 .headerContainer .weekend, .CX3 .headerContainer .weekend_1, .CX3 .headerContainer .weekend_2, .CX3 .cell:not(.focusMonth) .cellDate) { color: var(--dk-muted) !important; }
+body.os-dark .CX3 .cell.today { background-color: color-mix(in srgb, var(--os-accent) 12%, #19202a) !important; }
+body.os-dark .CX3 .cell.hasMore::after { color: var(--dk-sub) !important; background: var(--dk-raise) !important; }
+body.os-dark .os-nav-btn { background: var(--dk-raise) !important; color: var(--dk-text) !important; box-shadow: 0 2px 10px rgba(0, 0, 0, .4) !important; }
+body.os-dark .os-nav-today { background: var(--os-accent-soft) !important; color: #fff !important; }
+body.os-dark .os-nav-add { background: var(--os-accent-mid) !important; color: #fff !important; }
+body.os-dark .os-view-seg { background: var(--dk-tile) !important; box-shadow: inset 0 0 0 1px var(--dk-line) !important; }
+body.os-dark .os-view-btn { color: var(--dk-sub) !important; }
+body.os-dark .os-view-btn.on { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .os-ag-head { background: var(--dk-bg) !important; border-bottom-color: var(--dk-line) !important; }
+body.os-dark .os-ag-dow { color: var(--dk-text) !important; }
+body.os-dark .os-ag-today .os-ag-dow { color: var(--os-accent-mid) !important; }
+body.os-dark :is(.os-ag-date, .os-ag-empty) { color: var(--dk-muted) !important; }
+
+/* ---------- event editor ---------- */
+body.os-dark :is(.event-detail-row, .event-allday-row, .day-event-row) { background: var(--dk-tile) !important; color: var(--dk-text) !important; }
+body.os-dark :is(.event-detail-text, .day-event-title, .event-confirm-text) { color: var(--dk-text) !important; }
+body.os-dark :is(.event-detail-icon, .day-event-time, .day-empty) { color: var(--dk-muted) !important; }
+body.os-dark :is(.event-edit-btn, .event-back-btn) { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .event-delete-btn { background: #3a2020 !important; color: #ffb4a8 !important; }
+
+/* ---------- Settings panel ---------- */
+body.os-dark :is(.ost-label, .ost-value, .ost-time, .ost-stat b) { color: var(--dk-text) !important; }
+body.os-dark :is(.ost-note, .ost-sub, .ost-stat span, .ost-loading) { color: var(--dk-muted) !important; }
+body.os-dark .ost-section { border-color: var(--dk-line) !important; }
+body.os-dark :is(.ost-stepper, .ost-seg, .ost-select, .ost-mini, .ost-icon, .ost-step) { background: var(--dk-tile) !important; color: var(--dk-text) !important; }
+body.os-dark .ost-seg button { color: var(--dk-sub) !important; }
+body.os-dark .ost-seg button.on { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .ost-toggle { background: #3a4557 !important; }
+body.os-dark .ost-toggle.on { background: #2f9e62 !important; }
+body.os-dark .ost-restart { background: var(--os-accent-tint) !important; color: var(--dk-text) !important; }
+
+/* ---------- Lists popups, keyboard, timer ---------- */
+body.os-dark .osl-undo { background: #e8ebf1 !important; color: #1f2937 !important; }
+body.os-dark .okb { background: #1a2029 !important; }
+body.os-dark .okb-key { background: #343e4e !important; color: var(--dk-text) !important; box-shadow: 0 1px 0 rgba(0, 0, 0, .5) !important; }
+body.os-dark :is(.okb-shift, .okb-back, .okb-numbers, .okb-letters, .okb-hide) { background: #252d39 !important; }
+body.os-dark .okb-enter { background: var(--os-accent) !important; color: #fff !important; }
+body.os-dark :is(.timer-setup-title, .timer-time-display, .timer-input-colon) { color: var(--dk-text) !important; }
+body.os-dark :is(.timer-input-label, .timer-subtitle, .timer-quickadd-label) { color: var(--dk-muted) !important; }
+body.os-dark :is(.timer-quickadd-btn, .timer-control-btn) { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .timer-circle-bg { stroke: #2b3443 !important; }
+
+/* ---------- Chores, Meals, Food ---------- */
+body.os-dark .ch-col { --ch-tint: color-mix(in srgb, var(--ch-c) 14%, #19202a) !important; }
+body.os-dark .ch-anyone { --ch-tint: #1f2630 !important; }
+body.os-dark .ch-item { background: var(--dk-tile) !important; color: var(--dk-text) !important; box-shadow: none !important; }
+body.os-dark .ch-item.done { background: rgba(255, 255, 255, .04) !important; }
+body.os-dark .ch-ic { background: color-mix(in srgb, var(--ch-c) 25%, #212935) !important; color: color-mix(in srgb, var(--ch-c) 60%, white) !important; }
+body.os-dark :is(.ch-who b, .ch-name b, .ch-goal-n) { color: var(--dk-text); }
+body.os-dark .ch-item.done .ch-name b { color: var(--dk-muted) !important; }
+body.os-dark :is(.ch-who small, .ch-name small, .ch-time, .ch-date, .ch-reward, .ch-empty, .ch-none) { color: var(--dk-muted) !important; }
+body.os-dark .ch-stars { background: var(--dk-tile) !important; }
+body.os-dark :is(.ch-btn, .ml-btn) { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark :is(.ch-today, .ml-this.on) { background: var(--os-accent-soft) !important; color: #fff !important; }
+body.os-dark .ch-add { background: var(--os-accent-mid) !important; color: #fff !important; }
+body.os-dark .ch-edit.on { background: var(--dk-text) !important; color: var(--dk-bg) !important; }
+body.os-dark .ch-check { border-color: #4a5568 !important; }
+body.os-dark .ch-icon-opt { background: var(--dk-tile) !important; border-color: var(--dk-line) !important; color: var(--dk-sub) !important; }
+body.os-dark .ch-icon-opt.on { background: var(--os-accent-tint) !important; border-color: var(--os-accent) !important; color: var(--dk-text) !important; }
+body.os-dark .ml-day { background: var(--dk-tile) !important; }
+body.os-dark .ml-day.ml-today { background: color-mix(in srgb, var(--os-accent) 14%, #212935) !important; }
+body.os-dark .ml-day-head b { color: var(--dk-text); }
+body.os-dark :is(.ml-day-head span, .ml-range, .ml-slot, .ml-ing, .ml-none) { color: var(--dk-muted) !important; }
+body.os-dark .ml-cell { border-color: #3b4658 !important; color: var(--dk-muted) !important; }
+body.os-dark .ml-cell.set { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .ml-saved-row { background: var(--dk-tile) !important; color: var(--dk-text) !important; }
+body.os-dark .fd-card { background: var(--dk-tile) !important; color: var(--dk-text) !important; }
+body.os-dark :is(.fd-what, .fd-count, .fd-d-what, .fd-d-dist, .fd-h, .fd-d-tally, .fd-d-hours.none, .fd-meta) { color: var(--dk-sub) !important; }
+body.os-dark .fd-h.today, body.os-dark .fd-i { color: var(--dk-text) !important; }
+body.os-dark .fd-status.open { background: #1d3a2a !important; color: #8fd9a8 !important; }
+body.os-dark :is(.fd-status.shut, .fd-status.unknown) { background: var(--dk-raise) !important; color: var(--dk-muted) !important; }
+body.os-dark :is(.fd-select, .fd-bar .osp-field) { background: var(--dk-tile) !important; color: var(--dk-text) !important; }
+body.os-dark .fd-kinds { border-color: var(--dk-line) !important; }
+body.os-dark .fd-msg { background: #3a2a17 !important; color: #f3c98b !important; }
+body.os-dark .fd-act { background: var(--dk-tile) !important; border-color: var(--dk-line) !important; color: var(--dk-text) !important; }
+body.os-dark .fd-qr { background: #fff; padding: 6px; border-radius: 10px; }   /* a QR code needs its light background */
+
+/* ---------- word game, web pages, phone setup card ---------- */
+body.os-dark .wg-tile { border-color: #3b4658 !important; color: var(--dk-text) !important; background: transparent; }
+body.os-dark .wg-tile.filled { border-color: #6b778a !important; }
+body.os-dark .wg-key { background: #3a4557 !important; color: var(--dk-text) !important; }
+body.os-dark :is(.wg-card) { background: var(--dk-tile) !important; color: var(--dk-text) !important; }
+body.os-dark :is(.wg-sub, .wg-small, .wg-card-title, .wg-nums span) { color: var(--dk-muted) !important; }
+body.os-dark :is(.wg-title, .wg-big, .wg-nums b) { color: var(--dk-text) !important; }
+body.os-dark .wg-bar { background: #4a5568 !important; }
+body.os-dark :is(.oe-title) { color: var(--dk-text) !important; }
+body.os-dark :is(.oe-sub, .oe-msg) { color: var(--dk-muted) !important; }
+body.os-dark .oe-key { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .osu-qr { background: #fff; border-radius: 14px; }
+body.os-dark :is(.osu-card h2, .osu-steps, .osu-code span) { color: var(--dk-text) !important; }
+body.os-dark .osu-code span { background: var(--dk-tile) !important; }
+
+/* ---------- second pass (from the contrast check) ---------- */
+body.os-dark :is(.timer-setup-screen, .timer-number-input, .timer-display) { background: var(--dk-card) !important; box-shadow: 0 8px 28px rgba(0, 0, 0, .35) !important; }
+body.os-dark .timer-control-btn.cancel { background: var(--dk-raise) !important; color: var(--dk-sub) !important; }
+body.os-dark .timer-banner-stop { background: #fff !important; color: #1f2937 !important; }
+body.os-dark .wg-drow { color: var(--dk-sub) !important; }
+body.os-dark .wg-bar { background: #3a4557 !important; color: var(--dk-text) !important; }
+body.os-dark .wg-bar.today { background: var(--wg-g) !important; color: #fff !important; }

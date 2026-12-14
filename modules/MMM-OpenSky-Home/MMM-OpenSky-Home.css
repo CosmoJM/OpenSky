@@ -36,7 +36,7 @@
 .hd-photo-empty {
   position: absolute; inset: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  color: #9ca3af; font-size: 16px; font-weight: 600;
+  color: #7b8494; font-size: 16px; font-weight: 600;
   text-align: center; white-space: pre-line;   /* the message can have several lines (\n) */
 }
 .hd-photo-empty .hd-icon { width: 40px; height: 40px; }
@@ -98,7 +98,7 @@
 .hd-cal-alert { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 6px 14px; border: 0; border-radius: 999px; background: #fdecea; color: #a33a28; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .hd-cal-alert[hidden] { display: none; }
 .hd-cal-alert::before { content: "!"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #d2604e; color: #fff; font-size: 12px; font-weight: 800; }
-.hd-week-range { font-size: 19px; font-weight: 600; color: #9ca3af; }
+.hd-week-range { font-size: 19px; font-weight: 600; color: #7b8494; }
 
 .hd-nav { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .hd-nav-btn {
@@ -175,13 +175,13 @@
   font-weight: 700;
   color: #6b7280;
 }
-.hd-day-lo { font-weight: 600; color: #9ca3af; }
+.hd-day-lo { font-weight: 600; color: #7b8494; }
 .hd-wx-icon, .hd-wx-icon svg { width: 26px; height: 26px; display: block; }
 .hd-day-count {
   margin: 2px 2px 10px;
   font-size: 14px;
   font-weight: 600;
-  color: #9ca3af;
+  color: #7b8494;
   display: flex; align-items: center; gap: 8px;
   line-height: 17px;
 }
@@ -258,7 +258,7 @@
 .hd-nw-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
 .hd-nw-day { font-weight: 700; color: #6b7280; flex: 0 0 auto; width: 36px; }
 .hd-nw-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.hd-nw-more { font-size: 14px; font-weight: 700; color: #9ca3af; }
+.hd-nw-more { font-size: 14px; font-weight: 700; color: #7b8494; }
 
 /* "+ Add Event" pill in the calendar card header (same look as the Calendar page toolbar) */
 .hd-nav-btn.hd-add {

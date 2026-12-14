@@ -327,6 +327,9 @@ const fixed = [
       frameMinutes: frameMinutes(s.photos),
       showSettings: true,
       accent: accentOf(s.look && s.look.accent),
+      theme: ["dark", "auto"].includes(s.look && s.look.theme) ? s.look.theme : "light",
+      lat: Number.isFinite(s.location && s.location.latitude) ? s.location.latitude : null,
+      lon: Number.isFinite(s.location && s.location.longitude) ? s.location.longitude : null,
       scale: (s.look && s.look.scale) || "auto"
     }
   }

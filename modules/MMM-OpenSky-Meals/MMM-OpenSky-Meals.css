@@ -24,9 +24,9 @@
 .ml-today .ml-day-head b { color: var(--os-accent-dark); }
 .ml-day-head span { font-size: 15px; font-weight: 600; color: #6b7280; }
 .ml-cell { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 14px; border: 2px dashed #d1d5db; border-radius: 16px;
-  background: transparent; color: #9ca3af; font: inherit; text-align: left; cursor: pointer; overflow: hidden; touch-action: manipulation; }
+  background: transparent; color: #7b8494; font: inherit; text-align: left; cursor: pointer; overflow: hidden; touch-action: manipulation; }
 .ml-cell.set { border: 0; background: #fff; color: #1f2937; box-shadow: 0 1px 3px rgba(0, 0, 0, .07); }
-.ml-slot { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; }
+.ml-slot { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #7b8494; }
 .ml-name { font-size: 20px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; word-break: break-word; }
 .ml-one .ml-cell.set .ml-name { font-size: 24px; -webkit-line-clamp: 6; }
 .ml-cell:not(.set) .ml-name { font-size: 17px; font-weight: 700; }

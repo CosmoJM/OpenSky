@@ -913,6 +913,8 @@
     drawWeather(w.provider || "open-meteo");
     return section("extras", "extras", "Extras", null,
       accentField(),
+      field("Look", seg([["light", "Light"], ["dark", "Dark"], ["auto", "Automatic"]], ["dark", "auto"].includes(S.look && S.look.theme) ? S.look.theme : "light", (v) => { S.look = S.look || {}; if (v === "light") delete S.look.theme; else S.look.theme = v; change(); }),
+        "Automatic: dark from sunset to sunrise."),
       field("Trash day", select(days, pk.trashDay || "", (v) => { pk.trashDay = v; change(); })),
       (info.presets || []).length ? field("City pickup schedule", select([["", "None — just my trash day"], ...info.presets.map((p) => [p, p.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ (\w\w)$/, (m) => m.toUpperCase())])], pk.preset || "", (v) => { pk.preset = v; change(); }), "Adds recycling, yard waste and holiday delays.") : null,
       field("Or a pickup calendar link", el("input", { type: "password", class: "input", autocomplete: "off", inputmode: "url",
