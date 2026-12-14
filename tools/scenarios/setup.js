@@ -60,7 +60,7 @@ module.exports = async (page, h, app) => {
   ok("phone: a wrong code is refused kindly", await phone.evaluate(() => /not the code/.test(document.querySelector(".pair-msg").textContent)));
   await phone.fill(".code-input", card.code);
   await until(() => phone.evaluate(() => !!document.querySelector("#family")));
-  ok("phone: the right code opens the settings; the screen says the phone is connected", await phone.evaluate(() => document.querySelectorAll("section.card").length === 8) && /Phone connected/.test(await status()));
+  ok("phone: the right code opens the settings; the screen says the phone is connected", await phone.evaluate(() => ["family", "calendars", "lists", "chores", "photos", "pages", "web", "extras", "backup"].every((id) => document.querySelector(`section.card#${id}`))) && /Phone connected/.test(await status()));
   await phone.screenshot({ path: path.join(OUT, "setup-phone-main.png"), fullPage: true });
 
   // edit: family name, a list, a private calendar link

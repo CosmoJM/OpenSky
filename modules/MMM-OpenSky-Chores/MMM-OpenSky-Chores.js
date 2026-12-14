@@ -15,7 +15,8 @@ Module.register("MMM-OpenSky-Chores", {
   getStyles() { return ["MMM-OpenSky-Chores.css"]; },
   getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/chore-icons.js"]; },
 
-  get ICONS() { return window.OpenSkyChoreIcons || {}; },
+  // the pictures (lib/client/chore-icons.js): looked up when used — a getter here would be read once, at register time
+  icons() { return window.OpenSkyChoreIcons || {}; },
   TIMES: { morning: "Morning", afternoon: "Afternoon", evening: "Evening", "": "Any time" },
 
   start() {
@@ -35,7 +36,7 @@ Module.register("MMM-OpenSky-Chores", {
   dayDate() { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + this.offset); return d; },
   locale() { return (typeof config !== "undefined" && config.locale) || "en-US"; },
   svg(paths, cls = "") { return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`; },
-  icon(name) { return this.svg(this.ICONS[name] || this.ICONS.star); },
+  icon(name) { return this.svg(this.icons()[name] || this.icons().star); },
   esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); },
   person(name) { return this.config.people.find((p) => p.name === name) || null; },
   colorOf(name) {
@@ -155,7 +156,7 @@ Module.register("MMM-OpenSky-Chores", {
     const goal = c.reward && c.reward.goal;
     const pct = goal ? Math.min(100, Math.round((c.stars / goal) * 100)) : 0;
     head.innerHTML = `${avatar}<span class="ch-who"><b></b><small></small></span>
-      <span class="ch-stars" title="Stars this week">${this.svg(this.ICONS.star, "ch-star-ic")}<b>${c.stars}</b>${goal ? `<small>/ ${goal}</small>` : ""}</span>
+      <span class="ch-stars" title="Stars this week">${this.svg(this.icons().star, "ch-star-ic")}<b>${c.stars}</b>${goal ? `<small>/ ${goal}</small>` : ""}</span>
       ${goal ? `<span class="ch-goal"><span class="ch-bar"><i style="width:${pct}%"></i></span><span class="ch-reward${c.stars >= goal ? " won" : ""}"></span></span>` : ""}
       ${this.editing && !c.anyone ? `<span class="ch-reward-edit">${goal ? "Change reward" : "Set a reward"}</span>` : ""}`;
     head.querySelector(".ch-who b").textContent = title;
@@ -335,7 +336,7 @@ Module.register("MMM-OpenSky-Chores", {
     // icons
     const icons = document.createElement("div");
     icons.className = "ch-icon-pick";
-    Object.keys(this.ICONS).forEach((k) => {
+    Object.keys(this.icons()).forEach((k) => {
       const b = document.createElement("button");
       b.className = "ch-icon-opt" + (k === d.icon ? " on" : "");
       b.dataset.icon = k;
