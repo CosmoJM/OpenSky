@@ -16,6 +16,15 @@ ok("6 24/7", H.isOpen(H.fromOsm("24/7"), at(4, 3)) === true && H.dayText(H.fromO
 ok("7 a later rule replaces an earlier one for its days", JSON.stringify(H.fromOsm("Mo-Su 10:00-20:00; Su 12:00-16:00")[0]) === "[[720,960]]");
 ok("8 PH rules are skipped; no days = every day", H.fromOsm("10:00-18:00; PH off")[2][0][0] === 600 && H.fromOsm("10:00-18:00; PH off").every((d) => d.length === 1));
 ok("9 things it doesn't read → null (not wrong hours)", ["Jan-Mar Mo-Fr 08:00-17:00", "Mo-Fr 17:00+", "sunrise-sunset", "Mo-Fr 8-17", "by appointment", ""].every((s) => H.fromOsm(s) === null));
+ok("9b real-world forms: day groups after commas, 25:00 / 26:00, quoted labels + 'open', '||', 'temporarily closed'", (() => {
+  const a = H.fromOsm("Mo-We 11:00-23:30, Th,Fr 11:00-02:00, Sa 10:00-02:00, Su 10:00-24:00");
+  const b = H.fromOsm("Tu 16:00-22:00; We 12:00-22:00; Th 12:00-25:00; Fr-Sa 12:00-26:00");
+  const c = H.fromOsm('Mo off; Tu-Sa 09:00-11:00 open "Breakfast", Tu-Sa 11:00-15:30 open "Lunch", Tu-Sa 17:00-21:00 open "Supper";');
+  const d = H.fromOsm('Mo-Fr 11:30-23:00; Sa-Su 10:00-23:00 "Dining room" || Mo-Fr 11:30-24:00 "Bar"');
+  return JSON.stringify(a[4]) === "[[660,1560]]" && JSON.stringify(a[1]) === "[[660,1410]]" && JSON.stringify(a[0]) === "[[600,1440]]" &&
+    JSON.stringify(b[4]) === "[[720,1500]]" && JSON.stringify(b[6]) === "[[720,1560]]" && JSON.stringify(c[3]) === "[[540,660],[660,930],[1020,1260]]" && c[1].length === 0 &&
+    JSON.stringify(d[1]) === "[[690,1380]]" && H.fromOsm("temporarily closed").every((x) => !x.length) && H.fromOsm('"temporarily closed"').every((x) => !x.length);
+})());
 ok("10 unknown hours → isOpen null", H.isOpen(null, new Date()) === null);
 w = H.fromOsm("Mo-Fr 11:00-22:00");
 ok("11 closes in / opens next", H.closesIn(w, at(3, 21)) === 60 && H.opensNext(w, at(3, 23)).inMinutes === 12 * 60 && H.opensNext(w, at(5, 23)).day === 1);
