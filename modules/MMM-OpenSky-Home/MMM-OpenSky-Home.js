@@ -436,8 +436,10 @@ Module.register("MMM-OpenSky-Home", {
     const esc = (x) => String(x).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
     const tick = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>`;
     if (!c.left) return `<span class="hd-chores hd-chores-done" title="All of today's chores are done">${tick}</span>`;
-    const EC = window.OpenSkyEventColors;
-    const dots = c.people.filter((p) => p.left).map((p) => {
+    const EC = window.OpenSkyEventColors, waiting = c.people.filter((p) => p.left);
+    // more than two people with chores left: one total (the tile has room for little more than the dinner)
+    if (waiting.length > 2) return `<span class="hd-chores" title="${c.left} chore${c.left > 1 ? "s" : ""} left today">${tick}<span class="hd-chore-n">${c.left}</span></span>`;
+    const dots = waiting.map((p) => {
       const col = !p.anyone && p.color && EC && EC.colorOf(p.color);
       const pair = col ? EC.pair(col) : null;
       const who = p.anyone ? "Anyone" : p.name;

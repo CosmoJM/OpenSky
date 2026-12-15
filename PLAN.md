@@ -93,7 +93,7 @@ Legend: **default** = what a new install uses; ✅ = in the reference build alre
 4. ~~Phone setup page~~ ✅ (done in 2).  5. ~~Providers from the matrix~~ ✅ most of them (done in 2).
 6. ✅ **Public release v1.0.0** (2026-10-23): tag + GitHub release. Next: announcement (MagicMirror forum "Showcase").
 
-## Version 2.0 — the plan (started 2026-12-13; work on the `v2` branch, released as v2.0.0 when all of it is tested)
+## Version 2.0 — the plan (started 2026-12-13; released as v2.0.0 on 2026-12-15)
 Goal: a real Skylight-style family screen. Everything below is in scope. Not in 2.0: the SD-card image, presence
 (Home Assistant), Docker (#2), "more add-ons" (#24). Each feature: off-screen scenario(s) + unit tests, docs, phone
 setup where people would want it, and it must work on the 1920×1080 reference screen and the smaller sizes in
@@ -142,7 +142,7 @@ Order (each builds on the ones before): 1 agenda → 2 photo frame → 3 profile
 9. ✅ **Languages.** Screen and phone page in English, Spanish, French, German and Portuguese (more by PR: one JSON file
    per language in `lib/i18n/`, English as the fallback; a test fails when a language misses a key or a placeholder).
    Dates/times already follow `locale`. On-screen keyboard layouts for those languages (accents via long-press).
-10. **Deep testing.** (soak: tools/long/soak.js) The whole suite on every change; new scenarios for every feature; a code review pass over the
+10. ✅ **Deep testing.** (soak: tools/long/soak.js) The whole suite on every change; new scenarios for every feature; a code review pass over the
    v2 diff (correctness + security: anything shown from outside sources stays plain text, secrets never reach the
    page); screen sizes; an install-from-scratch and an update-from-1.1.x run in the installer sandbox (settings and
    data kept); a long run (hours) off-screen to catch leaks and timers.

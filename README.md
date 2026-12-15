@@ -16,12 +16,21 @@ timers, photos, weather and smart-home controls on one screen. Built on [MagicMi
 <td><img src="docs/assets/screenshots/calendar.jpg" alt="Calendar page"></td>
 <td><img src="docs/assets/screenshots/lists.jpg" alt="Lists page"></td>
 </tr><tr>
+<td><img src="docs/assets/screenshots/chores.jpg" alt="Chores page: a column per person with stars and rewards"></td>
+<td><img src="docs/assets/screenshots/meals.jpg" alt="Meals page: the week's meals"></td>
+</tr><tr>
+<td><img src="docs/assets/screenshots/food.jpg" alt="Food page: places to eat nearby"></td>
+<td><img src="docs/assets/screenshots/agenda.jpg" alt="Agenda view of the calendar"></td>
+</tr><tr>
+<td><img src="docs/assets/screenshots/home-dark.jpg" alt="Home in the dark look"></td>
 <td><img src="docs/assets/screenshots/settings.jpg" alt="Settings on the screen"></td>
+</tr><tr>
 <td><img src="docs/assets/screenshots/phone-setup-screen.jpg" alt="Set up from your phone: QR code and pairing code"></td>
+<td></td>
 </tr></table>
 <p align="center"><img src="docs/assets/screenshots/phone-setup.jpg" alt="The phone setup page" width="260"></p>
 
-<sub>Screenshots use a made-up family and demo pictures (`node tools/harness.js tools/demo/screenshots.js`).</sub>
+<sub>Screenshots use a made-up family, made-up places and demo pictures (`node tools/harness.js tools/demo/screenshots.js`).</sub>
 
 ## What you get
 - **Home:** the week ahead with everyone's events in their colors, weather, trash-day icons, tonight's dinner, your lists and a photo.
@@ -32,8 +41,8 @@ timers, photos, weather and smart-home controls on one screen. Built on [MagicMi
 - **Lists:** to-dos and groceries — kept on the Pi, in Todoist or Home Assistant. Check off with Undo.
 - **Food:** places to eat near home — open now, takeout, favorites, "Surprise me".
 - **Timer**, word game, holiday & birthday countdown, your team's game day, photos from your phone, a folder, a USB stick or Immich — and a **photo frame** when nobody's using it.
-- Works with Google, Outlook / Microsoft 365, iCloud, Fastmail, Nextcloud or any calendar link — or no account at all.
-- **Light or dark** (or automatic at sunset), and in **English, Español, Français, Deutsch or Português**.
+- Works with Google, iCloud, Fastmail, Nextcloud, Outlook / Microsoft 365 (editing needs an advanced setup) or any calendar link — or no account at all.
+- **Light or dark** (or automatic at sunset), and in **English, Español, Français, Deutsch or Português (Brasil)** — translation fixes welcome.
 - **Add-on — Music:** the screen becomes an AirPlay and Spotify speaker, with a Music page
   ([docs/music.md](docs/music.md)): `opensky addon music`.
 
@@ -44,7 +53,7 @@ git clone https://github.com/CosmoJM/OpenSky.git ~/OpenSky && cd ~/OpenSky && ./
 ```
 Step by step: [docs/install.md](docs/install.md) · settings: [docs/configure.md](docs/configure.md) ·
 Google Calendar with editing: [docs/google-calendar.md](docs/google-calendar.md) ·
-Outlook with editing: [docs/outlook-calendar.md](docs/outlook-calendar.md) ·
+Outlook with editing (advanced): [docs/outlook-calendar.md](docs/outlook-calendar.md) ·
 help: [docs/troubleshooting.md](docs/troubleshooting.md)
 
 ## Docs

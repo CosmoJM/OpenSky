@@ -1,6 +1,12 @@
 # Changelog
 
-## 2.0.0 — unreleased
+## 2.0.0 — 2026-12-15
+**What's new in 2.0, in short:** OpenSky is now a full family hub. Give everyone their own color and circle at the
+top, hand out chores with stars and rewards, plan the week's meals (ingredients go on the grocery list in one tap),
+find somewhere to eat nearby, read the calendar as an agenda, let the screen become a photo frame when nobody's using
+it, and switch to a dark look at night, in five languages. Your settings, calendars and lists carry over:
+`opensky update`. The new pages are off until you turn them on (phone setup → Chores / Meals / Food).
+
 - **Agenda view** (#5): the Calendar page has a *Month | Agenda* switch. The agenda lists every event from today on,
   grouped by day; it scrolls with a finger, an event spanning days shows on each of them, and a tap opens it.
   Phone setup → Calendars → "Calendar page opens on" chooses the view it starts with.
@@ -16,16 +22,22 @@
 - **Food page** (from the reference build, rebuilt for anyone): places to eat near home from OpenStreetMap (free, no
   key) or Google Places (your own key): open now, takeout / delivery, cuisine, favorites, "We chose this!", notes,
   "Surprise me", and a QR code for directions.
-- **Outlook / Microsoft 365 calendars with editing:** sign in with a code from phone setup (Calendars → Add a
-  calendar → Outlook; your own free app registration, see docs/outlook-calendar.md), then add, edit and delete events
-  from the screen like Google and iCloud calendars.
+- **Outlook / Microsoft 365 calendars with editing (advanced):** sign in with a code from phone setup (Calendars →
+  Add a calendar → Outlook), then add, edit and delete events from the screen like Google and iCloud calendars. It
+  needs your own free app registration with Microsoft (docs/outlook-calendar.md; a personal account first needs a free
+  Azure sign-up). Just want to *see* an Outlook calendar? Its published ICS link still works with no setup.
 - **Dark look:** Settings → Look → Light / Dark / Automatic (dark from sunset to sunrise). Every page and popup is
   checked for readable text in both looks (tools/scenarios/dark.js).
 - **Easier to read:** filled buttons use the full accent color (white text on light peach was hard to read), grey
   text is a little darker, list badges and the list popup's Add button use the list's deeper shade.
-- **Languages:** the screen and the phone setup page in Spanish, French, German and Portuguese (phone setup → Family
-  → Language). Dates and times follow the language too; what the family types is never translated.
+- **Languages:** the screen and the phone setup page in Spanish, French, German and Portuguese (Brazil) (phone setup
+  → Family → Language). Dates and times follow the language too; what the family types is never translated. The
+  translations are new: if something reads oddly in your language, a fix to `lib/i18n/table.js` is very welcome.
 - **Accents on the on-screen keyboard:** hold a letter for á, é, ñ, ç, ü, ß and the rest (as on a phone).
+- **Chores on Home:** today's tile shows how many chores are left (per person in their color, or a total when
+  several people have some), and a check when they're all done. Phone setup → Chores → *Chores on Home*.
+- **Food with Google Places** was checked against the real service: places are sorted into the right kind (pastry
+  shops are desserts, pubs and breweries are bars) and show their cuisines.
 - **Photo frame mode:** after 10 minutes without a touch (Settings → Photo frame after), the screen shows your photos
   full screen with the time, date, weather and what's next. A touch goes back; it never starts while a timer runs or
   something is open.

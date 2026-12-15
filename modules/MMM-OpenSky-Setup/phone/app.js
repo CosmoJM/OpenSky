@@ -509,7 +509,8 @@
           box.append(el("p", { class: "good-note" }, "Signed in to Outlook ✓"),
             field("Which Outlook calendar?", select(d.ocals.map((c) => [c.id, `${c.name}${c.canEdit ? "" : " (view only)"}`]), d.ocal, (v) => { pick(v); draw(); })));
         } else if (!d.o.signedIn) {
-          box.append(el("details", { class: "help", open: !d.ocid },
+          box.append(el("p", { class: "hint" }, "Advanced: needs a free app registration with Microsoft (about 10 minutes on a computer). Only want to see an Outlook calendar? Add its published link (ICS) under Link instead."),
+            el("details", { class: "help", open: !d.ocid },
             el("summary", {}, "First: register OpenSky with Microsoft (once, about 5 minutes)"),
             el("p", {}, "On a computer, open portal.azure.com (sign in with the same Microsoft account) and:"),
             el("ol", { class: "steps" },

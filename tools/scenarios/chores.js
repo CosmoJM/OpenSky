@@ -32,7 +32,7 @@ module.exports = async (page, h) => {
   const homeChores = () => page.evaluate(() => { const t = document.querySelector(".hd-is-today .hd-chores"); return t ? { n: [...t.querySelectorAll(".hd-chore-n")].map((x) => x.textContent).join(","), done: t.classList.contains("hd-chores-done"), title: t.title, onlyToday: document.querySelectorAll(".hd-chores").length } : null; });
   await until(async () => !!(await homeChores()));
   const hc = await homeChores();
-  ok("Home: today's tile shows the chores left per person (Mom 2, Kid 2, Anyone 1), on today only", hc && hc.n === "2,2,1" && hc.onlyToday === 1 && /5 chores left today/.test(hc.title), hc);
+  ok("Home: today's tile shows the chores left (Mom 2, Kid 2, Anyone 1: three people, so one total), on today only", hc && hc.n === "5" && hc.onlyToday === 1 && /5 chores left today/.test(hc.title), hc);
   await h.shot("chores-home");
   await h.tap(".os-page-chores"); await until(() => page.evaluate(() => document.querySelectorAll(".ch-col").length > 0)); await h.sleep(500);
   let c = await cols();
@@ -46,8 +46,8 @@ module.exports = async (page, h) => {
   await until(async () => col(await cols(), "Kid").stars === 2);
   c = await cols();
   ok("a finger tap ticks it off: done, 2 stars for Kid, saved on the Pi", col(c, "Kid").items[0] === "✓Make the bed" && col(c, "Kid").stars === 2 && Object.values(saved().done)[0]["c-bed-0001"].by === "Kid", col(c, "Kid"));
-  await until(async () => (await homeChores())?.n === "2,1,1");
-  ok("…and Home's count follows at once (Kid 1 left)", (await homeChores())?.n === "2,1,1", await homeChores());
+  await until(async () => (await homeChores())?.n === "4");
+  ok("…and Home's count follows at once (4 left)", (await homeChores())?.n === "4", await homeChores());
   await finger(".ch-item", "Make the bed");
   await until(async () => col(await cols(), "Kid").stars === 0);
   ok("tapping it again undoes it", col(await cols(), "Kid").items[0] === "Make the bed" && !Object.keys(saved().done).length);

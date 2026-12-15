@@ -1,4 +1,4 @@
-# Outlook / Microsoft 365 calendars with adding and editing
+# Outlook / Microsoft 365 calendars with adding and editing (advanced)
 
 **Just want to see an Outlook calendar?** You don't need any of this. Publish it as a link (Outlook on the web →
 Settings → Calendar → Shared calendars → *Publish a calendar* → *Can view all details* → the **ICS** link) and add it
