@@ -279,15 +279,17 @@ module.exports = NodeHelper.create({
 
   sendPrefs(extra = {}) {
     const s = this.readSettings();
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(s.embeds || {})) names[k] = (e && e.title) || k;
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
     this.sendSocketNotification("OS_SET_PREFS", {
       pages, names,
       prefs: {
         accent: accent.normalize(s.look && s.look.accent) || "peach",   // (checked: it goes into the panel's HTML)
+        theme: ["dark", "auto"].includes(s.look && s.look.theme) ? s.look.theme : "light",
         wordgame: (s.wordgame && s.wordgame.source) === "opensky" ? "opensky" : "nyt",
         photos: !(s.photos && s.photos.enabled === false),
+        frameMinutes: s.photos && "frameMinutes" in s.photos && Number.isFinite(Number(s.photos.frameMinutes)) ? Math.max(0, Math.min(240, Math.round(Number(s.photos.frameMinutes)))) : 10,
         trashDay: (s.pickup && s.pickup.trashDay) || ""
       },
       // web pages: what the screen needs to list / edit them (a PIN page's address and PIN stay in secrets.json)
@@ -372,8 +374,10 @@ module.exports = NodeHelper.create({
       s.look = s.look || {};
       if (a === "peach") delete s.look.accent; else s.look.accent = a;
     }
+    if ("theme" in patch) { s.look = s.look || {}; if (["dark", "auto"].includes(patch.theme)) s.look.theme = patch.theme; else delete s.look.theme; }   // live (the sidebar was told)
     if ("wordgame" in patch) { s.wordgame = s.wordgame || {}; s.wordgame.source = patch.wordgame === "opensky" ? "opensky" : "nyt"; restartNeeded = true; }
     if ("photos" in patch) { s.photos = s.photos || {}; s.photos.enabled = !!patch.photos; restartNeeded = true; }
+    if ("frameMinutes" in patch) { s.photos = s.photos || {}; s.photos.frameMinutes = Math.max(0, Math.min(240, Math.round(Number(patch.frameMinutes)) || 0)); }   // live (the sidebar was told)
     if ("trashDay" in patch) { s.pickup = s.pickup || {}; s.pickup.trashDay = String(patch.trashDay || ""); restartNeeded = true; }
     if (patch.backup && typeof patch.backup === "object") {
       const b = { ...(s.backup || {}), ...patch.backup };

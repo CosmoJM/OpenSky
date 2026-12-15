@@ -46,6 +46,14 @@ After changing either file, run **`opensky restart`**. If the screen doesn't com
 - `locale.locale`: how dates are written (`"en-US"`, `"en-GB"`…) — on the screen and in date boxes.
 - The **time zone** comes from the Pi itself. To change it: `sudo raspi-config nonint do_change_timezone America/Chicago` (use your zone).
 
+## Language
+```json
+"locale": { "language": "es", "locale": "es-ES" }
+```
+The screen and the phone setup page speak **English, Spanish (`es`), French (`fr`), German (`de`) or Portuguese
+(`pt`)**. Dates and times follow `locale` (e.g. `es-MX`, `fr-CA`, `de-AT`, `pt-PT`). Phone setup → Family → Language
+sets both. What the family types (event titles, list items, names) is never translated.
+
 ## Accent color and size
 ```json
 "look": { "accent": "teal", "scale": "auto" }
@@ -59,6 +67,9 @@ default peach. Pick it on the screen (Settings → Look & extras: a chip, or typ
 the phone (Extras: a chip, the color picker, or a code). A very light color gets a warning: the text on buttons is
 white.
 
+
+**Light or dark:** `"look": { "theme": "dark" }` (or `"auto"`: dark from sunset to sunrise at your town, worked out
+on the Pi — no internet needed). Also on the screen (Settings → Look, works at once) and in phone setup → Extras.
 ## Pages
 ```json
 "pages": ["home", "calendar", "lists", "timer"]
@@ -70,6 +81,9 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `home` | the week ahead, your lists and a photo |
 | `calendar` | month view (two weeks / one week from its toolbar), tap a day or event to see or edit it |
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
+| `chores` | chores for each person with stars and rewards — see *Chores* below |
+| `meals` | the week's meals — see *Meals* below |
+| `food` | places to eat near home — see *Food* below |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
@@ -129,6 +143,35 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
   - Leagues: `nfl`, `college-football`, `nba`, `wnba`, `mens-college-basketball`, `mlb`, `nhl`, `mls`, `nwsl`, `epl`.
   - `team` is the short code shown on scoreboards (`NE`, `BOS`, `LAL`…). Leave it `""` for no sports pill.
 
+## People (who a calendar or list belongs to)
+Add the people in your family and say whom each calendar and list is for. Each person shows in the top bar as a circle
+with their initial, in their color; tap a circle to show only that person's calendars and lists.
+
+**On the phone:** Settings → Set up from your phone → **Your family** → **People** → *Add a person* (a name and a color). Then, in
+**Calendars** and **Lists**, tap a calendar or list (or add one) and choose **Who is it for?**.
+- A person can have any number of calendars and lists, and a calendar or list can be for several people
+  (a Family calendar, birthdays…): tap all of them.
+- **Use the person's color:** a calendar that is for exactly one person can take that person's color. Open the calendar
+  on the phone, choose who it's for, and turn on *Use <name>'s color*; the calendar then follows their color if you
+  change it later. A calendar for several people keeps its own color. By hand: `"colorFromProfile": true` on the
+  calendar source.
+- A person can have a **photo**: in the add/edit sheet choose "Choose a photo". It is cropped square and shrunk on the
+  phone, and the circle shows it instead of the initial.
+- Renaming a person updates everything linked to them; removing a person keeps their calendars and lists, they just
+  aren't linked to anyone any more.
+- Tapping a circle filters the **calendar page, Home and the lists** to that person. One person at a time: tapping
+  another circle switches to them, and tapping the picked person again shows everyone.
+- While someone is picked, a calendar or list that is for nobody is hidden (the Holidays calendar always stays).
+  The countdown in the top bar follows the filter too.
+- The filter is per screen and resets when the screen reloads.
+
+What the phone page writes (you never need to edit this by hand):
+```json
+"profiles": [ { "name": "Mom", "color": "pink", "photo": "data:image/jpeg;base64,..." }, { "name": "Zoe", "color": "#3b82f6" } ],
+"calendar": { "sources": [ { "name": "Family", "type": "local", "profiles": ["Mom", "Zoe"] } ] },
+"lists": { "lists": [ { "name": "Chores", "profiles": ["Zoe"] } ] }
+```
+
 ## Calendars
 OpenSky can show any number of calendars, each with its own color. Some can also be **added to and edited from the screen**.
 
@@ -148,11 +191,16 @@ OpenSky can show any number of calendars, each with its own color. Some can also
 }
 ```
 
+- `"view": "agenda"` opens the Calendar page on the **agenda** (every event from today on, grouped by day) instead of
+  the month. Either way the page has a *Month | Agenda* switch, and it goes back to this view after 5 minutes
+  without a touch. On the phone: Calendars → Calendar page opens on.
+
 | Kind | How | Edit from the screen? |
 |---|---|---|
 | **On the Pi** | `"type": "local"`. Nothing to set up; events are kept on the Pi. | ✅ |
 | **A calendar link** (Google, Outlook, iCloud, school or team calendars…) | `"url": "…"` in opensky.json if it's public, or no url and the link in `secrets.json → calendar.sources.<name>` if it's private | read-only |
 | **Google, with editing** | `"type": "google", "calendarId": "primary"` — a one-time Google key + sign-in, guided on the phone: [google-calendar.md](google-calendar.md) | ✅ |
+| **Outlook / Microsoft 365, with editing** | `"type": "outlook", "calendarId": "default"` — register OpenSky once in your Microsoft account + a code sign-in, guided on the phone: [outlook-calendar.md](outlook-calendar.md) | ✅ |
 | **iCloud, Fastmail, Nextcloud (CalDAV)** | `"type": "caldav"` and the account in `secrets.json` (below) | ✅ |
 
 - `holidays`: your country's public holidays as a calendar (and in the countdown pill): a two-letter country code —
@@ -213,10 +261,65 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
   long-lived access token (HA → your profile → Security) in `secrets.json → homeassistant.url / .token`.
 - Home shows the first three lists; the **Lists** page shows them all (`columns` fit across, more scroll sideways). Tap **Add item** to add, tap the circle to check off (with Undo), or tap an item to edit or delete it.
 
+## Chores
+A **Chores** page (turn it on in phone setup → Chores, or add `"chores"` to `pages`): a column for each person (see
+*People* above) with today's chores to tick off, and a column for chores anyone can do.
+- **Tick off** with a tap; tap again to undo. A chore for anyone asks who did it, and they get the stars.
+- **Stars:** each chore is worth 1–5 stars. A person's stars for the week are in their column. With a **reward**
+  ("20 stars → Movie night") a bar fills up, and the screen celebrates when it's reached.
+- **When:** every day, some days of the week, or once a week (it stays on the list every day until it's done that
+  week). Morning / afternoon / evening chores are grouped.
+- **Other days:** ‹ › go up to a week back or ahead (to tick off yesterday's, or see what's coming).
+- **Add and change chores** on the screen (**Edit** → *Add a chore*, or a chore's pencil; tap a person's name for their
+  reward) or on the phone (phone setup → Chores). The week starts on `locale.firstDayOfWeek`.
+- Kept on the Pi in `config/chores.json` (in backups). Ticks older than 120 days are forgotten. Without people, the
+  page is one list of chores.
+- After 5 minutes without a touch the page goes back to today.
+- **On Home:** today's tile shows how many chores each person has left (a small count in their color), and a check
+  when they're all done. Turn it off with `"chores": { "onHome": false }` (phone setup → Chores → *Chores on Home*).
+
+## Meals
+```json
+"meals": { "slots": ["dinner"], "list": "Groceries", "onHome": true }
+```
+A **Meals** page (phone setup → Meals, or add `"meals"` to `pages`): the week, one column a day.
+- `slots`: which meals to plan — any of `"breakfast"`, `"lunch"`, `"dinner"`, `"snack"` (default: dinner).
+- Tap a slot to type a meal, or tap one of your **saved meals**. Tap *Save it as a saved meal* to keep a meal with its
+  ingredients for next time. A planned meal can be cleared or moved to another day of the week (swaps).
+- **Ingredients to a list:** a planned meal with ingredients has *Add to <list>*: each ingredient that isn't on the list
+  already is added. `list` is the list's name (default: your first list); any list works (on the Pi, Todoist, Home Assistant).
+- **Saved meals** (top right) can be renamed or deleted; also in phone setup → Meals.
+- `onHome`: each day's dinner (or its first meal) on its Home tile (default on).
+- Kept on the Pi in `config/meals.json` (in backups); days older than 60 days are forgotten.
+
+## Food
+```json
+"food": { "radiusKm": 8, "provider": "osm" }
+```
+A **Food** page (phone setup → Food, or add `"food"` to `pages`): places to eat around the town set under Family.
+- **Places from** OpenStreetMap (`"osm"`, the default — free, no account; restaurants, cafés, fast food, bars and ice
+  cream, with cuisine, takeout / delivery, phone, website and opening hours where people have added them), or
+  **Google** (`"google"`): ratings, price level and hours for more places, with your own Google Places API key in
+  `secrets.json → food.google.apiKey` (Google Cloud → enable *Places API (New)* → an API key). OpenSky runs about 9
+  searches a month, usually within Google's free monthly credit.
+- `radiusKm`: how far (1–40 km; phone setup offers 2–10 miles or 3–20 km). Distances and rough drive times are straight
+  lines with a winding-road allowance, not real routes.
+- Chips for the kind of place, **Open now**, takeout, delivery and favorites; a cuisine and a sort (closest, A–Z, top
+  rated with Google, most chosen). **Surprise me** picks one of the places shown (open ones first).
+- Tap a place: its hours for the week, address and phone, a QR code that opens directions on a phone, ♥ favorite,
+  **We chose this!** (a tally, with the last time) and the family's note.
+- The list is kept on the Pi and fetched again every 30 days (or when the town, distance or source changes); the family's
+  favorites, picks and notes are in `config/food.json` (in backups). Opening hours OpenSky can't read for sure show as
+  "Hours not listed" rather than a guess.
+
 ## Photos
 ```json
-"photos": { "enabled": true, "provider": "folder", "folder": "~/Pictures", "usb": true, "intervalSeconds": 30 }
+"photos": { "enabled": true, "provider": "folder", "folder": "~/Pictures", "usb": true, "intervalSeconds": 30, "frameMinutes": 10 }
 ```
+- **Photo frame mode** (`frameMinutes`, default 10; `0` = never): after that many minutes without a touch the screen
+  shows the photos full screen, with the time, date, weather and what's next on the calendar. A touch goes back to
+  where you were (that touch does nothing else). It doesn't start while a timer runs, a popup or the keyboard is open,
+  or during the sleep schedule. Also in Settings (on the screen, works at once) and phone setup → Photos.
 - `folder`: pictures in this folder and its sub-folders, shuffled. **Add and delete them from your phone:** Set up from your phone →
   **Photos** → *Add photos from this phone* (pick one or many; JPEG, PNG or WebP, up to 40 MB each). Tap a thumbnail to delete that
   photo from the Pi. The list shows the folder as last saved. Or copy files over the network, or with a USB stick and the file manager.

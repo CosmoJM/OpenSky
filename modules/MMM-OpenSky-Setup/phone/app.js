@@ -6,6 +6,9 @@
   "use strict";
   const $app = document.getElementById("app");
   let S = null;              // opensky.json being edited
+  let CH = { chores: [], rewards: {}, icons: {} };   // chores.json (saved with the settings when changed)
+  let chDirty = false, renames = [];
+  let ML = { saved: [] }, mlDirty = false;   // saved meals (meals.json)
   let shown = {};            // saved secrets that are only addresses, shown as plain text
   let secretsSet = new Set(); // dotted paths of secrets already saved on the Pi
   let pending = {};          // secret changes to send: path → value | null (remove)
@@ -54,6 +57,8 @@
     down: `<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`,
     trash: `<svg viewBox="0 0 24 24"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13"/></svg>`,
     check: `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+    meals: `<svg viewBox="0 0 24 24"><path d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M12 13V9M9 5.5c0 1 1 1.5 1 2.5M14 4.5c0 1 1 1.5 1 2.5M3 21h18"/></svg>`,
+    chores: `<svg viewBox="0 0 24 24"><path d="M10 6h10.5M10 12h10.5M10 18h10.5"/><path d="m3.5 6 1.5 1.5L8 4.5M3.5 12l1.5 1.5 3-3"/><path d="m6 16.2.8 1.6 1.7.3-1.2 1.2.3 1.7L6 20.2l-1.6.8.3-1.7-1.2-1.2 1.7-.3z"/></svg>`,
     lock: `<svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="11" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>`,
     chevron: `<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>`,
     backup: `<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`
@@ -175,8 +180,13 @@
     try {
       const d = await api("GET", "/api/state");
       S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; info = d; dirty = false; saved = false;
+      CH = d.chores && Array.isArray(d.chores.chores) ? d.chores : { chores: [], rewards: {}, icons: {} }; chDirty = false; renames = [];
+      ML = d.meals && Array.isArray(d.meals.saved) ? d.meals : { saved: [] }; mlDirty = false;
+      speak();
+      if (!S.meals || typeof S.meals !== "object") S.meals = {};
       for (const k of ["family", "locale", "location", "weather", "header", "calendar", "lists", "photos", "pickup", "wordgame", "embeds"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
       if (!Array.isArray(S.pages)) S.pages = ["home", "calendar", "lists", "timer"];
+      if (!Array.isArray(S.profiles)) S.profiles = [];
       if (!Array.isArray(S.calendar.sources)) S.calendar.sources = [];
       if (!Array.isArray(S.lists.lists)) S.lists.lists = [];
       render();
@@ -188,8 +198,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["chores", "Chores"], ["meals", "Meals"], ["food", "Food"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), choresCard(), mealsCard(), foodCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -209,8 +219,11 @@
     busy = true;
     const btn = document.querySelector(".bar .btn"); if (btn) { btn.textContent = "Saving…"; btn.disabled = true; }
     try {
-      const r = await api("POST", "/api/save", { settings: S, secrets: pending });
-      secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; dirty = false; saved = true; busy = false;
+      const r = await api("POST", "/api/save", { settings: S, secrets: pending, ...(chDirty ? { chores: { chores: CH.chores, rewards: CH.rewards } } : {}), ...(renames.length ? { renames } : {}), ...(mlDirty ? { meals: { saved: ML.saved } } : {}) });
+      secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; dirty = false; saved = true; busy = false; chDirty = false; renames = [];
+      if (r.chores && Array.isArray(r.chores.chores)) CH = r.chores;
+      if (r.meals && Array.isArray(r.meals.saved)) ML = r.meals;
+      mlDirty = false;   // (as saved: new chores now have their ids, so their ticks stay theirs)
       toast("Saved", "good"); render();
     } catch (e) { busy = false; toast(e.message, "bad"); renderBar(); }
   }
@@ -263,23 +276,144 @@
     drawPlace();
     return section("family", "family", "Your family", "Shown at the top of the screen",
       field("Family name", text(S.family.name, (v) => { S.family.name = v; change(); }, { placeholder: "e.g. The Smiths", maxlength: "40" })),
+      peopleCard(),
       el("div", { class: "field" }, el("span", { class: "label" }, "Town (for the weather)"), place),
       el("div", { class: "two" },
         field("Temperature", seg([["imperial", "°F"], ["metric", "°C"]], S.locale.units || "imperial", (v) => { S.locale.units = v; change(); })),
         field("Clock", seg([[12, "12-hour"], [24, "24-hour"]], S.locale.timeFormat === 24 ? 24 : 12, (v) => { S.locale.timeFormat = v; change(); }))),
-      field("Week starts on", seg([[0, "Sunday"], [1, "Monday"]], S.locale.firstDayOfWeek === 1 ? 1 : 0, (v) => { S.locale.firstDayOfWeek = v; change(); })));
+      field("Week starts on", seg([[0, "Sunday"], [1, "Monday"]], S.locale.firstDayOfWeek === 1 ? 1 : 0, (v) => { S.locale.firstDayOfWeek = v; change(); })),
+      field("Language", select(Object.entries((window.OpenSkyI18n && window.OpenSkyI18n.NAMES) || { en: "English" }), (S.locale.language || "en").slice(0, 2), (v) => {
+        S.locale.language = v;
+        S.locale.locale = `${v}-${S.locale.country || { en: "US", es: "ES", fr: "FR", de: "DE", pt: "BR" }[v]}`;   // dates and times on the screen
+        change(); speak(); render();
+      }), "The screen and this page; dates follow it too."));
   }
+  // this page in the family's language (the screen's is set when it restarts)
+  function speak() {
+    const I = window.OpenSkyI18n;
+    if (!I) return;
+    I.set((S && S.locale && S.locale.language) || "en");
+    document.documentElement.lang = I.lang;
+    // (the family's own names in the rows — calendars, lists, people, chores, meals — stay as typed)
+    if (!speak.watching && I.lang !== "en") { speak.watching = true; I.watch(document.body, ".row-main > b, .person, .brand small, .place-now b"); }
+  }
+
+  /* ---------------- people (profiles): name + color; calendars and lists link to them by name ---------------- */
+  const linked = (x) => (Array.isArray(x.profiles) ? x.profiles : []);
+  const countFor = (name) => [S.calendar.sources.filter((c) => linked(c).includes(name)).length, S.lists.lists.filter((l) => linked(l).includes(name)).length];
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  // "Who is it for?": one round button per person (initial on their color); several can be on. Nothing shown until there are people.
+  function whoField(selected, onchange) {
+    if (!S.profiles.length) return document.createDocumentFragment();
+    const on = new Set(selected), box = el("div", { class: "people-pick" });
+    S.profiles.forEach((p) => {
+      const b = el("button", { type: "button", class: `person${on.has(p.name) ? " on" : ""}`, "aria-label": p.name, "aria-pressed": String(on.has(p.name)), onclick: () => {
+        if (on.has(p.name)) on.delete(p.name); else on.add(p.name);
+        b.classList.toggle("on", on.has(p.name)); b.setAttribute("aria-pressed", String(on.has(p.name)));
+        onchange(S.profiles.map((q) => q.name).filter((n) => on.has(n)));
+      } }, el("span", { class: "initial", style: `--c:${hex(p.color || "blue")}` }, Array.from(p.name)[0].toUpperCase()), p.name);
+      box.append(b);
+    });
+    return el("div", { class: "field" }, el("span", { class: "label" }, "Who is it for?"), box, el("span", { class: "hint" }, "Tapping a person's circle at the top of the screen shows only their calendars and lists."));
+  }
+  function whoColor(st) {
+    const syncBox = el("div"), colorBox = el("div");
+    const onePerson = () => (st.who.length === 1 ? S.profiles.find((q) => q.name === st.who[0]) : null);
+    const drawColor = () => colorBox.replaceChildren(...(st.sync && onePerson() ? [] : [colorField(st.color, (v) => { st.color = v; })]));
+    const drawSync = () => {
+      const p = onePerson();
+      syncBox.replaceChildren(...(p ? [el("div", { class: "line top" }, el("span", {}, el("b", {}, `Use ${p.name}'s color`), el("small", {}, "The calendar's color follows theirs")),
+        toggle(st.sync, (v) => { st.sync = v; drawColor(); }, `Use ${p.name}'s color`))]
+        : S.profiles.length ? [el("p", { class: "hint" }, "Choose one person to use their color for this calendar.")] : []));
+      drawColor();
+    };
+    drawSync();
+    return el("div", {}, whoField(st.who, (n) => { st.who = n; drawSync(); }), syncBox, colorBox);
+  }
+  const setLinks = (x, names) => { if (names.length) x.profiles = names; else delete x.profiles; };
+
+  function peopleCard() {
+    const rows = el("div", { class: "rows" });
+    S.profiles.forEach((p, i) => { const [c, l] = countFor(p.name); rows.append(row(hex(p.color || "blue"), p.name, `${plural(c, "calendar")} · ${plural(l, "list")}`, () => editPerson(i))); });
+    if (!S.profiles.length) rows.append(el("p", { class: "empty" }, "No one yet."));
+    return el("div", { class: "field", id: "people" }, el("span", { class: "label" }, "People"),
+      el("span", { class: "hint" }, "A circle for each person at the top of the screen; tap it to see just their calendars and lists."),
+      rows, el("button", { type: "button", class: "add", onclick: addPerson }, icon("plus"), "Add a person"),
+      S.profiles.length ? el("span", { class: "hint" }, "Choose who each calendar and list is for when you add or change it below.") : null);
+  }
+
+  // A person's photo: chosen on the phone, cropped to a square and shrunk to 128px so it stays small in opensky.json
+  function photoField(current, onchange) {
+    let photo = current || "";
+    const prev = el("span", { class: "photo-prev" }), msg = el("span", { class: "hint" });
+    const paint = () => { prev.style.backgroundImage = photo ? `url("${photo}")` : ""; rm.hidden = !photo; };
+    const file = el("input", { type: "file", accept: "image/*", class: "hidden-file", onchange: async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      try {
+        const bmp = await createImageBitmap(f), side = Math.min(bmp.width, bmp.height), c = document.createElement("canvas");
+        c.width = c.height = 128;
+        c.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 128, 128);
+        photo = c.toDataURL("image/jpeg", 0.85); msg.textContent = ""; onchange(photo); paint();
+      } catch (x) { msg.textContent = "That file isn't a picture this phone can read."; }
+    } });
+    const rm = el("button", { type: "button", class: "btn", onclick: () => { photo = ""; onchange(""); paint(); } }, "Remove photo");
+    paint();
+    return el("div", { class: "field" }, el("span", { class: "label" }, "Photo"),
+      el("div", { class: "photo-row" }, prev, el("button", { type: "button", class: "btn", onclick: () => file.click() }, "Choose a photo"), rm, file), msg);
+  }
+
+  function addPerson() {
+    const d = { name: "", color: COLORS[S.profiles.length % COLORS.length], photo: "" };
+    const err = el("p", { class: "err" });
+    sheet("Add a person", (b) => b.append(field("Name", text("", (v) => { d.name = v.trim(); }, { placeholder: "e.g. Mom, Zoe", maxlength: "20" })), colorField(d.color, (c) => { d.color = c; }), photoField("", (v) => { d.photo = v; }), err),
+      [["Cancel", "", () => {}], ["Add", "primary", () => {
+        const bad = nameOk(d.name, S.profiles.map((p) => p.name));
+        if (bad) { err.textContent = bad; return false; }
+        S.profiles.push(d.photo ? { name: d.name, color: d.color, photo: d.photo } : { name: d.name, color: d.color }); change(); render();
+      }]]);
+  }
+
+  function editPerson(i) {
+    const p = S.profiles[i], was = p.name;
+    let name = p.name, color = p.color || "blue", photo = p.photo || "";
+    const err = el("p", { class: "err" });
+    sheet(p.name, (b) => b.append(field("Name", text(p.name, (v) => { name = v.trim(); }, { maxlength: "20" })), colorField(color, (c) => { color = c; }), photoField(photo, (v) => { photo = v; }), err),
+      [["Remove", "danger", () => {   // their calendars and lists stay; they just aren't linked to this person any more
+        S.profiles.splice(i, 1);
+        [...S.calendar.sources, ...S.lists.lists].forEach((x) => { setLinks(x, linked(x).filter((n) => n !== was)); if (linked(x).length !== 1) delete x.colorFromProfile; });
+        change(); render();
+      }], ["Done", "primary", () => {
+        const bad = nameOk(name, S.profiles.filter((_, j) => j !== i).map((q) => q.name));
+        if (bad) { err.textContent = bad; return false; }
+        p.name = name; p.color = color;
+        if (photo) p.photo = photo; else delete p.photo;
+        if (name !== was) {
+          [...S.calendar.sources, ...S.lists.lists].forEach((x) => setLinks(x, linked(x).map((n) => (n === was ? name : n))));
+          // their chores, ticks and reward follow them (the Pi renames the ticks when this is saved)
+          CH.chores.forEach((c) => { if (c.who === was) c.who = name; });
+          if (CH.rewards[was]) { CH.rewards[name] = CH.rewards[was]; delete CH.rewards[was]; }
+          renames.push([was, name]); chDirty = true;
+        }
+        change(); render();
+      }]]);
+  }
+
+  const shownColor = (c) => { const p = c.colorFromProfile && linked(c).length === 1 ? S.profiles.find((q) => q.name === linked(c)[0]) : null; return (p && p.color) || c.color; };
 
   function calendarsCard() {
     const cal = S.calendar, list = el("div", { class: "rows" });
-    const kind = (c) => c.type === "local" ? "On this screen · add & edit on the screen" : c.type === "caldav" ? "iCloud / CalDAV · add & edit" : c.type === "google" ? `Google${c.readOnly ? " · view only" : " · add & edit"}` : "Calendar link · read-only";
-    cal.sources.forEach((c, i) => list.append(row(hex(c.color || "blue"), c.name, kind(c), () => editCalendar(i))));
+    const kind = (c) => c.type === "local" ? "On this screen · add & edit on the screen" : c.type === "caldav" ? "iCloud / CalDAV · add & edit" : c.type === "google" ? `Google${c.readOnly ? " · view only" : " · add & edit"}` : c.type === "outlook" ? `Outlook${c.readOnly ? " · view only" : " · add & edit"}` : "Calendar link · read-only";
+    cal.sources.forEach((c, i) => list.append(row(hex(shownColor(c) || "blue"), c.name, kind(c), () => editCalendar(i))));
     if (!cal.sources.length) list.append(el("p", { class: "empty" }, "No calendars yet."));
     return section("calendars", "calendar", "Calendars", "Each with its own color",
       list,
       el("button", { type: "button", class: "add", onclick: addCalendar }, icon("plus"), "Add a calendar"),
       el("div", { class: "line" }, el("span", {}, el("b", {}, "Public holidays"), el("small", {}, `${S.locale.country || (cal.holidays && cal.holidays !== "none" ? cal.holidays : "US")} · on the calendar and the countdown`)),
-        toggle(!!cal.holidays && cal.holidays !== "none", (v) => { cal.holidays = v ? (S.locale.country || "US") : "none"; change(); }, "Public holidays")));
+        toggle(!!cal.holidays && cal.holidays !== "none", (v) => { cal.holidays = v ? (S.locale.country || "US") : "none"; change(); }, "Public holidays")),
+      field("Calendar page opens on", seg([["month", "Month"], ["agenda", "Agenda"]], cal.view === "agenda" ? "agenda" : "month", (v) => { cal.view = v; change(); }),
+        "Agenda: every event from today on, in order. The page has a switch for both."));
   }
 
   function nameOk(name, taken) {
@@ -290,17 +424,20 @@
   }
 
   function addCalendar() {
-    const d = { kind: "link", name: "", color: COLORS[S.calendar.sources.length % COLORS.length], link: "", server: "icloud", url: "", user: "", pass: "", remote: "",
-      g: null, gcals: null, gcal: "", gurl: "", cid: "", csec: "", gaddr: "", gbusy: false, gerr: "" };
+    const d = { kind: "link", name: "", link: "", server: "icloud", url: "", user: "", pass: "", remote: "",
+      g: null, gcals: null, gcal: "", gurl: "", cid: "", csec: "", gaddr: "", gbusy: false, gerr: "",
+      o: null, ocals: null, ocal: "", ocid: "", ocode: null, obusy: false, oerr: "" };
+    d.st = { color: COLORS[S.calendar.sources.length % COLORS.length], who: [], sync: false };
     const err = el("p", { class: "err" });
     sheet("Add a calendar", (b) => {
       const parts = el("div");
       const draw = () => {
         parts.replaceChildren(
           ...(d.kind === "google" ? [googleBox()] : []),
-          ...(d.kind !== "google" || d.gcals ? [
+          ...(d.kind === "outlook" ? [outlookBox()] : []),
+          ...((d.kind !== "google" || d.gcals) && (d.kind !== "outlook" || d.ocals) ? [
             field("Name", text(d.name, (v) => { d.name = v.trim(); d.named = true; }, { placeholder: d.kind === "local" ? "e.g. Family" : "e.g. Mom, School, Soccer" })),
-            colorField(d.color, (c) => { d.color = c; })] : []),
+            whoColor(d.st)] : []),
           ...(d.kind === "link" ? [
             field("Calendar link", el("textarea", { class: "input", rows: "3", placeholder: "https://… or webcal://…", oninput: (e) => { d.link = e.target.value.trim(); } }), "Kept private on the Pi."),
             el("details", { class: "help" }, el("summary", {}, "Where do I find the link?"),
@@ -328,7 +465,8 @@
         if (d.g.signedIn) {
           if (!d.gcals && !d.gbusy && !d.gerr) run(async () => { d.gcals = (await api("GET", "/api/google/calendars")).calendars; });
           if (d.gcals) {
-            const pick = (id) => { d.gcal = id; const c = d.gcals.find((x) => x.id === id); if (c && !d.named) d.name = c.primary ? "Family" : c.name.slice(0, 30); };
+            const taken = (n) => S.calendar.sources.some((x) => x.name.toLowerCase() === n.toLowerCase());
+            const pick = (id) => { d.gcal = id; const c = d.gcals.find((x) => x.id === id); if (c && !d.named) d.name = c.primary ? (taken("Family") ? "Google" : "Family") : c.name.slice(0, 30); };
             if (!d.gcal && d.gcals.length) pick(d.gcals[0].id);
             box.append(el("p", { class: "good-note" }, "Signed in to Google ✓"),
               field("Which Google calendar?", select(d.gcals.map((c) => [c.id, `${c.primary ? "Main calendar" : c.name}${c.canEdit ? "" : " (view only)"}`]), d.gcal, (v) => { pick(v); draw(); })));
@@ -358,17 +496,68 @@
         if (d.gerr) box.append(el("p", { class: "err" }, d.gerr));
         return box;
       };
-      b.append(seg([["link", "Link"], ["google", "Google"], ["caldav", "iCloud & co."], ["local", "On screen"]], d.kind, (v) => { d.kind = v; draw(); }), parts);
+      // Outlook / Microsoft 365: sign in with a code (on any phone or computer), then pick one of the account's calendars
+      const outlookBox = () => {
+        const box = el("div", { class: "gbox" });
+        const run = async (fn) => { d.obusy = true; d.oerr = ""; draw(); try { await fn(); } catch (e) { d.oerr = e.message; d.ocode = null; } d.obusy = false; draw(); };
+        if (!d.o) { box.append(el("p", { class: "hint" }, "Checking Outlook…")); api("GET", "/api/outlook").then((o) => { d.o = o; d.ocid = o.clientId || ""; draw(); }, (e) => { d.oerr = e.message; d.o = { signedIn: false }; draw(); }); return box; }
+        if (d.o.signedIn && !d.ocals && !d.obusy && !d.oerr) run(async () => { d.ocals = (await api("GET", "/api/outlook/calendars")).calendars; });
+        if (d.ocals) {
+          const taken = (n) => S.calendar.sources.some((x) => x.name.toLowerCase() === n.toLowerCase());
+          const pick = (id) => { d.ocal = id; const c = d.ocals.find((x) => x.id === id); if (c && !d.named) d.name = (c.primary ? (taken("Family") ? "Outlook" : "Family") : c.name).slice(0, 30); };
+          if (!d.ocal && d.ocals.length) pick((d.ocals.find((c) => c.primary) || d.ocals[0]).id);
+          box.append(el("p", { class: "good-note" }, "Signed in to Outlook ✓"),
+            field("Which Outlook calendar?", select(d.ocals.map((c) => [c.id, `${c.name}${c.canEdit ? "" : " (view only)"}`]), d.ocal, (v) => { pick(v); draw(); })));
+        } else if (!d.o.signedIn) {
+          box.append(el("p", { class: "hint" }, "Advanced: needs a free app registration with Microsoft (about 10 minutes on a computer). Only want to see an Outlook calendar? Add its published link (ICS) under Link instead."),
+            el("details", { class: "help", open: !d.ocid },
+            el("summary", {}, "First: register OpenSky with Microsoft (once, about 5 minutes)"),
+            el("p", {}, "On a computer, open portal.azure.com (sign in with the same Microsoft account) and:"),
+            el("ol", { class: "steps" },
+              el("li", {}, "Search “App registrations” → New registration: name “OpenSky”; supported accounts: “Accounts in any organizational directory and personal Microsoft accounts”; no redirect address → Register."),
+              el("li", {}, "Authentication → Advanced settings → “Allow public client flows” → Yes → Save."),
+              el("li", {}, "API permissions → Add a permission → Microsoft Graph → Delegated → Calendars.ReadWrite → Add."),
+              el("li", {}, "Overview → copy the Application (client) ID below.")),
+            el("p", {}, "More detail: ", el("a", { href: "https://github.com/CosmoJM/OpenSky/blob/main/docs/outlook-calendar.md", target: "_blank", rel: "noopener" }, "the Outlook setup guide"), ".")));
+          if (!d.ocode) box.append(
+            field("Application (client) ID", text(d.ocid, (v) => { d.ocid = v.trim(); }, { placeholder: "1a2b3c4d-…", autocapitalize: "off" })),
+            el("button", { type: "button", class: "btn primary block", disabled: d.obusy, onclick: () => run(async () => {
+              d.ocode = await api("POST", "/api/outlook/start", { clientId: d.ocid });
+              // wait for the sign-in, asking the Pi every few seconds (stops when this sheet is gone)
+              const every = Math.max(3, d.ocode.interval || 5) * 1000, until = Date.now() + (d.ocode.expiresIn || 900) * 1000;
+              const tick = async () => {
+                if (!document.body.contains(box) && !document.querySelector(".gbox .ocode")) return;
+                if (!d.ocode || d.ocals) return;
+                if (Date.now() > until) { d.oerr = "The code has expired — get a new one"; d.ocode = null; draw(); return; }
+                try { const r = await api("POST", "/api/outlook/poll"); if (r.calendars) { d.ocals = r.calendars; d.o.signedIn = true; d.ocode = null; draw(); return; } }
+                catch (e) { d.oerr = e.message; d.ocode = null; draw(); return; }
+                setTimeout(tick, every);
+              };
+              setTimeout(tick, every);
+            }) }, d.obusy ? "One moment…" : "Get a sign-in code"));
+          else box.append(
+            el("p", {}, "On this phone or any computer, open ", el("a", { href: d.ocode.link, target: "_blank", rel: "noopener" }, d.ocode.link.replace(/^https?:\/\//, "")), " and enter:"),
+            el("div", { class: "ocode" }, d.ocode.code),
+            el("p", { class: "hint" }, "Then sign in with your Microsoft account and accept. This page carries on by itself when you're done."));
+        }
+        if (d.oerr) box.append(el("p", { class: "err" }, d.oerr));
+        return box;
+      };
+      b.append(seg([["link", "Link"], ["google", "Google"], ["outlook", "Outlook"], ["caldav", "iCloud…"], ["local", "On screen"]], d.kind, (v) => { d.kind = v; draw(); }), parts);
       draw();
     }, [["Cancel", "", () => {}], ["Add", "primary", () => {
       const bad = nameOk(d.name, S.calendar.sources.map((c) => c.name)) ||
         (d.kind === "link" && !/^(https?|webcal):\/\/\S+$/i.test(d.link) ? "Paste the calendar's link (it starts with https:// or webcal://)" : null) ||
         (d.kind === "caldav" && (!d.user || !d.pass) ? "Please fill in the username and password" : null) ||
         (d.kind === "google" && !d.gcal ? "Sign in to Google and pick a calendar first" : null) ||
+        (d.kind === "outlook" && !d.ocal ? "Sign in to Outlook and pick a calendar first" : null) ||
         (d.kind === "caldav" && d.server === "other" && !/^https?:\/\//.test(d.url) ? "Please add the server address" : null);
       if (bad) { err.textContent = bad; return false; }
-      const src = { name: d.name, color: d.color };
+      const src = { name: d.name, color: d.st.color };
+      setLinks(src, d.st.who);
+      if (d.st.sync && d.st.who.length === 1) src.colorFromProfile = true;
       if (d.kind === "local") src.type = "local";
+      if (d.kind === "outlook") { src.type = "outlook"; src.calendarId = d.ocal; const c = (d.ocals || []).find((x) => x.id === d.ocal); if (c && !c.canEdit) src.readOnly = true; }
       if (d.kind === "google") { src.type = "google"; src.calendarId = d.gcal; const c = (d.gcals || []).find((x) => x.id === d.gcal); if (c && !c.canEdit) src.readOnly = true; }
       if (d.kind === "caldav") {
         src.type = "caldav";
@@ -383,10 +572,10 @@
 
   function editCalendar(i) {
     const c = S.calendar.sources[i];
-    let color = c.color || "blue";
+    const st = { color: c.color || "blue", who: linked(c), sync: !!c.colorFromProfile };
     sheet(c.name, (b) => {
-      b.append(colorField(color, (v) => { color = v; }));
-      if (c.type !== "local" && c.type !== "caldav" && c.type !== "google") b.append(field("Replace the link", el("textarea", { class: "input", rows: "2", placeholder: isSet(`calendar.sources.${c.name}`) ? "Saved ✓ — paste a new link to replace it" : "https://… or webcal://…", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.sources.${c.name}`] = e.target.value.trim(); } })));
+      b.append(whoColor(st));
+      if (c.type !== "local" && c.type !== "caldav" && c.type !== "google" && c.type !== "outlook") b.append(field("Replace the link", el("textarea", { class: "input", rows: "2", placeholder: isSet(`calendar.sources.${c.name}`) ? "Saved ✓ — paste a new link to replace it" : "https://… or webcal://…", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.sources.${c.name}`] = e.target.value.trim(); } })));
       if (c.type === "caldav") b.append(field("New password", el("input", { type: "password", class: "input", placeholder: "Saved ✓ — type to replace", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.caldav.${c.name}`] = { password: e.target.value.trim() }; } })));
       if (c.type === "local") b.append(el("p", { class: "hint" }, "Removing it here takes it off the screen. Its events stay saved on the Pi."));
     }, [["Remove", "danger", () => {
@@ -394,7 +583,7 @@
       if (isSet(`calendar.sources.${c.name}`)) pending[`calendar.sources.${c.name}`] = null;
       if (isSet(`calendar.caldav.${c.name}`)) pending[`calendar.caldav.${c.name}`] = null;
       change(); render();
-    }], ["Done", "primary", () => { c.color = color; change(); render(); }]]);
+    }], ["Done", "primary", () => { c.color = st.color; setLinks(c, st.who); if (st.sync && st.who.length === 1) c.colorFromProfile = true; else delete c.colorFromProfile; change(); render(); }]]);
   }
 
   function listsCard() {
@@ -412,7 +601,7 @@
   }
 
   function addList() {
-    const d = { name: "", color: COLORS[(S.lists.lists.length + 3) % COLORS.length], provider: "local", project: "", entity: "" };
+    const d = { name: "", color: COLORS[(S.lists.lists.length + 3) % COLORS.length], who: [], provider: "local", project: "", entity: "" };
     const err = el("p", { class: "err" });
     sheet("Add a list", (b) => {
       const extra = el("div");
@@ -420,13 +609,14 @@
         : d.provider === "homeassistant" ? [field("Home Assistant to-do list", text(d.entity, (v) => { d.entity = v.trim().toLowerCase(); }, { placeholder: "todo.shopping_list", autocapitalize: "off" }), "Its entity ID (Settings → Entities in Home Assistant). Address and token go below the lists.")]
         : [el("p", { class: "hint" }, "Kept on the Pi — no account needed.")]));
       b.append(field("Name", text("", (v) => { d.name = v.trim(); }, { placeholder: "e.g. Groceries" })),
-        colorField(d.color, (c) => { d.color = c; }),
+        colorField(d.color, (c) => { d.color = c; }), whoField(d.who, (n) => { d.who = n; }),
         field("Kept in", seg([["local", "This screen"], ["todoist", "Todoist"], ["homeassistant", "Home Assistant"]], d.provider, (v) => { d.provider = v; draw(); })), extra, err);
       draw();
     }, [["Cancel", "", () => {}], ["Add", "primary", () => {
       const bad = nameOk(d.name, S.lists.lists.map((l) => l.name)) || (d.provider === "homeassistant" && !/^todo\.[a-z0-9_]+$/.test(d.entity) ? "The list's entity ID looks like todo.shopping_list" : null);
       if (bad) { err.textContent = bad; return false; }
       const l = { name: d.name, color: d.color };
+      setLinks(l, d.who);
       if (d.provider === "todoist") { l.provider = "todoist"; if (d.project && d.project !== d.name) l.project = d.project; }
       if (d.provider === "homeassistant") { l.provider = "homeassistant"; l.entity = d.entity; }
       S.lists.lists.push(l);
@@ -437,11 +627,11 @@
 
   function editList(i) {
     const l = S.lists.lists[i];
-    let color = l.color || "blue";
+    let color = l.color || "blue", who = linked(l);
     sheet(l.name, (b) => {
-      b.append(colorField(color, (v) => { color = v; }));
+      b.append(colorField(color, (v) => { color = v; }), whoField(who, (n) => { who = n; }));
       if (l.provider !== "todoist") b.append(el("p", { class: "hint" }, "Removing the list takes it off the screen; its items stay saved on the Pi."));
-    }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; change(); render(); }]]);
+    }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; setLinks(l, who); change(); render(); }]]);
   }
 
   // Upload to / delete from the Pi's photo folder (the folder as last saved)
@@ -507,11 +697,149 @@
     return section("photos", "photos", "Photos", "A slideshow on the Home page",
       seg([["folder", "On the Pi"], ["immich", "Immich"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
       body,
-      field("Change photo every", select([[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]], Number(P.intervalSeconds) || 30, (v) => { P.intervalSeconds = Number(v); change(); })));
+      field("Change photo every", select([[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]], Number(P.intervalSeconds) || 30, (v) => { P.intervalSeconds = Number(v); change(); })),
+      field("Photo frame after", select([[0, "Never"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]], "frameMinutes" in P ? Number(P.frameMinutes) : 10, (v) => { P.frameMinutes = Number(v); change(); }),
+        "Without a touch for this long, the screen shows the photos full screen, with the time and what's next. A touch goes back."));
+  }
+
+  /* ---------------- chores (chores.json, saved with the settings) ---------------- */
+  const choreChange = () => { chDirty = true; change(); render(); };
+  const choreIcon = (n) => `<svg viewBox="0 0 24 24">${(CH.icons || {})[n] || (CH.icons || {}).star || ""}</svg>`;
+  function choreWhen(c) {
+    const loc = (S.locale && S.locale.locale) || undefined;
+    const dn = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(loc, { weekday: "short" });
+    const when = c.weekly ? "Once a week" : c.days && c.days.length ? c.days.map(dn).join(", ") : "Every day";
+    return [c.who || "Anyone", when, { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }[c.time], `${c.stars || 1}★`].filter(Boolean).join(" · ");
+  }
+  function choresCard() {
+    const on = S.pages.includes("chores");
+    const box = el("div", { class: "rows" });
+    const personColor = (name) => { const p = S.profiles.find((q) => q.name === name); return hex((p && p.color) || "gray"); };
+    CH.chores.forEach((c, i) => box.append(row(personColor(c.who), c.name, choreWhen(c), () => editChore(i))));
+    if (!CH.chores.length) box.append(el("p", { class: "empty" }, "No chores yet."));
+    const rewards = S.profiles.map((p) => { const r = CH.rewards[p.name]; return row(hex(p.color || "blue"), `${p.name}'s reward`, r ? `${r.goal} stars a week → ${r.text || "a reward"}` : "None", () => editReward(p.name)); });
+    return section("chores", "chores", "Chores", "Jobs for each person, with stars and rewards",
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Chores page"), el("small", {}, on ? "On the screen" : "Off — turn it on to see the chores")),
+        toggle(on, (v) => { if (v) S.pages.splice(Math.max(1, S.pages.indexOf("lists") + 1), 0, "chores"); else S.pages.splice(S.pages.indexOf("chores"), 1); change(); render(); }, "Chores page")),
+      on ? el("div", { class: "line" }, el("span", {}, el("b", {}, "Chores on Home"), el("small", {}, "Today's tile shows how many are left")),
+        toggle(!(S.chores && S.chores.onHome === false), (v) => { if (v) { if (S.chores) delete S.chores.onHome; } else S.chores = { ...(S.chores || {}), onHome: false }; change(); }, "Chores on Home")) : null,
+      box,
+      el("button", { type: "button", class: "add", onclick: () => editChore(-1) }, icon("plus"), "Add a chore"),
+      S.profiles.length ? el("div", { class: "rows" }, ...rewards) : el("p", { class: "hint" }, "Add people under Family to give each their own chores, stars and rewards."));
+  }
+  function editChore(i) {
+    const c = i >= 0 ? { ...CH.chores[i], days: [...(CH.chores[i].days || [])] } : { name: "", who: S.profiles[0] ? S.profiles[0].name : "", icon: "star", days: [], weekly: false, time: "", stars: 1 };
+    let mode = c.weekly ? "weekly" : c.days.length ? "some" : "every";
+    const err = el("p", { class: "err" });
+    const daysBox = el("div");
+    const loc = (S.locale && S.locale.locale) || undefined, first = S.locale && S.locale.firstDayOfWeek === 1 ? 1 : 0;
+    const drawDays = () => {
+      daysBox.replaceChildren();
+      if (mode !== "some") return;
+      const b = el("div", { class: "seg days" });
+      for (let k = 0; k < 7; k++) {
+        const d = (k + first) % 7;
+        b.append(el("button", { type: "button", class: c.days.includes(d) ? "on" : "", onclick: (e) => { c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); e.currentTarget.classList.toggle("on"); } },
+          new Date(2024, 0, 7 + d).toLocaleDateString(loc, { weekday: "short" })));
+      }
+      daysBox.append(b);
+    };
+    drawDays();
+    const icons = el("div", { class: "icon-grid" });
+    Object.keys(CH.icons || {}).forEach((n) => icons.append(el("button", { type: "button", class: `icon-pick${n === c.icon ? " on" : ""}`, "aria-label": n, html: choreIcon(n),
+      onclick: (e) => { icons.querySelectorAll(".icon-pick").forEach((x) => x.classList.remove("on")); e.currentTarget.classList.add("on"); c.icon = n; } })));
+    sheet(i >= 0 ? "Change chore" : "Add a chore", (b) => b.append(
+      field("Chore", text(c.name, (v) => { c.name = v; }, { placeholder: "e.g. Make the bed", maxlength: "60" })),
+      S.profiles.length ? field("Who", seg([...S.profiles.map((p) => [p.name, p.name]), ["", "Anyone"]], c.who || "", (v) => { c.who = v; })) : null,
+      field("Picture", icons),
+      field("When", seg([["every", "Every day"], ["some", "Some days"], ["weekly", "Once a week"]], mode, (v) => { mode = v; drawDays(); })), daysBox,
+      field("Time of day", seg([["", "Any"], ["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]], c.time || "", (v) => { c.time = v; })),
+      field("Stars", seg([[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], c.stars || 1, (v) => { c.stars = Number(v); })), err),
+      [...(i >= 0 ? [["Delete", "danger", () => { CH.chores.splice(i, 1); choreChange(); }]] : []), ["Cancel", "", () => {}], [i >= 0 ? "Done" : "Add", "primary", () => {
+        c.name = String(c.name || "").replace(/\s+/g, " ").trim();
+        if (!c.name) { err.textContent = "Please give the chore a name"; return false; }
+        if (mode === "some" && !c.days.length) { err.textContent = "Pick at least one day"; return false; }
+        const out = { ...c, weekly: mode === "weekly", days: mode === "some" ? c.days : [] };
+        if (i >= 0) CH.chores[i] = out; else CH.chores.push(out);
+        choreChange();
+      }]]);
+  }
+  function editReward(name) {
+    const r = CH.rewards[name] || { goal: 20, text: "" };
+    let goal = r.goal, what = r.text;
+    const err = el("p", { class: "err" });
+    sheet(`${name}'s reward`, (b) => b.append(
+      field("Stars a week", el("input", { type: "number", class: "input", min: "1", max: "999", inputmode: "numeric", value: String(goal), oninput: (e) => { goal = Number(e.target.value); } })),
+      field("Reward", text(what, (v) => { what = v; }, { placeholder: "e.g. Movie night", maxlength: "60" }), "When they reach the stars in a week, the screen celebrates."), err),
+      [...(CH.rewards[name] ? [["No reward", "danger", () => { delete CH.rewards[name]; choreChange(); }]] : []), ["Cancel", "", () => {}], ["Done", "primary", () => {
+        if (!(goal >= 1 && goal <= 999)) { err.textContent = "Between 1 and 999 stars"; return false; }
+        CH.rewards[name] = { goal: Math.round(goal), text: String(what || "").trim() };
+        choreChange();
+      }]]);
+  }
+
+  /* ---------------- meals (which meals, ingredients list; saved meals in meals.json) ---------------- */
+  function mealsCard() {
+    const on = S.pages.includes("meals"), M = S.meals;
+    const slots = Array.isArray(M.slots) && M.slots.length ? M.slots : ["dinner"];
+    const box = el("div", { class: "seg slots" });
+    [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snack"]].forEach(([v, label]) => box.append(el("button", { type: "button", class: slots.includes(v) ? "on" : "", onclick: (e) => {
+      const cur = Array.isArray(M.slots) && M.slots.length ? [...M.slots] : ["dinner"];
+      const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
+      if (!next.length) return;   // at least one
+      M.slots = ["breakfast", "lunch", "dinner", "snack"].filter((x) => next.includes(x)); e.currentTarget.classList.toggle("on"); change();
+    } }, label)));
+    const listNames = S.lists.lists.map((l) => l.name);
+    const rows = el("div", { class: "rows" });
+    ML.saved.forEach((m, i) => rows.append(row(hex("orange"), m.name, m.ingredients.length ? m.ingredients.join(", ") : "No ingredients", () => editSavedMeal(i))));
+    if (!ML.saved.length) rows.append(el("p", { class: "empty" }, "No saved meals yet — they're also added from the screen."));
+    return section("meals", "meals", "Meals", "The week's meals; ingredients can go on a list",
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Meals page"), el("small", {}, on ? "On the screen" : "Off — turn it on to plan the week")),
+        toggle(on, (v) => { if (v) S.pages.splice(Math.max(1, S.pages.indexOf("lists") + 1), 0, "meals"); else S.pages.splice(S.pages.indexOf("meals"), 1); change(); render(); }, "Meals page")),
+      field("Which meals", box),
+      listNames.length ? field("Ingredients go to", select([["", `The first list (${listNames[0]})`], ...listNames.map((n) => [n, n])], M.list || "", (v) => { if (v) M.list = v; else delete M.list; change(); })) : null,
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Dinner on Home"), el("small", {}, "Each day's dinner on its tile")),
+        toggle(M.onHome !== false, (v) => { if (v) delete M.onHome; else M.onHome = false; change(); }, "Dinner on Home")),
+      el("span", { class: "label" }, "Saved meals"), rows,
+      el("button", { type: "button", class: "add", onclick: () => editSavedMeal(-1) }, icon("plus"), "Add a saved meal"));
+  }
+  function editSavedMeal(i) {
+    const m = i >= 0 ? { ...ML.saved[i] } : { name: "", ingredients: [] };
+    let ing = (m.ingredients || []).join("\n");
+    const err = el("p", { class: "err" });
+    sheet(i >= 0 ? m.name : "Add a saved meal", (b) => b.append(
+      field("Meal", text(m.name, (v) => { m.name = v; }, { placeholder: "e.g. Tacos", maxlength: "80" })),
+      field("Ingredients", el("textarea", { class: "input", rows: "6", placeholder: "One per line", oninput: (e) => { ing = e.target.value; } }, ing), "\"Add to …\" on the screen puts these on your list."), err),
+      [...(i >= 0 ? [["Delete", "danger", () => { ML.saved.splice(i, 1); mlDirty = true; change(); render(); }]] : []), ["Cancel", "", () => {}], [i >= 0 ? "Done" : "Add", "primary", () => {
+        m.name = String(m.name || "").replace(/\s+/g, " ").trim();
+        if (!m.name) { err.textContent = "Please give the meal a name"; return false; }
+        const out = { ...m, ingredients: ing.split("\n").map((x) => x.trim()).filter(Boolean) };
+        if (i >= 0) ML.saved[i] = out; else ML.saved.push(out);
+        mlDirty = true; change(); render();
+      }]]);
+  }
+
+  /* ---------------- food (places to eat nearby) ---------------- */
+  function foodCard() {
+    if (!S.food || typeof S.food !== "object") S.food = {};
+    const F = S.food, on = S.pages.includes("food"), metric = S.locale && S.locale.units === "metric";
+    const key = el("div");
+    const drawKey = (p) => key.replaceChildren(...(p === "google" ? [field("Google Places API key", secretInput("food.google.apiKey", "Paste the key"),
+      "Google Cloud → APIs & Services → enable “Places API (New)” → Credentials → API key. About 9 searches a month (refreshed monthly), usually within Google's free monthly credit.")] : []));
+    drawKey(F.provider === "google" ? "google" : "osm");
+    const radii = metric ? [[3, "3 km"], [5, "5 km"], [8, "8 km"], [12, "12 km"], [20, "20 km"]] : [[3.2, "2 miles"], [4.8, "3 miles"], [8, "5 miles"], [12.1, "7.5 miles"], [16.1, "10 miles"]];
+    const cur = Number(F.radiusKm) || 8;
+    const opts = radii.some(([v]) => Math.abs(v - cur) < 0.05) ? radii : [...radii, [cur, metric ? `${cur} km` : `${Math.round(cur * 0.621371 * 10) / 10} miles`]];
+    return section("food", "food", "Food", "Places to eat near home",
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Food page"), el("small", {}, on ? "On the screen" : "Off — turn it on to see places nearby")),
+        toggle(on, (v) => { if (v) S.pages.splice(Math.max(1, S.pages.length - (S.pages.includes("timer") ? 1 : 0)), 0, "food"); else S.pages.splice(S.pages.indexOf("food"), 1); change(); render(); }, "Food page")),
+      field("How far", select(opts.map(([v, l]) => [v, l]), opts.find(([v]) => Math.abs(v - cur) < 0.05)[0], (v) => { F.radiusKm = Number(v); change(); }), "Around the town set under Family."),
+      field("Places from", seg([["osm", "OpenStreetMap (free)"], ["google", "Google"]], F.provider === "google" ? "google" : "osm", (v) => { if (v === "google") F.provider = "google"; else delete F.provider; change(); drawKey(v); })),
+      key);
   }
 
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -603,6 +931,8 @@
     drawWeather(w.provider || "open-meteo");
     return section("extras", "extras", "Extras", null,
       accentField(),
+      field("Look", seg([["light", "Light"], ["dark", "Dark"], ["auto", "Automatic"]], ["dark", "auto"].includes(S.look && S.look.theme) ? S.look.theme : "light", (v) => { S.look = S.look || {}; if (v === "light") delete S.look.theme; else S.look.theme = v; change(); }),
+        "Automatic: dark from sunset to sunrise."),
       field("Trash day", select(days, pk.trashDay || "", (v) => { pk.trashDay = v; change(); })),
       (info.presets || []).length ? field("City pickup schedule", select([["", "None — just my trash day"], ...info.presets.map((p) => [p, p.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ (\w\w)$/, (m) => m.toUpperCase())])], pk.preset || "", (v) => { pk.preset = v; change(); }), "Adds recycling, yard waste and holiday delays.") : null,
       field("Or a pickup calendar link", el("input", { type: "password", class: "input", autocomplete: "off", inputmode: "url",
@@ -714,5 +1044,7 @@
 
   /* ---------------- start ---------------- */
   window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-  load();
+  // the screen's language, before pairing (the pairing page itself): not private, so asked without the pairing
+  fetch("/api/lang").then((r) => r.json()).then((d) => { if (!S && d && d.language) { S = null; const I = window.OpenSkyI18n; if (I) { I.set(d.language); document.documentElement.lang = I.lang; if (I.lang !== "en" && !speak.watching) { speak.watching = true; I.watch(document.body, ".row-main > b, .person, .brand small, .place-now b"); } } } }).catch(() => {}).finally(() => load());
+
 })();

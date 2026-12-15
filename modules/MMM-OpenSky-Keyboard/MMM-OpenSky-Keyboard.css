@@ -58,3 +58,12 @@ body.kb-open .calendar-editor-overlay {
 }
 body.kb-open .ost-panel { max-height: calc(54 * var(--vh)); }
 body.kb-open .calendar-editor-modal { max-height: calc(calc(100 * var(--vh)) - calc(40 * var(--vh)) - calc(6 * var(--vh))); }
+
+/* hold a letter: its accents pop up above it */
+.okb-has-acc { position: relative; }
+.okb-has-acc::after { content: ""; position: absolute; top: 7px; right: 9px; width: 5px; height: 5px; border-radius: 50%; background: #c4c8ce; }
+.okb-accents { position: absolute; z-index: 2; display: flex; gap: 6px; padding: 8px; border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.okb-acc { min-width: 64px; height: 64px; border: 0; border-radius: 12px; background: #f3f4f6; color: #1f2937; font: inherit; font-size: 28px; font-weight: 600; touch-action: manipulation; }
+.okb-acc:active { background: var(--os-accent); color: #fff; }
+body.os-dark .okb-accents { background: #252d39; }
+body.os-dark .okb-acc { background: #343e4e; color: #e8ebf1; }

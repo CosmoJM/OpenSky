@@ -17,6 +17,20 @@ const fakeGoogle = http.createServer((req, res) => {
   });
 });
 fakeGoogle.listen(GOOGLE, "127.0.0.1"); fakeGoogle.unref();
+// a fake Microsoft (device-code sign-in + Graph calendar list) on port 8096
+const MS = 8096, MS_CLIENT = "1a2b3c4d-1111-2222-3333-444455556666";
+let msPolls = 0;
+const fakeMs = http.createServer((req, res) => {
+  let raw = ""; req.on("data", (c) => { raw += c; });
+  req.on("end", () => {
+    const u = new URL(req.url, "http://x"), f = new URLSearchParams(raw), send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
+    if (u.pathname.endsWith("/devicecode")) return f.get("client_id") === MS_CLIENT ? send(200, { device_code: "dc", user_code: "WXYZ-1234", verification_uri: "https://microsoft.com/devicelogin", expires_in: 900, interval: 1 }) : send(400, { error: "invalid_client" });
+    if (u.pathname.endsWith("/token")) { if (f.get("grant_type").endsWith("device_code")) return ++msPolls < 2 ? send(400, { error: "authorization_pending" }) : send(200, { access_token: "ms-at", refresh_token: "ms-rt", expires_in: 3600 }); return send(200, { access_token: "ms-at2", refresh_token: "ms-rt", expires_in: 3600 }); }
+    if (u.pathname === "/v1.0/me/calendars") return send(200, { value: [{ id: "cal-fam", name: "Calendar", canEdit: true, isDefaultCalendar: true }, { id: "cal-bd", name: "Birthdays", canEdit: false }] });
+    send(404, {});
+  });
+});
+fakeMs.listen(MS, "127.0.0.1"); fakeMs.unref();
 
 module.exports = async (page, h, app) => {
   const R = {}; const ok = (k, v, i) => { R[k] = v; h.log(`${v ? "PASS" : "FAIL"}  ${k}${i !== undefined ? "  — " + JSON.stringify(i) : ""}`); };
@@ -60,7 +74,7 @@ module.exports = async (page, h, app) => {
   ok("phone: a wrong code is refused kindly", await phone.evaluate(() => /not the code/.test(document.querySelector(".pair-msg").textContent)));
   await phone.fill(".code-input", card.code);
   await until(() => phone.evaluate(() => !!document.querySelector("#family")));
-  ok("phone: the right code opens the settings; the screen says the phone is connected", await phone.evaluate(() => document.querySelectorAll("section.card").length === 8) && /Phone connected/.test(await status()));
+  ok("phone: the right code opens the settings; the screen says the phone is connected", await phone.evaluate(() => ["family", "calendars", "lists", "chores", "photos", "pages", "web", "extras", "backup"].every((id) => document.querySelector(`section.card#${id}`))) && /Phone connected/.test(await status()));
   await phone.screenshot({ path: path.join(OUT, "setup-phone-main.png"), fullPage: true });
 
   // edit: family name, a list, a private calendar link
@@ -98,6 +112,21 @@ module.exports = async (page, h, app) => {
   const gsel = await phone.evaluate(() => [...document.querySelectorAll(".gbox select option")].map((o) => o.textContent));
   ok("Google: sign in from the phone, then pick from the account's calendars", gsel.join("|") === "Main calendar|Soccer club (view only)", gsel);
   await phone.selectOption(".gbox select", "club@group.calendar.google.com"); await h.sleep(200);
+  await phone.click(".sheet .btn.primary"); await h.sleep(400);
+
+  // Outlook: the app's client ID → a sign-in code → (signed in elsewhere) → the page carries on by itself → pick a calendar
+  await phone.click("#calendars .add"); await h.sleep(400);
+  await phone.evaluate(() => [...document.querySelectorAll(".sheet .seg button")].find((b) => b.textContent === "Outlook").click());
+  await until(() => phone.evaluate(() => !!document.querySelector(".gbox input")));
+  await phone.fill(".gbox input", MS_CLIENT);
+  await phone.click(".gbox .btn.primary");
+  await until(() => phone.evaluate(() => !!document.querySelector(".gbox .ocode")));
+  const code = await phone.evaluate(() => ({ code: document.querySelector(".ocode").textContent, link: document.querySelector(".gbox a[href*='devicelogin']")?.href || "" }));
+  await phone.screenshot({ path: path.join(OUT, "setup-phone-outlook.png") });
+  ok("Outlook: a sign-in code and microsoft.com/devicelogin", code.code === "WXYZ-1234" && /devicelogin/.test(code.link), code);
+  await until(() => phone.evaluate(() => /Signed in to Outlook/.test(document.querySelector(".gbox")?.textContent || "")), 60);
+  const osel = await phone.evaluate(() => [...document.querySelectorAll(".gbox select option")].map((o) => o.textContent));
+  ok("Outlook: once signed in (the page asked by itself), the account's calendars", osel.join("|") === "Calendar|Birthdays (view only)" && msPolls >= 2, { osel, msPolls });
   await phone.click(".sheet .btn.primary"); await h.sleep(400);
 
   await phone.click(".bar .btn.primary");
@@ -139,8 +168,11 @@ module.exports = async (page, h, app) => {
   ok("Finish: the phone says All set, the screen says done, and the server is gone", /All done/.test(await status()) && after.status === 0, after.status);
 
   fakeGoogle.close();
+  const osrc = S.calendar.sources.find((c) => c.type === "outlook");
+  ok("Outlook calendar saved (the default one, named Outlook as Family is taken); the sign-in kept in secrets.json only", osrc && osrc.calendarId === "cal-fam" && osrc.name === "Outlook" && !osrc.readOnly &&
+    sec.outlook && sec.outlook.refreshToken === "ms-rt" && sec.outlook.clientId === MS_CLIENT && !JSON.stringify(S).includes("ms-rt"), osrc);
   const f = Object.entries(R).filter(([, v]) => !v).map(([k]) => k);
   h.log(`SUMMARY: ${f.length ? "FAILED: " + f.join("; ") : "ALL CHECKS PASSED"} (${Object.keys(R).length} checks)`);
 };
 module.exports.writableSettings = true;
-module.exports.env = { OPENSKY_GOOGLE_AUTH_URL: `http://127.0.0.1:${GOOGLE}/auth`, OPENSKY_GOOGLE_TOKEN_URL: `http://127.0.0.1:${GOOGLE}/token`, OPENSKY_GOOGLE_API_URL: `http://127.0.0.1:${GOOGLE}/cal` };
+module.exports.env = { OPENSKY_MS_LOGIN_URL: `http://127.0.0.1:${MS}`, OPENSKY_MS_GRAPH_URL: `http://127.0.0.1:${MS}/v1.0`, OPENSKY_GOOGLE_AUTH_URL: `http://127.0.0.1:${GOOGLE}/auth`, OPENSKY_GOOGLE_TOKEN_URL: `http://127.0.0.1:${GOOGLE}/token`, OPENSKY_GOOGLE_API_URL: `http://127.0.0.1:${GOOGLE}/cal` };

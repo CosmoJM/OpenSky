@@ -2,6 +2,8 @@
  * The family's lists (groceries, to-dos…) from any provider — on-device (default, no account) or Todoist.
  * Broadcasts OPENSKY_LISTS { source: "opensky", lists } for the Home page's lists card, and answers its taps:
  *   OPENSKY_LIST_ADD {source, listId}           → "Add to …" popup
+ *   OPENSKY_LIST_ADD_ITEMS {source, listId, items, from} → adds each item not already on the list (any case), then
+ *     OPENSKY_LIST_ITEMS_ADDED {list, added, skipped, error, from}   (e.g. a meal's ingredients from the Meals page)
  *   OPENSKY_LIST_CHECK {source, listId, item}   → shown as done at once, with Undo; the provider is told after a few seconds
  *   OPENSKY_LIST_EDIT {source, listId, item}    → edit popup (Save / Done / Delete)
  *   OPENSKY_LISTS_REFRESH                       → fetch again (e.g. the Home page came back on screen)
@@ -25,18 +27,21 @@ Module.register("MMM-OpenSky-Lists", {
     this.committing = new Set(); // item ids sent to the provider, hidden until the next update
     this.calls = new Map();     // request id → resolve
     this.seq = 0;
+    this.filter = [];           // profile names picked in the top bar; empty = every list
     this.sendSocketNotification("OS_LISTS_INIT", { lists: this.config.lists, refreshMinutes: this.config.refreshMinutes });
   },
 
   getDom() { return document.createElement("div"); },
 
   notificationReceived(n, p) {
+    if (n === "OPENSKY_PROFILE_FILTER") { this.filter = Array.isArray(p && p.selected) ? p.selected : []; this.broadcast(); return; }
     if (n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") { if (this.popup && !this.busy) this.closePopup(); return; }
     if (n === "OPENSKY_LISTS_REFRESH") { this.sendSocketNotification("OS_LISTS_REFRESH"); return; }
     if (!p || p.source !== this.SOURCE) return;   // another list provider's lists
     const list = this.lists.find((l) => l.id === p.listId);
     if (!list) return;
     if (n === "OPENSKY_LIST_ADD") this.openAdd(list);
+    else if (n === "OPENSKY_LIST_ADD_ITEMS" && Array.isArray(p.items)) this.addItems(list, p.items, p.from);
     else if (n === "OPENSKY_LIST_CHECK" && p.item) this.checkOff(list, p.item);
     else if (n === "OPENSKY_LIST_EDIT" && p.item) this.openEdit(list, p.item);
   },
@@ -56,7 +61,8 @@ Module.register("MMM-OpenSky-Lists", {
   // The lists as Home shows them: an item waiting for Undo is marked done, one being checked off is hidden
   broadcast() {
     const pend = this.pending;
-    const lists = this.lists.map((l) => ({
+    const linked = new Map(this.config.lists.map((l) => [l.name, l.profiles || []]));   // a list linked to nobody shows only when nothing is picked
+    const lists = this.lists.filter((l) => !this.filter.length || (linked.get(l.id) || []).some((n) => this.filter.includes(n))).map((l) => ({
       ...l,
       items: (l.items || []).filter((it) => !this.committing.has(it.id))
         .map((it) => (pend && pend.listId === l.id && pend.item.id === it.id ? { ...it, done: true } : it))
@@ -124,6 +130,19 @@ Module.register("MMM-OpenSky-Lists", {
   hideUndo() { if (this.undoBar) this.undoBar.classList.remove("show"); },
 
   /* ---------------- popups ---------------- */
+  async addItems(list, items, from) {
+    const have = new Set((list.items || []).map((it) => String(it.text).trim().toLowerCase()));
+    const todo = [...new Set(items.map((t) => String(t || "").replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, 40);
+    let added = 0, skipped = 0, error = null;
+    for (const text of todo) {
+      if (have.has(text.toLowerCase())) { skipped++; continue; }
+      const r = await this.call("add", list.id, { text });
+      if (!r.ok) { error = r.error || "Couldn't add to the list"; break; }
+      have.add(text.toLowerCase()); added++;
+    }
+    this.sendNotification("OPENSKY_LIST_ITEMS_ADDED", { list: list.title, added, skipped, error, from });
+  },
+
   openAdd(list) {
     this.openPopup({
       title: `Add to ${list.title}`, value: "", placeholder: "Type an item…", list,

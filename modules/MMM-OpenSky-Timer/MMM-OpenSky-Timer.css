@@ -77,7 +77,7 @@
 .timer-input-colon {
   font-size: 64px;
   font-weight: 600;
-  color: #c4c8ce;
+  color: #7b8494;
   line-height: 132px;
 }
 .timer-start-btn {
@@ -143,11 +143,11 @@
 .timer-subtitle {
   font-size: 18px;
   font-weight: 600;
-  color: #9ca3af;
+  color: #7b8494;
   text-transform: uppercase;
   letter-spacing: 1px;
 }
-.timer-display.paused .timer-time-display { color: #9ca3af; }
+.timer-display.paused .timer-time-display { color: #7b8494; }
 
 /* Finished */
 .timer-display.completed .timer-circle-bg { stroke: #ffe1d6; }
@@ -197,7 +197,7 @@
   text-align: center;
   font-size: 14px;
   font-weight: 700;
-  color: #9ca3af;
+  color: #7b8494;
   text-transform: uppercase;
   letter-spacing: 1px;
 }

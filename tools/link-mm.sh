@@ -8,7 +8,8 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 MM="${1:?usage: tools/link-mm.sh <MagicMirror folder>}"
 [ -f "$MM/js/electron.js" ] || { echo "No MagicMirror at $MM"; exit 1; }
 
-# OpenSky modules
+# OpenSky modules (and links left from another version whose module isn't here: a rollback)
+for l in "$MM"/modules/MMM-OpenSky-*; do if [ -L "$l" ] && [ ! -e "$l" ]; then rm -f "$l"; fi; done
 for m in "$REPO"/modules/MMM-OpenSky-*; do ln -sfn "$m" "$MM/modules/$(basename "$m")"; done
 # shared server-side library (weather, secrets…) → <MagicMirror>/modules/opensky-lib (not a module, just required)
 ln -sfn "$REPO/lib" "$MM/modules/opensky-lib"

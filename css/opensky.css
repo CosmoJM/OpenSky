@@ -60,7 +60,7 @@ html, body {
   --vh: calc(1vh / var(--os-zoom, 1));
   --vw: calc(1vw / var(--os-zoom, 1));
   --os-accent: #e8663f;
-  --os-accent-mid: #ff9f7f;
+  --os-accent-mid: #e8663f;   /* filled buttons with white text: the full accent (was #ff9f7f, 2:1 — too faint) */
   --os-accent-light: #ffb08f;
   --os-accent-soft: #ffd8c9;
   --os-accent-tint: #fff1ea;
@@ -88,3 +88,28 @@ html, body {
 .os-toast.show { transform: translate(-50%, 0); visibility: visible; transition: transform .25s ease; }
 .os-toast[data-type="success"] { background: #3f9467; }   /* muted sage, matches the palette */
 .os-toast[data-type="error"] { background: #d2604e; }     /* soft coral red */
+
+/* ---------- shared popups for the newer pages (Chores, Meals…): appended to <body>, below the keyboard and toast ---------- */
+.os-pop-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: rgba(0, 0, 0, .6); animation: os-pop-in .2s ease; }
+@keyframes os-pop-in { from { opacity: 0; } to { opacity: 1; } }
+body.kb-open .os-pop-overlay { align-items: flex-start; padding-top: calc(3 * var(--vh)); padding-bottom: calc(42 * var(--vh)); }
+.os-pop { display: flex; flex-direction: column; width: min(720px, 100%); max-height: 100%; padding: 24px 28px 22px; border-radius: 24px; background: #fff; color: #1f2937; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); box-sizing: border-box; }
+.os-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex: none; }
+.os-pop-title { font-size: 26px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-pop-x { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #f3f4f6; color: #4b5563; font-size: 28px; line-height: 1; cursor: pointer; }
+.os-pop-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; gap: 16px; padding: 2px; }
+.os-pop-label { margin: 0 0 8px 2px; font-size: 15px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+.os-pop-input { width: 100%; min-height: 56px; padding: 0 16px; border: 2px solid #e5e7eb; border-radius: 14px; background: #fff; color: #1f2937; font: inherit; font-size: 20px; box-sizing: border-box; }
+.os-pop-input:focus { outline: none; border-color: var(--os-accent); }
+.os-pop-error { color: #b4432f; font-size: 16px; font-weight: 600; }
+.os-pop-error[hidden] { display: none; }
+.os-pop-actions { display: flex; gap: 12px; margin-top: 18px; flex: none; }
+.os-pop-btn { flex: 1; min-height: 56px; padding: 0 18px; border: 0; border-radius: 28px; background: #f3f4f6; color: #1f2937; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer; }
+.os-pop-btn.primary { background: var(--os-accent); color: #fff; }
+.os-pop-btn.danger { flex: 0 0 auto; background: #fdecea; color: #b4432f; }
+.os-pop-btn:disabled { opacity: .55; }
+/* a row of choices (one or several on) */
+.os-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.os-chip { min-height: 48px; padding: 0 18px; border: 2px solid #e5e7eb; border-radius: 24px; background: #fff; color: #374151; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; touch-action: manipulation; }
+.os-chip.on { border-color: var(--chip, var(--os-accent)); background: var(--chip-bg, var(--os-accent-tint)); color: #1f2937; }
+.os-chip .os-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--chip, #9ca3af); }

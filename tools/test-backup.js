@@ -11,12 +11,14 @@ fs.writeFileSync(P("mounts"), [`//nas/family ${P("nas").replace(/ /g, "\\040")} 
 fs.writeFileSync(P("cfg", "opensky.json"), JSON.stringify({ family: { name: "The Testers" }, backup: { destination: P("nas"), keep: 2 } }));
 fs.writeFileSync(P("cfg", "secrets.json"), JSON.stringify({ lists: { todoist: { token: "secret-token" } } }));
 fs.writeFileSync(P("cfg", "lists.json"), JSON.stringify({ version: 1, lists: { Groceries: [{ id: "1", text: "Milk" }] } }));
+fs.writeFileSync(P("cfg", "chores.json"), JSON.stringify({ version: 1, chores: [{ id: "c-1234", name: "Make the bed", who: "Mia" }], done: {}, rewards: {} }));   // (found next to opensky.json)
 let passed = 0, failed = 0;
 const ok = (n, c, i) => { c ? passed++ : failed++; console.log(`${c ? "PASS" : "FAIL"}  ${n}${i !== undefined ? "  — " + JSON.stringify(i) : ""}`); };
 const b = require(path.join(__dirname, "..", "lib", "backup.js"));
 
 const plain = b.make(false), full = b.make(true);
 ok("1 a backup: settings + on-device data; passwords only when asked", plain.settings.family.name === "The Testers" && plain.data.lists && !plain.secrets && full.secrets.lists.todoist.token === "secret-token");
+ok("1b chores (next to opensky.json) are in the backup", plain.data.chores && plain.data.chores.chores[0].name === "Make the bed");
 const places = b.destinations();
 ok("2 places: the network folder, a network place from the file manager, and the home folder (missing USB left out)",
   places.some((p) => p.kind === "network" && p.path === P("nas")) && places.some((p) => /family on nas\.local/.test(p.label)) && places.some((p) => p.kind === "folder") && !places.some((p) => /GONE/.test(p.path)), places.map((p) => p.label));

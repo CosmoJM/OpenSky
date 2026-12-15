@@ -42,6 +42,9 @@ The settings files are found through environment variables set by the services (
 ## Conventions for code changes
 - Module fields/methods must not reuse MagicMirror's `Module` names (`data`, `show`, `hide`, `config`, `name`…).
 - No emoji in the UI (Raspberry Pi OS has no color-emoji font) — use inline SVG.
+- Words people see are English in the code; every phrase goes in `lib/i18n/table.js` with its translations (a row:
+  English, es, fr, de, pt). The translator (lib/client/i18n.js) swaps them on the screen and the phone page; text the
+  family typed is skipped (add your element to its skip list). `tools/scenarios/i18n-tour.js` fails on a missed phrase.
 - No native dropdowns or date/time pickers on the screen (a finger can't scroll them): call `OpenSkyPicker.enhance(root)` from `lib/client/picker.js`.
 - Errors people see are plain and say what to do ("check the app-specific password in secrets.json").
 - Private values never reach a log or the page: node helpers read `secrets.json`; the test harness fails a run if

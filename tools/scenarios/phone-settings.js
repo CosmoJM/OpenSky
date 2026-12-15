@@ -96,13 +96,14 @@ module.exports = async (page, h, app) => {
 
   // ---- Calendars: holidays off, on-screen calendar, iCloud, color change, remove ----
   await tap("#calendars", ".toggle", "Public holidays");
+  await tap("#calendars", ".seg button", "Agenda");
   await tap("#calendars", ".add", null);
   await tap(".sheet", ".seg button", "On screen");
   await type(".sheet input.input[type=text]", "Kids");
   await tap(".sheet", ".chip", "purple");
   await sheetButton("Add");
   await tap("#calendars", ".add", null);
-  await tap(".sheet", ".seg button", "iCloud & co.");
+  await tap(".sheet", ".seg button", "iCloud…");
   await type(".sheet .field:first-of-type input.input", "Work");
   await type(".sheet input[inputmode=email]", "someone@example.com");
   await type(".sheet input[type=password]", "abcd-efgh-ijkl-mnop");
@@ -115,8 +116,8 @@ module.exports = async (page, h, app) => {
   await save();
   S = settings(); let sec = secrets();
   const src = (n) => S.calendar.sources.find((c) => c.name === n);
-  ok("calendars: holidays off, on-screen 'Kids' (purple), iCloud 'Work' (password only in secrets), Family → teal, School removed (and its link)",
-    S.calendar.holidays === "none" && src("Kids")?.type === "local" && src("Kids")?.color === "purple" && src("Work")?.type === "caldav" &&
+  ok("calendars: holidays off, opens on the agenda, on-screen 'Kids' (purple), iCloud 'Work' (password only in secrets), Family → teal, School removed (and its link)",
+    S.calendar.holidays === "none" && S.calendar.view === "agenda" && src("Kids")?.type === "local" && src("Kids")?.color === "purple" && src("Work")?.type === "caldav" &&
     sec.calendar.caldav?.Work?.password === "abcd-efgh-ijkl-mnop" && sec.calendar.caldav.Work.url === "https://caldav.icloud.com/" && !JSON.stringify(S).includes("abcd-efgh") &&
     src("Family")?.color === "teal" && !src("School") && !(sec.calendar.sources && sec.calendar.sources.School), S.calendar.sources.map((c) => `${c.name}:${c.type || "link"}:${c.color}`));
 
@@ -151,6 +152,118 @@ module.exports = async (page, h, app) => {
     S.calendar.sources.find((c) => c.name === "Kids")?.color === "#8cbfc4" && S.lists.lists.find((l) => l.name === "Groceries")?.color === "#5f8f38",
     { kids: S.calendar.sources.find((c) => c.name === "Kids")?.color, groceries: S.lists.lists.find((l) => l.name === "Groceries")?.color });
   ok("…and the rows' dots show those colors", await phone.evaluate(() => { const dot = (sc, t) => { const r = [...document.querySelectorAll(`${sc} .row`)].find((x) => x.querySelector("b")?.textContent === t); return r && getComputedStyle(r.querySelector(".dot")).getPropertyValue("--c").trim(); }; return dot("#calendars", "Kids") === "#8cbfc4" && dot("#lists", "Groceries") === "#5f8f38"; }));
+
+  // ---- People: add two, link calendars and lists to them (a calendar can belong to both), rename, remove ----
+  ok("people: nothing to choose in a calendar's sheet while there is no one", await (async () => { await row("#calendars", "Kids"); const n = await phone.evaluate(() => document.querySelectorAll(".sheet .person").length); await sheetButton("Done"); return n === 0; })());
+  await tap("#people", ".add", null);
+  await type(".sheet input.input[type=text]", "Mom");
+  await tap(".sheet", ".chip", "pink");
+  await sheetButton("Add");
+  await tap("#people", ".add", null);
+  await type(".sheet input.input[type=text]", "Zoe");
+  await tap(".sheet", ".chip", "teal");
+  await sheetButton("Add");
+  await row("#calendars", "Kids"); await tap(".sheet", ".person", "Mom"); await tap(".sheet", ".person", "Zoe"); await sheetButton("Done");
+  await row("#calendars", "Family"); await tap(".sheet", ".person", "Zoe"); await sheetButton("Done");
+  await row("#lists", "Groceries"); await tap(".sheet", ".person", "Mom"); await sheetButton("Done");
+  await tap("#lists", ".add", null);
+  await type(".sheet .field:first-of-type input.input", "Homework");
+  await tap(".sheet", ".person", "Zoe");
+  await sheetButton("Add");
+  const subOf = (sc, t) => phone.evaluate(([s, n]) => [...document.querySelectorAll(`${s} .row`)].find((x) => x.querySelector("b")?.textContent === n)?.querySelector("small")?.textContent, [sc, t]);
+  await save();
+  S = settings();
+  const byName = (arr, n) => arr.find((x) => x.name === n) || {};
+  ok("people: saved with name + color; calendars and lists carry their names (Kids → both, a new list → Zoe, unlinked → no key)",
+    JSON.stringify(S.profiles) === JSON.stringify([{ name: "Mom", color: "pink" }, { name: "Zoe", color: "teal" }]) &&
+    JSON.stringify(byName(S.calendar.sources, "Kids").profiles) === '["Mom","Zoe"]' && JSON.stringify(byName(S.calendar.sources, "Family").profiles) === '["Zoe"]' && !("profiles" in byName(S.calendar.sources, "Work")) &&
+    JSON.stringify(byName(S.lists.lists, "Groceries").profiles) === '["Mom"]' && JSON.stringify(byName(S.lists.lists, "Homework").profiles) === '["Zoe"]', S.profiles);
+  ok("people: each row says how many calendars and lists", (await subOf("#people", "Mom")) === "1 calendar · 1 list" && (await subOf("#people", "Zoe")) === "2 calendars · 1 list", [await subOf("#people", "Mom"), await subOf("#people", "Zoe")]);
+  // ---- Chores: page on, a chore for Zoe on some days, a reward; then the rename below carries them over ----
+  const choresFile = () => { try { return JSON.parse(fs.readFileSync(path.join(OUT, "chores.test.json"), "utf8")); } catch (e) { return null; } };
+  await tap("#chores", ".toggle", "Chores page");
+  await tap("#chores", ".add", null);
+  await type(".sheet input.input[type=text]", "Feed the dog");
+  await tap(".sheet", ".seg button", "Zoe");
+  await tap(".sheet", ".icon-pick", null);
+  await phone.evaluate(() => document.querySelector('.sheet .icon-pick[aria-label="pet"]').click());
+  await tap(".sheet", ".seg button", "Some days");
+  await sheetButton("Add");
+  ok("chores: 'Some days' without a day isn't saved (the sheet says so)", await phone.evaluate(() => /Pick at least one day/.test(document.querySelector(".sheet .err")?.textContent || "")));
+  await tap(".sheet", ".seg.days button", "Mon"); await tap(".sheet", ".seg.days button", "Thu");
+  await tap(".sheet", ".seg button", "Evening"); await tap(".sheet", ".seg button", "2");
+  await sheetButton("Add");
+  await row("#chores", "Zoe's reward");
+  await type(".sheet input[type=number]", "15"); await type(".sheet input.input[type=text]", "Ice cream");
+  await sheetButton("Done");
+  ok("chores: the row says who, when and stars", (await subOf("#chores", "Feed the dog")) === "Zoe · Mon, Thu · Evening · 2★", await subOf("#chores", "Feed the dog"));
+  await tap("#chores", ".toggle", "Chores on Home");
+  await save();
+  ok("chores: 'Chores on Home' off is saved", settings().chores?.onHome === false, settings().chores);
+  let CHF = choresFile();
+  ok("chores: saved on the Pi (chores.json) with the settings; the Chores page is on",
+    settings().pages.includes("chores") && CHF && CHF.chores.length === 1 && CHF.chores[0].who === "Zoe" && JSON.stringify(CHF.chores[0].days) === "[1,4]" && CHF.chores[0].icon === "pet" && CHF.chores[0].stars === 2 && CHF.chores[0].time === "evening" &&
+    JSON.stringify(CHF.rewards) === '{"Zoe":{"goal":15,"text":"Ice cream"}}', CHF);
+  const firstId = CHF && CHF.chores[0] && CHF.chores[0].id;
+  await row("#people", "Zoe"); await type(".sheet input.input[type=text]", "Zoey"); await sheetButton("Done");
+  await row("#people", "Mom"); await sheetButton("Remove");
+  await save();
+  S = settings();
+  CHF = choresFile();
+  ok("chores: renaming Zoe → Zoey carries her chore and reward over (the same chore: its id kept)", CHF.chores[0].who === "Zoey" && CHF.chores[0].id === firstId && JSON.stringify(CHF.rewards) === '{"Zoey":{"goal":15,"text":"Ice cream"}}', CHF);
+  // ---- Food: page on, 3 miles, Google with a key (the key only in secrets) ----
+  await tap("#food", ".toggle", "Food page");
+  await phone.selectOption("#food select.input", "4.8");
+  await tap("#food", ".seg button", "Google");
+  await type("#food input[placeholder='Paste the key']", "places-key-42");
+  await save();
+  S = settings(); sec = secrets();
+  ok("food: page on, 3 miles (4.8 km), Google, the key in secrets only", S.pages.includes("food") && S.food.radiusKm === 4.8 && S.food.provider === "google" && sec.food?.google?.apiKey === "places-key-42" && !JSON.stringify(S).includes("places-key-42"), S.food);
+  // ---- Meals: page on, Lunch too, ingredients to Groceries, no dinner on Home, a saved meal ----
+  await tap("#meals", ".toggle", "Meals page");
+  await tap("#meals", ".seg.slots button", "Lunch");
+  await phone.selectOption("#meals select.input", "Groceries");
+  await tap("#meals", ".toggle", "Dinner on Home");
+  await tap("#meals", ".add", null);
+  await type(".sheet input.input[type=text]", "Tacos");
+  await type(".sheet textarea.input", "Tortillas\nBeef\n\nSalsa");
+  await sheetButton("Add");
+  await save();
+  const mealsFile = (() => { try { return JSON.parse(fs.readFileSync(path.join(OUT, "meals.test.json"), "utf8")); } catch (e) { return null; } })();
+  S = settings();
+  ok("meals: page on, Lunch + Dinner, ingredients to Groceries, no dinner on Home; a saved meal with its ingredients (blank lines dropped)",
+    S.pages.includes("meals") && JSON.stringify(S.meals.slots) === '["lunch","dinner"]' && S.meals.list === "Groceries" && S.meals.onHome === false &&
+    mealsFile && mealsFile.saved.length === 1 && JSON.stringify(mealsFile.saved[0].ingredients) === '["Tortillas","Beef","Salsa"]', { meals: S.meals, file: mealsFile });
+  ok("people: renaming Zoe → Zoey follows into her calendars and lists; removing Mom unlinks her (and drops an empty link)",
+    JSON.stringify(S.profiles.map((p) => p.name)) === '["Zoey"]' && JSON.stringify(byName(S.calendar.sources, "Kids").profiles) === '["Zoey"]' && JSON.stringify(byName(S.calendar.sources, "Family").profiles) === '["Zoey"]' &&
+    !("profiles" in byName(S.lists.lists, "Groceries")) && JSON.stringify(byName(S.lists.lists, "Homework").profiles) === '["Zoey"]', S);
+  // a calendar for one person can take their color; with two people there is no such switch
+  await row("#calendars", "Family");
+  await tap(".sheet", ".toggle", "Use Zoey's color");
+  ok("sync color: the calendar's own color chooser goes away while it follows the person", await phone.evaluate(() => !document.querySelector(".sheet .chips")));
+  await sheetButton("Done");
+  await save();
+  S = settings();
+  const dotOf = (sc, t) => phone.evaluate(([s, n]) => { const r = [...document.querySelectorAll(`${s} .row`)].find((x) => x.querySelector("b")?.textContent === n); return r && getComputedStyle(r.querySelector(".dot")).getPropertyValue("--c").trim(); }, [sc, t]);
+  ok("sync color: saved as colorFromProfile; the row's dot shows the person's color", byName(S.calendar.sources, "Family").colorFromProfile === true && (await dotOf("#calendars", "Family")) === (await dotOf("#people", "Zoey")), [await dotOf("#calendars", "Family"), await dotOf("#people", "Zoey")]);
+  await row("#calendars", "Family"); await tap(".sheet", ".person", "Zoey");
+  ok("sync color: no switch for a calendar that is for nobody", await phone.evaluate(() => !document.querySelector(".sheet .toggle[aria-label^='Use ']")));
+  await tap(".sheet", ".person", "Zoey"); await sheetButton("Done");
+  // the same switch when ADDING a calendar for one person
+  await tap("#calendars", ".add", null);
+  await tap(".sheet", ".seg button", "On screen");
+  await type(".sheet input.input[type=text]", "ZoeyCal");
+  ok("sync color: with no one chosen the sheet says to choose a person", await phone.evaluate(() => /Choose one person/.test(document.querySelector(".sheet").textContent)));
+  await tap(".sheet", ".person", "Zoey");
+  await tap(".sheet", ".toggle", "Use Zoey's color");
+  await sheetButton("Add");
+  await save();
+  S = settings();
+  ok("sync color: a new calendar added for one person with the switch on is saved synced", byName(S.calendar.sources, "ZoeyCal").colorFromProfile === true && JSON.stringify(byName(S.calendar.sources, "ZoeyCal").profiles) === '["Zoey"]', byName(S.calendar.sources, "ZoeyCal"));
+  await row("#calendars", "ZoeyCal"); await sheetButton("Remove");
+  // (back to the state the later checks expect)
+  await row("#people", "Zoey"); await sheetButton("Remove"); await save();
+  ok("sync color: removing the person ends the sync", !("colorFromProfile" in byName(settings().calendar.sources, "Family")));
 
   // ---- Photos: Immich (address, key, every minute) → saved; then back to a folder, USB stick on ----
   await tap("#photos", ".seg button", "Immich");
@@ -244,6 +357,7 @@ module.exports = async (page, h, app) => {
 
   // ---- Extras: accent, trash day, city schedule, pickup link, sports, word game, weather + key ----
   await tap("#extras", ".chip", "teal");
+  await tap("#extras", ".seg button", "Automatic");
   await pick("#extras", "Trash day", "thursday");
   await pick("#extras", "City pickup schedule", "");
   await type("#extras input[inputmode=url]", "https://recollect.example/ics/abc123");
@@ -256,7 +370,7 @@ module.exports = async (page, h, app) => {
   await save();
   S = settings(); sec = secrets();
   ok("extras: accent teal, Thursday trash, no city schedule, pickup link (secret), NBA/BOS, OpenSky's words, OpenWeatherMap + key (secret), highs and lows",
-    S.look?.accent === "teal" && S.pickup.trashDay === "thursday" && S.pickup.preset === "" && S.pickup.url === "secret" && sec.calendar.sources?.Pickup === "https://recollect.example/ics/abc123" &&
+    S.look?.accent === "teal" && S.look?.theme === "auto" && S.pickup.trashDay === "thursday" && S.pickup.preset === "" && S.pickup.url === "secret" && sec.calendar.sources?.Pickup === "https://recollect.example/ics/abc123" &&
     S.header.sports.league === "nba" && S.header.sports.team === "BOS" && S.wordgame.source === "opensky" && S.weather.provider === "openweathermap" && sec.weather?.openweathermap?.apiKey === "owm-key-123456" && S.weather.showLow === true,
     { look: S.look, pickup: S.pickup, sports: S.header.sports, wordgame: S.wordgame, weather: S.weather });
 
@@ -378,3 +492,5 @@ module.exports.env = {
   OPENSKY_BACKUP_STATUS: path.join(OUT, "backup-status.test.json"),
   OPENSKY_MUSIC_INSTALLED: ""   // the Music add-on not installed (whatever this computer has)
 };
+// start with no people (the shared fixture has some): the phone page is where a family adds them
+module.exports.patchSettings = (s) => { delete s.profiles; [...s.calendar.sources, ...s.lists.lists].forEach((x) => delete x.profiles); };

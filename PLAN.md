@@ -93,13 +93,68 @@ Legend: **default** = what a new install uses; ✅ = in the reference build alre
 4. ~~Phone setup page~~ ✅ (done in 2).  5. ~~Providers from the matrix~~ ✅ most of them (done in 2).
 6. ✅ **Public release v1.0.0** (2026-10-23): tag + GitHub release. Next: announcement (MagicMirror forum "Showcase").
 
-## v2 (nice to have — after v1.0)
-- **Agenda / day view** (asked for in #5): scroll through all upcoming events in order.
-- Look: dark mode, date format, more themes; languages (i18n); keyboard layouts (UK, international).
-- More providers: Microsoft 365 / Outlook (Graph) calendars, Google Tasks direct, Apple Reminders (CalDAV VTODO),
+## Version 2.0 — the plan (started 2026-12-13; released as v2.0.0 on 2026-12-15)
+Goal: a real Skylight-style family screen. Everything below is in scope. Not in 2.0: the SD-card image, presence
+(Home Assistant), Docker (#2), "more add-ons" (#24). Each feature: off-screen scenario(s) + unit tests, docs, phone
+setup where people would want it, and it must work on the 1920×1080 reference screen and the smaller sizes in
+screen-sizes.js.
+
+Order (each builds on the ones before): 1 agenda → 2 photo frame → 3 profiles → 4 chores → 5 meals → 6 Food →
+7 Outlook → 8 dark/night look → 9 languages → 10 deep testing.
+
+1. ✅ **Agenda view** (#5). The Calendar page gets a *Month | Agenda* switch. Agenda = every event from today on, grouped
+   by day ("Today", "Tomorrow", "Wed, Dec 16"), scrolls with a finger, loads further ahead as you scroll (up to the
+   calendar's fetch window), "Today" jumps back, a tap opens the event (same editor), empty days skipped, all-day
+   first. Colors as everywhere. Follows the profile filter (3).
+2. ✅ **Photo frame mode.** After `photos.frame.afterMinutes` (default 10; 0 = off) without a touch, outside the sleep
+   schedule, the screen becomes a full-screen slideshow of the same photos as Home (folder/USB/Immich), with the time,
+   date, weather and the next event small in a corner; a touch returns to where you were (it doesn't count as a tap on
+   anything below). Never while a timer runs or a popup/keyboard is open. Settings + phone: on/off and minutes.
+3. ✅ **Profiles** (#15, chelming's PR #19 merged as the base, credit kept): people (name + color) in phone setup; each
+   calendar / list can belong to people; the top bar shows a circle per person, a tap shows only that person's things,
+   tap again = everyone. Extended for 2.0: a person's color can be any color code; avatars = initials; profiles feed
+   chores (4) and the agenda filter (1).
+4. ✅ **Chores / routines.** A *Chores* page (off until turned on, or on when chores exist): one column per person; each
+   chore has a name, an icon (from a fixed set, inline SVG), when (every day / chosen weekdays / once a week on any
+   day) and optional time of day (morning / afternoon / evening). Today's chores to tick off (with Undo), a star per
+   chore, a weekly star count per person and an optional reward goal ("20 stars = movie night") with a progress bar
+   and a small celebration when reached. Chores added/edited on the screen (with the keyboard and the touch pickers)
+   and on the phone. Stored on the Pi (`config/chores.json`, atomic writes, included in backups). Home: today's tile
+   can show "3 chores left" per person (optional).
+5. ✅ **Meal plan.** A *Meals* page: the week (Mon–Sun or Sun–Sat, following the first day of week) with Dinner by
+   default and Breakfast / Lunch / Snack rows if turned on. A tap on a slot: type a meal or pick from saved meals
+   (favorites remember their ingredients); "Add ingredients to <list>" puts them on a chosen list (any provider).
+   Home: today's dinner on today's tile (optional). Stored on the Pi (`config/meals.json`, in backups). Phone setup:
+   which meals show, which list gets ingredients.
+6. ✅ **Food page** (from the reference build's Food, rebuilt for anyone). Places to eat near home: **OpenStreetMap
+   (free, no key) default** via Overpass — restaurants, cafés, fast food, bars, with cuisine, takeout/delivery,
+   phone, website, opening hours (common formats parsed; unknown → "hours not listed"); optional **Google Places** with
+   the family's own key (ratings, price, hours, photos). Category chips, open now, takeout/delivery, favorites ♥,
+   "We chose this!" tally, notes, "Surprise me", a QR code to open it on a phone. Distance as the crow flies + a
+   rough drive time; radius in settings. Cached on the Pi (refreshed monthly; Google ≤ 30 days). Off by default.
+7. ✅ **Outlook / Microsoft 365 calendars with editing.** (real-account check: tools/real/outlook-check.js) Microsoft Graph with the family's own app registration and the
+   **device code sign-in** (the phone page shows "go to microsoft.com/devicelogin, enter ABCD-1234"), read + add /
+   edit / delete like Google; tokens in secrets.json, refreshed on the Pi. Tested against a fake Graph server;
+   a guide in docs/outlook-calendar.md.
+8. ✅ **Dark / night look.** (contrast-checked: tools/scenarios/dark.js) Settings + phone: Look = Light / Dark / Automatic (dark during the evening dim or after
+   sunset). Done with CSS custom properties: every module's colors become variables in css/opensky.css, with a dark
+   set; event and list colors get dark-friendly pairs. Checked page by page with screenshots.
+9. ✅ **Languages.** Screen and phone page in English, Spanish, French, German and Portuguese (more by PR: one JSON file
+   per language in `lib/i18n/`, English as the fallback; a test fails when a language misses a key or a placeholder).
+   Dates/times already follow `locale`. On-screen keyboard layouts for those languages (accents via long-press).
+10. ✅ **Deep testing.** (soak: tools/long/soak.js) The whole suite on every change; new scenarios for every feature; a code review pass over the
+   v2 diff (correctness + security: anything shown from outside sources stays plain text, secrets never reach the
+   page); screen sizes; an install-from-scratch and an update-from-1.1.x run in the installer sandbox (settings and
+   data kept); a long run (hours) off-screen to catch leaks and timers.
+
+Open questions for the maintainer are noted in session notes; work continues on the other items meanwhile.
+
+## v2 ideas not in 2.0
+- Look: date format, more themes; more languages and keyboard layouts.
+- More providers: Google Tasks direct, Apple Reminders (CalDAV VTODO),
   PhotoPrism / Nextcloud photos, NWS / Met.no weather.
 - Presence: screen on/off from Home Assistant (nobody home → off), settings migrations between versions.
-- Add-ons: **Food** (nearby restaurants), others from the community; a ready-to-flash SD-card image.
+- Add-ons from the community; a ready-to-flash SD-card image.
 - **Music add-on** (asked for by a user): ✅ step 1 — the screen as an AirPlay + Spotify Connect speaker with a Music
   page (`opensky addon music`, docs/music.md). ✅ Step 2 — the same page as a remote for other speakers through Home
   Assistant media players (Sonos, HomePod, Echo, Google, Spotify…). Maybe later: Spotify's Web API directly (each

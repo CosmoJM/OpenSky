@@ -10,12 +10,12 @@
   color: #1f2937; text-align: left; font-family: inherit;
   user-select: none;
 }
-.wg-loading { margin: auto; font-size: 22px; font-weight: 600; color: #9ca3af; }
+.wg-loading { margin: auto; font-size: 22px; font-weight: 600; color: #7b8494; }
 .wg-head { display: flex; align-items: baseline; gap: 18px; }
 .wg-title { display: flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 800; }
 .wg-logo { width: 46px; height: 46px; border-radius: 12px; background: var(--wg-g); display: inline-flex; align-items: center; justify-content: center; }
 .wg-logo i { font-style: normal; color: #fff; font-size: 26px; font-weight: 900; }
-.wg-sub { font-size: 18px; font-weight: 600; color: #9ca3af; }
+.wg-sub { font-size: 18px; font-weight: 600; color: #7b8494; }
 
 .wg-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 22px; }
 .wg-play {
@@ -76,7 +76,7 @@
 .wg-answer { color: #b4532f; letter-spacing: 2px; }
 .wg-next { margin-top: 14px; font-size: 17px; font-weight: 700; color: #4b5563; }
 .wg-countdown { font-variant-numeric: tabular-nums; color: #1f2937; }
-.wg-card-title { font-size: 14px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #9ca3af; margin-bottom: 12px; }
+.wg-card-title { font-size: 14px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #7b8494; margin-bottom: 12px; }
 .wg-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 22px; text-align: center; }
 .wg-nums b { display: block; font-size: 34px; font-weight: 800; color: #1f2937; }
 .wg-nums span { font-size: 14px; font-weight: 700; color: #6b7280; }

@@ -14,6 +14,13 @@
  *   text → OPENSKY_LIST_EDIT {source, listId, item}. No lists → the photo card takes the whole right side.
  * Photo card: a folder / USB stick (default) or Immich, via the node helper (/opensky-photo/<id>).
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
+ * Meals (with the Meals page): each day tile shows its dinner (or its first meal) — OPENSKY_MEALS_WANTED {from, days}
+ *   → MMM-OpenSky-Meals answers OPENSKY_MEALS {from, meals: {"YYYY-MM-DD": {slot: name}}}, and again on every change.
+ * Chores (with the Chores page): today's tile shows what's left per person — OPENSKY_CHORES_WANTED → MMM-OpenSky-Chores
+ *   answers OPENSKY_CHORES_TODAY {day, total, left, people: [{name, color, anyone, total, left}]}, and on every change.
+ * Photo frame mode: OPENSKY_FRAME_REQUEST (from the sidebar after photos.frameMinutes without a touch) → the same
+ *   photos full screen, with the time, date, weather and the next event in a corner; a touch ends it (the touch
+ *   does nothing else). Replies OPENSKY_FRAME_STATE {on}. OPENSKY_FRAME_CLOSE ends it (sleep).
  */
 Module.register("MMM-OpenSky-Home", {
   defaults: {
@@ -33,6 +40,8 @@ Module.register("MMM-OpenSky-Home", {
     this.pools = new Map();      // sender identifier → events
     this.lists = new Map();      // list provider → lists
     this.weekOffset = 0;
+    this.mealsByDay = {};
+    this.choresToday = null;
     this.forecast = {};          // "YYYY-MM-DD" → { high, id }
     this.lastDay = new Date().toDateString();
     setInterval(() => {          // midnight: back to this week
@@ -73,7 +82,19 @@ Module.register("MMM-OpenSky-Home", {
       this.renderCalendar();
     } else if (n === "OPENSKY_WEATHER" && payload) {
       this.forecast = payload.daily || {};
+      this.currentWx = payload.current || null;
+      this.wxUnits = payload.units;
       this.renderCalendar();
+    } else if (n === "OPENSKY_MEALS" && payload && payload.meals) {
+      this.mealsByDay = payload.meals;
+      this.renderCalendar();
+    } else if (n === "OPENSKY_CHORES_TODAY" && payload && Array.isArray(payload.people)) {
+      this.choresToday = payload;
+      this.renderCalendar();
+    } else if (n === "OPENSKY_FRAME_REQUEST") {
+      this.openFrame();
+    } else if (n === "OPENSKY_FRAME_CLOSE") {
+      this.closeFrame();
     } else if (n === "OPENSKY_LISTS" && payload && payload.source) {
       this.lists.set(payload.source, Array.isArray(payload.lists) ? payload.lists : []);
       this.renderLists();
@@ -182,7 +203,8 @@ Module.register("MMM-OpenSky-Home", {
   // Preload, then crossfade. Two portrait photos → side by side, each filling its half. A single photo close to the
   // card's shape fills the card; any other single photo is shown whole on a blurred copy of itself (no cropped heads).
   showPhoto(p) {
-    const card = this.root && this.root.querySelector(".hd-photo");
+    if (p && p.photos && p.photos.length) this.hasPhotos = true;
+    const card = this.frame ? this.frame.querySelector(".os-frame-photos") : this.root && this.root.querySelector(".hd-photo");
     const photos = ((p && p.photos) || []).filter((ph) => ph && ph.id).slice(0, 2);
     if (!card || !photos.length) { this.photoPending = 0; return; }
     const url = (ph) => `/opensky-photo/${encodeURIComponent(ph.id)}`;
@@ -209,6 +231,73 @@ Module.register("MMM-OpenSky-Home", {
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("shown")));
       setTimeout(() => { [...card.querySelectorAll(".hd-ph-layer")].slice(0, -1).forEach((l) => l.remove()); card.querySelector(".hd-photo-empty")?.remove(); }, 1200);
     }).catch(() => { this.photoPending = 0; });
+  },
+
+  /* ======================= photo frame mode ======================= */
+  openFrame() {
+    if (this.frame || !this.photosOn() || !this.hasPhotos) { this.sendNotification("OPENSKY_FRAME_STATE", { on: !!this.frame }); return; }
+    const f = document.createElement("div");
+    f.className = "os-frame";
+    f.setAttribute("role", "button");
+    f.setAttribute("aria-label", "Photo frame: touch to go back");
+    f.innerHTML = `<div class="hd-photo os-frame-photos"></div>
+      <div class="os-frame-info"><div class="os-frame-time"></div><div class="os-frame-date"></div>
+        <div class="os-frame-wx"></div><div class="os-frame-next"></div></div>`;
+    // the touch that ends it does nothing else: the frame takes it, and goes only after the click has landed on it
+    const end = (e) => { e.preventDefault(); e.stopPropagation(); };
+    f.addEventListener("pointerdown", end);
+    f.addEventListener("click", (e) => { end(e); this.closeFrame(); });
+    document.body.appendChild(f);
+    this.frame = f;
+    requestAnimationFrame(() => f.classList.add("shown"));
+    this.frameInfo();
+    this.frameClock = setInterval(() => this.frameInfo(), 15000);
+    this.photoPending = 0;
+    this.nextPhoto();
+    this.framePhotos = setInterval(() => this.nextPhoto(), Math.max(5, this.config.photos.intervalSeconds || 30) * 1000);
+    this.sendNotification("OPENSKY_FRAME_STATE", { on: true });
+  },
+
+  closeFrame() {
+    if (!this.frame) return;
+    const f = this.frame;
+    this.frame = null;
+    clearInterval(this.frameClock); clearInterval(this.framePhotos);
+    this.photoPending = 0;
+    f.classList.remove("shown");
+    setTimeout(() => f.remove(), 350);
+    this.sendNotification("OPENSKY_FRAME_STATE", { on: false });
+  },
+
+  frameInfo() {
+    if (!this.frame) return;
+    const now = new Date(), q = (s) => this.frame.querySelector(s);
+    q(".os-frame-time").textContent = now.toLocaleTimeString(this.locale(), { hour: "numeric", minute: "2-digit", hour12: !(typeof config !== "undefined" && config.timeFormat === 24) });
+    q(".os-frame-date").textContent = now.toLocaleDateString(this.locale(), { weekday: "long", month: "long", day: "numeric" });
+    const wx = this.currentWx, day = this.forecast[this.dateKey(now)];
+    q(".os-frame-wx").innerHTML = wx && Number.isFinite(Number(wx.temp)) ? `${this.weatherIcon(wx.id)}<span>${Math.round(wx.temp)}°</span>${day ? `<small>${day.high}° / ${day.low}°</small>` : ""}` : "";
+    const next = this.nextEvent(now);
+    const nx = q(".os-frame-next");
+    nx.replaceChildren();
+    if (next) {
+      const when = document.createElement("small"), what = document.createElement("span");
+      when.textContent = next.when; what.textContent = next.title;
+      nx.append(when, what);
+    }
+  },
+
+  // The next thing on the calendar (within a week): an event still to come today, or the next day's first one
+  nextEvent(now) {
+    const t = now.getTime(), today = new Date(now); today.setHours(0, 0, 0, 0);
+    const week = today.getTime() + 8 * 864e5;
+    const evs = this.allEvents().filter((ev) => (ev.allDay ? ev.endDate > t && ev.startDate >= today.getTime() : ev.startDate > t) && ev.startDate < week)
+      .sort((a, b) => a.startDate - b.startDate || (b.allDay - a.allDay));
+    const ev = evs[0];
+    if (!ev) return null;
+    const d = new Date(ev.startDate), dayDiff = Math.round((new Date(d).setHours(0, 0, 0, 0) - today.getTime()) / 864e5);
+    const dayWord = dayDiff === 0 ? "Today" : dayDiff === 1 ? "Tomorrow" : d.toLocaleDateString(this.locale(), { weekday: "long" });
+    const time = ev.allDay ? "" : ` · ${d.toLocaleTimeString(this.locale(), { hour: "numeric", minute: "2-digit", hour12: !(typeof config !== "undefined" && config.timeFormat === 24) })}`;
+    return { title: ev.title, when: `${dayWord}${time}` };
   },
 
   photoCaption(p) {
@@ -282,6 +371,14 @@ Module.register("MMM-OpenSky-Home", {
     first.setDate(first.getDate() + this.weekOffset * 7);
     const todayKey = this.dayStart(new Date()).getTime();
     const last = new Date(first); last.setDate(last.getDate() + 6);
+    if (this.config.meals && this.mealsFrom !== this.dateKey(first)) {   // (the Meals page answers, and again on changes)
+      this.mealsFrom = this.dateKey(first);
+      this.sendNotification("OPENSKY_MEALS_WANTED", { from: this.mealsFrom, days: 7 });
+    }
+    if (this.config.chores && this.choresAsked !== this.dateKey(new Date())) {   // (and again each new day)
+      this.choresAsked = this.dateKey(new Date());
+      this.sendNotification("OPENSKY_CHORES_WANTED");
+    }
     const fmt = (d, o) => d.toLocaleDateString(this.locale(), o);
     this.root.querySelector(".hd-week-range").textContent =
       `${fmt(first, { month: "short", day: "numeric" })} – ${fmt(last, { month: first.getMonth() === last.getMonth() ? undefined : "short", day: "numeric" })}`;
@@ -308,7 +405,7 @@ Module.register("MMM-OpenSky-Home", {
         <span class="hd-day-num">${day.getDate()}</span>
         <span class="hd-day-wx">${weather ? `${this.weatherIcon(weather.id)}<span>${weather.high}°</span>${this.config.weatherLow && Number.isFinite(weather.low) ? `<span class="hd-day-lo">${weather.low}°</span>` : ""}` : ""}</span>
       </div>
-      <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}</div>
+      <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}${isToday ? this.choresLeft(day) : ""}${this.mealOf(day)}</div>
       <div class="hd-day-events"></div>`;
     const list = tile.querySelector(".hd-day-events");
     const shown = this.eventsThatFit(events, this.config.maxEventsPerDay);
@@ -321,6 +418,34 @@ Module.register("MMM-OpenSky-Home", {
     }
     tile.onclick = (e) => { if (!e.target.closest(".hd-event")) this.sendNotification("CALENDAR_DAY_CLICKED", { date: day.getTime(), events }); };
     return tile;
+  },
+
+  // the day's dinner (or its first meal), small, on the "N events" line
+  mealOf(day) {
+    const m = this.config.meals && this.mealsByDay[this.dateKey(day)];
+    const name = m && (m.dinner || m.lunch || m.breakfast || m.snack);
+    if (!name) return "";
+    const esc = String(name).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    return `<span class="hd-meal" title="${esc}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/></svg><span>${esc}</span></span>`;
+  },
+
+  // today's chores still to do: a small count per person in their color ("✓ 2 · 1"), or a check when all are done
+  choresLeft(day) {
+    const c = this.config.chores && this.choresToday;
+    if (!c || !c.total || c.day !== this.dateKey(day)) return "";
+    const esc = (x) => String(x).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    const tick = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>`;
+    if (!c.left) return `<span class="hd-chores hd-chores-done" title="All of today's chores are done">${tick}</span>`;
+    const EC = window.OpenSkyEventColors, waiting = c.people.filter((p) => p.left);
+    // more than two people with chores left: one total (the tile has room for little more than the dinner)
+    if (waiting.length > 2) return `<span class="hd-chores" title="${c.left} chore${c.left > 1 ? "s" : ""} left today">${tick}<span class="hd-chore-n">${c.left}</span></span>`;
+    const dots = waiting.map((p) => {
+      const col = !p.anyone && p.color && EC && EC.colorOf(p.color);
+      const pair = col ? EC.pair(col) : null;
+      const who = p.anyone ? "Anyone" : p.name;
+      return `<span class="hd-chore-n" title="${esc(who)} · ${p.left}"${pair ? ` style="background:${pair[0]};color:${pair[1]}"` : ""}>${p.left}</span>`;
+    }).join("");
+    return `<span class="hd-chores" title="${c.left} chore${c.left > 1 ? "s" : ""} left today">${tick}${dots}</span>`;
   },
 
   eventPill(ev, day) {
