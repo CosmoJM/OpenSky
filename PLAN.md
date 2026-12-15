@@ -129,7 +129,7 @@ Order (each builds on the ones before): 1 agenda → 2 photo frame → 3 profile
 6. ✅ **Food page** (from the reference build's Food, rebuilt for anyone). Places to eat near home: **OpenStreetMap
    (free, no key) default** via Overpass — restaurants, cafés, fast food, bars, with cuisine, takeout/delivery,
    phone, website, opening hours (common formats parsed; unknown → "hours not listed"); optional **Google Places** with
-   the family's own key (ratings, price, hours, photos). Category chips, open now, takeout/delivery, favorites ♥,
+   the family's own key (ratings, price, hours; photos not yet). Category chips, open now, takeout/delivery, favorites ♥,
    "We chose this!" tally, notes, "Surprise me", a QR code to open it on a phone. Distance as the crow flies + a
    rough drive time; radius in settings. Cached on the Pi (refreshed monthly; Google ≤ 30 days). Off by default.
 7. ✅ **Outlook / Microsoft 365 calendars with editing.** (real-account check: tools/real/outlook-check.js) Microsoft Graph with the family's own app registration and the

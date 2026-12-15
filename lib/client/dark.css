@@ -162,6 +162,8 @@ body.os-dark :is(.fd-status.shut, .fd-status.unknown) { background: var(--dk-rai
 body.os-dark :is(.fd-select, .fd-bar .osp-field) { background: var(--dk-tile) !important; color: var(--dk-text) !important; }
 body.os-dark .fd-kinds { border-color: var(--dk-line) !important; }
 body.os-dark .fd-msg { background: #3a2a17 !important; color: #f3c98b !important; }
+body.os-dark .fd-msg.big .fd-msg-title { color: #fbe1bd !important; }
+body.os-dark .fd-msg .fd-btn.quiet { color: #f3c98b !important; box-shadow: inset 0 0 0 2px #6b4a26 !important; }
 body.os-dark .fd-act { background: var(--dk-tile) !important; border-color: var(--dk-line) !important; color: var(--dk-text) !important; }
 body.os-dark .fd-qr { background: #fff; padding: 6px; border-radius: 10px; }   /* a QR code needs its light background */
 
