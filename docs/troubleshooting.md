@@ -82,6 +82,15 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 - A photo is sideways: OpenSky follows the photo's own rotation setting. Re-save it from a photo app to fix it.
 - Immich: check `photos.url` (with `http://` and the port, usually `:2283`) and the API key.
 
+## Food
+- **"OpenStreetMap is busy right now"**: the free map service OpenSky gets places from is sometimes overloaded or down
+  for a while. Nothing needs fixing: OpenSky tries the other public OpenStreetMap servers, then tries again by itself
+  (after 2, 5, 15 and 30 minutes, then every hour), and the page says when. *Try again* asks now. A list it already had
+  stays on the screen meanwhile.
+- **"No internet connection"**: check the screen's Wi-Fi; it tries again by itself.
+- **"Food needs setting up"**: the page says what's missing (your town, or a Google Places key). Tap *Set up from your
+  phone* and fill it in under Family or Food. A Google key that's refused: check the Places API (New) is enabled for it.
+
 ## Touch is off, or the time is wrong
 - **Time**: set the time zone with `sudo raspi-config nonint do_change_timezone <Your/Zone>` and restart.
 - **Touch lands in the wrong place**: that's the display's setting in Raspberry Pi OS (Screen Configuration → Touchscreen), not OpenSky's.

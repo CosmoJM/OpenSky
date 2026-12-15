@@ -23,6 +23,17 @@
 
 .fd-msg { margin: 6px 4px 12px; padding: 12px 16px; border-radius: 14px; background: #fdf3e7; color: #8a4b0f; font-size: 17px; font-weight: 600; }
 .fd-msg[hidden] { display: none; }
+.fd-msg:not([hidden]) { display: flex; align-items: center; gap: 16px; }
+.fd-msg-words { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fd-msg-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.fd-msg-acts[hidden] { display: none; }
+.fd-msg .fd-btn { height: 44px; padding: 0 18px; font-size: 16px; white-space: nowrap; }
+.fd-msg .fd-btn.quiet { background: transparent; color: #8a4b0f; box-shadow: inset 0 0 0 2px #e8c9a4; }
+/* nothing to show: a bigger card in the middle of the page */
+.fd-msg.big { flex-direction: column; align-items: center; text-align: center; gap: 22px; margin: 60px auto 0; max-width: 680px; padding: 32px 36px; border-radius: 22px; }
+.fd-msg.big .fd-msg-title { font-size: 26px; font-weight: 800; color: #6b3a0b; }
+.fd-msg.big .fd-msg-text { font-size: 18px; font-weight: 500; line-height: 1.45; }
+.fd-msg.big .fd-btn { height: 52px; padding: 0 24px; font-size: 18px; }
 .fd-cards { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 12px; padding: 2px 4px 20px; }
 .fd-card { display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding: 14px 16px; border: 0; border-radius: 18px; background: #f8f9fb; color: #1f2937; font: inherit; text-align: left;
   cursor: pointer; touch-action: pan-y; border-left: 6px solid var(--fd-k, #9ca3af); box-sizing: border-box; }

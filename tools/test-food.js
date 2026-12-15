@@ -7,6 +7,7 @@ const off = (dLatKm, dLonKm) => ({ lat: HOME.lat + dLatKm / 111, lon: HOME.lon +
 const fake = http.createServer((req, res) => {
   let raw = ""; req.on("data", (c) => { raw += c; });
   req.on("end", () => {
+    if (req.url === "/osm-down") { res.writeHead(502); return res.end("<html>502 Bad Gateway</html>"); }   // a public server that's down
     if (req.url.startsWith("/osm")) {
       osmCalls++; lastQuery = decodeURIComponent(raw.replace(/^data=/, ""));
       if (osmStatus !== 200) { res.writeHead(osmStatus); return res.end(); }
@@ -100,6 +101,30 @@ const fake = http.createServer((req, res) => {
   ];
   const wrong = real.map(([p, t, kind, cuis]) => { const x = G(p, t); return x.kind === kind && JSON.stringify(x.cuisine) === JSON.stringify(cuis) ? null : `${p}: ${x.kind} ${JSON.stringify(x.cuisine)}`; }).filter(Boolean);
   ok("20 Google's real types: pastry shop = dessert, pub/brewery = bar, oyster bar restaurant = restaurant, cuisines from the types", !wrong.length, wrong);
+
+  // errors the screen can explain (code) + other OpenStreetMap servers when one is down
+  const code = async (p) => { try { await p; return "ok"; } catch (e) { return e.code; } };
+  const base = `http://127.0.0.1:${port}`, servers = process.env.OPENSKY_OVERPASS_URL;
+  ok("21 error codes: busy (504) · setup (no town, no Google key, refused key)", await code(F.places({ provider: "osm", lat: 10, lon: 10, radiusKm: 8 })) === "ok"
+    && (osmStatus = 504, await code(F.places({ provider: "osm", lat: 11, lon: 11, radiusKm: 8 }))) === "busy" && (osmStatus = 200, true)
+    && await code(F.places({ provider: "osm", radiusKm: 5 })) === "setup" && await code(F.places({ provider: "google", lat: 12, lon: 12, radiusKm: 6 })) === "setup"
+    && await code(F.places({ provider: "google", lat: 12, lon: 12, radiusKm: 6, apiKey: "bad" })) === "setup");
+  process.env.OPENSKY_OVERPASS_URL = `${base}/osm-down`;
+  ok("22 a server answering 502 (seen for real, Dec 2026) → busy, not a bare code", await code(F.places({ provider: "osm", lat: 13, lon: 13, radiusKm: 8 })) === "busy"
+    && await rejects(F.places({ provider: "osm", lat: 13, lon: 13, radiusKm: 8 }), /^OpenStreetMap is busy \(502\)$/));
+  process.env.OPENSKY_OVERPASS_URL = servers; await F.places({ provider: "osm", ...HOME, radiusKm: 8 }, true); process.env.OPENSKY_OVERPASS_URL = `${base}/osm-down`;
+  r = await F.places({ provider: "osm", ...HOME, radiusKm: 8 }, true);
+  ok("23 busy with a list kept → the list + error + errorCode", r.places.length === 4 && r.errorCode === "busy", r.errorCode);
+  process.env.OPENSKY_OVERPASS_URL = `${base}/osm-down,${base}/osm`;
+  let n = osmCalls;
+  r = await F.places({ provider: "osm", lat: 14, lon: 14, radiusKm: 8 });
+  ok("24 the first server down → the next one answers", !r.error && osmCalls === n + 1, r.error);
+  process.env.OPENSKY_OVERPASS_URL = "http://opensky-test.invalid/api";
+  ok("25 no internet (name not found) → offline", await code(F.places({ provider: "osm", lat: 15, lon: 15, radiusKm: 8 })) === "offline");
+  process.env.OPENSKY_OVERPASS_URL = "http://127.0.0.1:9/api";
+  ok("26 server unreachable → busy ('Couldn't reach OpenStreetMap')", await rejects(F.places({ provider: "osm", lat: 16, lon: 16, radiusKm: 8 }), /^Couldn't reach OpenStreetMap$/));
+  process.env.OPENSKY_OVERPASS_URL = servers;
+
   console.log(`SUMMARY pass=${pass} fail=${fail}`);
   fake.close();
   process.exit(fail ? 1 : 0);

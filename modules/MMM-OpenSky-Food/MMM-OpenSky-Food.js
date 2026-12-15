@@ -42,7 +42,8 @@ Module.register("MMM-OpenSky-Food", {
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3"/><circle cx="16" cy="8" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="8" cy="16" r="1.3"/><circle cx="16" cy="16" r="1.3"/>',
     star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    retry: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'
   },
   dist(p) {
     if (this.config.units === "metric") return `${p.km < 10 ? p.km.toFixed(1) : Math.round(p.km)} km`;
@@ -75,6 +76,7 @@ Module.register("MMM-OpenSky-Food", {
   socketNotificationReceived(n, p) {
     if (n === "OS_FD_PLACES") {
       this.state = p;
+      this.trying = false;
       this.places = Array.isArray(p.places) ? p.places : [];
       this.fam = p.family || this.fam;
       this.render();
@@ -159,6 +161,43 @@ Module.register("MMM-OpenSky-Food", {
     this.renderCards();
   },
 
+  /** What went wrong, in plain words, and what can be done: {big, title, text, retry, setup}.
+   *  errorCode from the Pi (lib/food.js): busy · offline · setup · other. `stale` = an older list is still shown. */
+  problem(st, stale) {
+    const service = st.provider === "google" ? "Google Places" : "OpenStreetMap";
+    const at = st.retryAt ? new Date(st.retryAt).toLocaleTimeString(this.locale(), { hour: "numeric", minute: "2-digit", hour12: this.hour12() }) : "";
+    const code = st.errorCode || "other";
+    if (stale) {
+      const when = st.fetchedAt ? new Date(st.fetchedAt).toLocaleDateString(this.locale(), { month: "short", day: "numeric" }) : "";
+      return { text: code === "setup" ? `Couldn't update the list: ${st.error}` : when ? `Couldn't update the list — showing the one from ${when}.` : "Couldn't update the list — showing the last one.",
+        retry: code !== "setup", setup: code === "setup" };
+    }
+    const again = at ? ` OpenSky tries again by itself at ${at}.` : "";
+    if (code === "busy") return { big: true, title: `${service} is busy right now`,
+      text: st.provider === "google" ? `Nothing is wrong with your setup.${again}` : `Nothing is wrong with your setup: the free service that lists places to eat is sometimes overloaded.${again}`, retry: true };
+    if (code === "offline") return { big: true, title: "No internet connection",
+      text: `Check the Wi-Fi.${again}`, retry: true };
+    if (code === "setup") return { big: true, title: "Food needs setting up", text: st.error, setup: true };
+    return { big: true, title: "Couldn't load places to eat", text: st.error, retry: true };
+  },
+
+  /** The message area: one line, or (big) a title, an explanation and buttons — Try again / Set up from your phone. */
+  message(box, m) {
+    box.hidden = false;
+    box.className = "fd-msg" + (m.big ? " big" : "");
+    box.innerHTML = `<div class="fd-msg-words">${m.title ? "<b class=\"fd-msg-title\"></b>" : ""}<span class="fd-msg-text"></span></div><div class="fd-msg-acts"></div>`;
+    if (m.title) box.querySelector(".fd-msg-title").textContent = m.title;
+    box.querySelector(".fd-msg-text").textContent = m.text || "";
+    const acts = box.querySelector(".fd-msg-acts");
+    const btn = (label, cls, fn, icon) => { const b = document.createElement("button"); b.className = `fd-btn ${cls}`; b.innerHTML = `${this.svg(icon)}<span></span>`; b.lastChild.textContent = label; b.onclick = fn; acts.appendChild(b); return b; };
+    if (m.setup) btn("Set up from your phone", "fd-setup", () => this.sendNotification("OPENSKY_SETUP_OPEN"), this.ICON.phone);
+    if (m.retry) {
+      const b = btn(this.trying ? "Trying…" : "Try again", "fd-retry" + (m.setup ? " quiet" : ""), () => { this.trying = true; b.disabled = true; b.lastChild.textContent = "Trying…"; this.sendSocketNotification("OS_FD_REFRESH"); }, this.ICON.retry);
+      b.disabled = !!this.trying;
+    }
+    acts.hidden = !acts.children.length;
+  },
+
   renderCards() {
     if (!this.root) return;
     const q = (s) => this.root.querySelector(s), st = this.state;
@@ -167,10 +206,11 @@ Module.register("MMM-OpenSky-Food", {
     const radius = st ? (this.config.units === "metric" ? `${st.radiusKm} km` : `${Math.round(st.radiusKm * 0.621371 * 10) / 10} mi`) : "";
     q(".fd-count").textContent = st ? `${list.length === this.places.length ? this.places.length : `${list.length} of ${this.places.length}`} places within ${radius}` : "";
     q(".fd-surprise").disabled = !list.length;
-    if (!st) { msg.hidden = false; msg.textContent = "Finding places to eat near you…"; cards.innerHTML = ""; return; }
-    if (st.error && !this.places.length) { msg.hidden = false; msg.textContent = st.error; cards.innerHTML = ""; return; }
-    msg.hidden = !(st.error || !list.length);
-    msg.textContent = st.error ? `Couldn't update the list (${st.error}) — showing the last one.` : this.places.length ? "Nothing matches — try fewer filters." : "No places found nearby. A bigger distance (phone setup → Food) may help.";
+    if (!st) { this.message(msg, { text: "Finding places to eat near you…" }); cards.innerHTML = ""; return; }
+    if (st.error && !this.places.length) { q(".fd-count").textContent = ""; this.message(msg, this.problem(st, false)); cards.innerHTML = ""; return; }
+    if (st.error) this.message(msg, this.problem(st, true));
+    else if (!list.length) this.message(msg, { text: this.places.length ? "Nothing matches — try fewer filters." : "No places found nearby. A bigger distance (phone setup → Food) may help." });
+    else msg.hidden = true;
     const top = cards.scrollTop;
     cards.innerHTML = "";
     const now = new Date();

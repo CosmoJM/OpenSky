@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1 — 2026-12-15
+- **Food: clearer messages when places can't be loaded.** A busy or down OpenStreetMap server (e.g. "answered 502")
+  now says so in plain words: nothing is wrong with your setup, and when OpenSky will try again by itself. It also
+  tries the other public OpenStreetMap servers first, and has a *Try again* button. No internet says so. Something to
+  fill in (your town, a Google key) shows *Food needs setting up* with a **Set up from your phone** button.
+- Food: after switching provider or town, a failed load no longer shows the old list from before.
+
 ## 2.0.0 — 2026-12-15
 **What's new in 2.0, in short:** OpenSky is now a full family hub. Give everyone their own color and circle at the
 top, hand out chores with stars and rewards, plan the week's meals (ingredients go on the grocery list in one tap),
