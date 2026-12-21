@@ -532,13 +532,14 @@ Module.register("MMM-OpenSky-Home", {
   // Small icons next to the "N events" counter: trash can (+ recycling) on trash day, leaf on yard-waste days.
   // From a pickup calendar (calendar link with "role": "pickup"): what its events on that day say, by keyword
   pickupFromCalendar(day) {
-    const c = { trash: false, recycling: false, yard: false, expected: false, moved: null };
+    const c = { trash: false, recycling: false, recyclingKind: null, yard: false, expected: false, moved: null };
     const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime(), end = start + 86400000;
     for (const ev of this.pickupEvents || []) {
       const t = Number(ev.startDate);
       if (!(t >= start && t < end)) continue;
       const title = String(ev.title || "").toLowerCase();
-      if (/recycl/.test(title)) c.recycling = true;
+      const glass = /glass|bottle/.test(title), mixed = /cardboard|paper|\btins?\b|\bcans?\b|plastic|mixed|commingled/.test(title);
+      if (/recycl/.test(title) || glass || mixed) { c.recycling = true; if (glass !== mixed) c.recyclingKind = glass ? "glass" : "mixed"; }
       if (/yard|leaf|leaves|garden|green ?waste|compost|organic|brush|christmas tree/.test(title)) c.yard = true;
       if (/trash|garbage|refuse|rubbish|black bin|general waste|landfill|solid waste/.test(title) || (/waste|bin|collection|pickup|pick-up/.test(title) && !c.recycling && !c.yard)) c.trash = true;
     }
@@ -550,14 +551,20 @@ Module.register("MMM-OpenSky-Home", {
     if ((!this.config.pickup || !window.OpenSkyPickup) && !fromCal) return "";
     const rules = this.config.pickup && window.OpenSkyPickup ? window.OpenSkyPickup.collectionsOn(day, this.config.pickup) : {};
     // both can be on: the calendar adds to the trash-day rules
-    const c = fromCal ? { trash: !!(rules.trash || fromCal.trash), recycling: !!(rules.recycling || fromCal.recycling), yard: !!(rules.yard || fromCal.yard), expected: !!rules.expected && !fromCal.yard, moved: rules.moved || null } : rules;
+    const c = fromCal ? { trash: !!(rules.trash || fromCal.trash), recycling: !!(rules.recycling || fromCal.recycling), recyclingKind: fromCal.recyclingKind || rules.recyclingKind || null,
+      yard: !!(rules.yard || fromCal.yard), expected: !!rules.expected && !fromCal.yard, moved: rules.moved || null } : rules;
     const why = c.moved ? ` (moved a day for ${c.moved})` : "";
-    // recycling gets its own icon unless it always comes with the trash (weekly, in the trash-day rules)
-    const weeklyRecycling = !fromCal && !(this.config.pickup && this.config.pickup.recycling && this.config.pickup.recycling.every === 2);
+    // recycling shares the trash can's icon when it always comes with the trash (weekly, same day, one kind)
+    const r = (this.config.pickup && this.config.pickup.recycling) || {};
+    const together = !fromCal && c.trash && c.recycling && !c.recyclingKind && (r.every == null || r.every === 1) && (!r.day || r.day === this.config.pickup.trashDay);
     const svg = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
     let html = "";
-    if (c.trash) html += `<span class="hd-pickup hd-pickup-trash" title="${weeklyRecycling ? "Trash & recycling" : "Trash"}${why}">${svg(`<path d="M4 7h16M10 3.5h4M6 7l1 13a1.5 1.5 0 0 0 1.5 1.4h7A1.5 1.5 0 0 0 17 20l1-13"/><path d="M10 11v6M14 11v6"/>`)}</span>`;
-    if (c.recycling && !weeklyRecycling) html += `<span class="hd-pickup hd-pickup-recycle" title="Recycling${why}">${svg(`<path d="M7 19H4.8a1.8 1.8 0 0 1-1.6-2.7L5.4 12.5"/><path d="M11 19h8.2a1.8 1.8 0 0 0 1.6-2.7l-1.2-2.1"/><path d="M14 16l-3 3 3 3"/><path d="M8.3 7.8 10.5 4a1.8 1.8 0 0 1 3.1 0l1.2 2.1"/><path d="M13.4 6.5l4.2-.9.9 4.2"/><path d="M8.6 12.3 5.4 12.5 4.2 9.3"/>`)}</span>`;
+    if (c.trash) html += `<span class="hd-pickup hd-pickup-trash" title="${together ? "Trash & recycling" : "Trash"}${why}">${svg(`<path d="M4 7h16M10 3.5h4M6 7l1 13a1.5 1.5 0 0 0 1.5 1.4h7A1.5 1.5 0 0 0 17 20l1-13"/><path d="M10 11v6M14 11v6"/>`)}</span>`;
+    if (c.recycling && !together) {
+      if (c.recyclingKind === "glass") html += `<span class="hd-pickup hd-pickup-glass" title="Recycling: glass${why}">${svg(`<path d="M10 2.5h4M10.5 2.5v4.2L8.4 9.6A3 3 0 0 0 8 11.1V20a1.5 1.5 0 0 0 1.5 1.5h5A1.5 1.5 0 0 0 16 20v-8.9a3 3 0 0 0-.4-1.5l-2.1-2.9V2.5"/><path d="M8 13.5h8"/>`)}</span>`;
+      else if (c.recyclingKind === "mixed") html += `<span class="hd-pickup hd-pickup-box" title="Recycling: cardboard, tins &amp; plastic${why}">${svg(`<path d="M3.5 8 12 4l8.5 4v8.5L12 20.5l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8.5"/><path d="m7.8 6 8.4 4"/>`)}</span>`;
+      else html += `<span class="hd-pickup hd-pickup-recycle" title="Recycling${why}">${svg(`<path d="M7 19H4.8a1.8 1.8 0 0 1-1.6-2.7L5.4 12.5"/><path d="M11 19h8.2a1.8 1.8 0 0 0 1.6-2.7l-1.2-2.1"/><path d="M14 16l-3 3 3 3"/><path d="M8.3 7.8 10.5 4a1.8 1.8 0 0 1 3.1 0l1.2 2.1"/><path d="M13.4 6.5l4.2-.9.9 4.2"/><path d="M8.6 12.3 5.4 12.5 4.2 9.3"/>`)}</span>`;
+    }
     if (c.yard) html += `<span class="hd-pickup hd-pickup-yard${c.expected ? " hd-pickup-expected" : ""}" title="Yard waste${c.expected ? " (expected — this year's schedule isn't published yet)" : why}">${svg(`<path d="M5 19c0-8 5-14 15-15 0 10-6 15-13 15"/><path d="M5 19c3-4 6-7 10-10"/>`)}</span>`;
     return html ? `<span class="hd-pickups">${html}</span>` : "";
   },

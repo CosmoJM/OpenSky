@@ -271,6 +271,9 @@ Module.register("MMM-OpenSky-Settings", {
         ${P.prefs.photos ? `<div class="ost-row"><span class="ost-label">Photo frame after</span><select class="ost-select" data-pref="frameMinutes">${[[0, "Never"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]].concat([[0, 5, 10, 15, 30, 60].includes(P.prefs.frameMinutes) ? [] : [[P.prefs.frameMinutes, `${P.prefs.frameMinutes} minutes`]]]).map(([v, l]) => `<option value="${v}" ${v === P.prefs.frameMinutes ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <p class="ost-note">Without a touch, the screen shows your photos full screen, with the time and what's next.</p>` : ""}
         <div class="ost-row"><span class="ost-label">Trash day</span><select class="ost-select" data-pref="trashDay">${[["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.trashDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        ${P.prefs.cityPreset ? "" : `<div class="ost-row"><span class="ost-label">Recycling</span><select class="ost-select" data-pref="recyclingDay">${[["same", "With the trash"], ["none", "No recycling icon"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.recyclingDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="ost-row"><span class="ost-label">Yard waste</span><select class="ost-select" data-pref="yardDay">${[["", "No yard waste"], ["same", "With the trash"], ["after", "Day after trash"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.yardDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <p class="ost-note">Every other week, glass and cardboard weeks, yard-waste months: Set up from your phone → Extras.</p>`}
         <div class="ost-note">People, calendars, lists and passwords: Set up from your phone (below), which has the keyboard-friendly forms.</div>
       </section>
       <section class="ost-section">
@@ -326,6 +329,7 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelectorAll('[data-seg="theme"] button').forEach((b) => { b.onclick = () => { this.savePrefs({ theme: b.dataset.v }); this.sendNotification("OPENSKY_LOOK", { theme: b.dataset.v }); }; });
     box.querySelector('.ost-toggle[data-id="photos"]').onclick = () => this.savePrefs({ photos: !P.prefs.photos });
     box.querySelector('[data-pref="trashDay"]').onchange = (e) => this.savePrefs({ trashDay: e.target.value });
+    box.querySelectorAll('[data-pref="recyclingDay"], [data-pref="yardDay"]').forEach((el) => { el.onchange = (e) => this.savePrefs({ [el.dataset.pref]: e.target.value }); });
     const fm = box.querySelector('[data-pref="frameMinutes"]');
     if (fm) fm.onchange = () => { const m = Number(fm.value) || 0; this.savePrefs({ frameMinutes: m }); this.sendNotification("OPENSKY_FRAME_MINUTES", m); };
     box.querySelectorAll("[data-backup]").forEach((el) => { el.onchange = (e) => this.savePrefs({ backup: { [el.dataset.backup]: el.dataset.backup === "keep" ? Number(e.target.value) : e.target.value } }); });

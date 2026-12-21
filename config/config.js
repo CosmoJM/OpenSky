@@ -54,20 +54,32 @@ const PAGE_INFO = {
   music: { label: "Music" }
 };
 
-// Curbside pickup: trash day + an optional city preset (lib/pickup-presets/<name>.json) + the family's own overrides
+// Curbside pickup: trash day, recycling and yard waste (settings pages) + an optional city preset
+// (lib/pickup-presets/<name>.json) + the family's own overrides. Day names become 1 (Monday) … 5 (Friday).
 const DAYS = { monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5 };
+const weekday = (v) => { const n = DAYS[String(v || "").toLowerCase()] || Number(v); return n >= 1 && n <= 5 ? n : null; };
 function pickupSchedule(p) {
-  if (!p || !p.trashDay) return null;
-  const trashDay = DAYS[String(p.trashDay).toLowerCase()] || Number(p.trashDay);
-  if (!(trashDay >= 1 && trashDay <= 5)) { console.error(`[OpenSky] pickup.trashDay "${p.trashDay}" isn't a weekday — pickup icons off`); return null; }
+  if (!p) return null;
+  const trashDay = weekday(p.trashDay);
+  if (p.trashDay && !trashDay) console.error(`[OpenSky] pickup.trashDay "${p.trashDay}" isn't a weekday — no trash icon`);
   let preset = {};
   if (p.preset) {
     const f = path.join(global.root_path || path.resolve(__dirname, ".."), "modules", "opensky-lib", "pickup-presets", `${String(p.preset).replace(/[^a-z0-9-]/gi, "")}.json`);
     try { preset = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { console.error(`[OpenSky] pickup preset "${p.preset}" not found (${f})`); }
   }
   const { _about, ...presetData } = preset;
-  const own = { ...p }; delete own.preset; delete own.trashDay;
-  return { ...presetData, ...own, trashDay };
+  const own = { ...p }; delete own.preset; delete own.trashDay; delete own.url;
+  if (own.recycling && typeof own.recycling === "object") { own.recycling = { ...own.recycling }; if ("day" in own.recycling) own.recycling.day = weekday(own.recycling.day); }
+  if (own.yardWaste && typeof own.yardWaste === "object" && "day" in own.yardWaste) {
+    const y = { ...own.yardWaste };
+    y.day = y.day === "same" || y.day === "after" ? y.day : weekday(y.day);
+    if (y.day) own.yardWaste = y; else delete own.yardWaste;   // "no yard waste"
+  }
+  const out = { ...presetData, ...own, trashDay };
+  const recycles = !out.recycling || out.recycling.every !== 0;
+  // nothing to show: no trash day and no recycling / yard waste of its own
+  if (!trashDay && !(recycles && out.recycling && out.recycling.day) && !(out.yardWaste && out.yardWaste.day && out.yardWaste.day !== "same" && out.yardWaste.day !== "after")) return null;
+  return out;
 }
 
 // A folder setting may be relative to the settings file (e.g. the test fixture's "photos")

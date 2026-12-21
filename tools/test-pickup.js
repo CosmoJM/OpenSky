@@ -46,4 +46,29 @@ ok("4 Christmas 2025 (Thu): Thu route → Fri, Fri route → Sat, Wed route unch
 let bad = 0;
 for (let wk = d("2026-01-05"); wk <= d("2027-12-27"); wk.setDate(wk.getDate() + 7)) for (let r = 1; r <= 5; r++) { let n = 0; for (let i = 0; i < 7; i++) { const x = new Date(wk); x.setDate(x.getDate() + i); if (C.collectionsOn(x, r).trash) n++; } if (n !== 1) bad++; }
 ok("5 exactly one trash day per week per route (2026–2027)", bad === 0, `bad weeks: ${bad}`);
+
+// 6. the settings pages' own schedules (no city preset): recycling and yard waste like trash (#30)
+const on = (k, sch) => P.collectionsOn(d(k), { holidays: ["christmas", "newyear", "memorial"], ...sch });
+// Mondays from Jan 4 2027; Memorial Day Mon May 31 2027
+let x = on("2027-01-04", { trashDay: 1 });
+ok("6a trash day only: trash + recycling together (as before), no kind", x.trash && x.recycling && !x.recyclingKind && !x.yard);
+x = on("2027-01-04", { trashDay: 1, recycling: { every: 0 } });
+ok("6b recycling off: trash only", x.trash && !x.recycling);
+const own = { trashDay: 1, recycling: { day: 3 } };
+ok("6c recycling on its own day (Wednesday), not with the trash", !on("2027-01-04", own).recycling && on("2027-01-06", own).recycling && !on("2027-01-06", own).trash);
+const alt = { trashDay: 1, recycling: { every: 1, alternate: true, firstDate: "2027-01-06" } };   // a glass week (any day in it)
+ok("6d glass and cardboard take turns every week (#30): glass, mixed, glass, mixed",
+  ["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"].map((k) => on(k, alt).recyclingKind).join() === "glass,mixed,glass,mixed", ["2027-01-04", "2027-01-11"].map((k) => on(k, alt).recyclingKind).join());
+const bi2 = { trashDay: 1, recycling: { every: 2, firstDate: "2027-01-04" } };
+ok("6e every other week: on, off, on", [on("2027-01-04", bi2).recycling, on("2027-01-11", bi2).recycling, on("2027-01-18", bi2).recycling].join() === "true,false,true");
+const bialt = { trashDay: 1, recycling: { every: 2, alternate: true, firstDate: "2027-01-04" } };
+ok("6f every other week, taking turns: glass, (none), mixed, (none), glass", ["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01"].map((k) => on(k, bialt).recyclingKind || "-").join() === "glass,-,mixed,-,glass");
+ok("6g a holiday moves recycling a day too (Memorial Day 2027: Monday → Tuesday)", !on("2027-05-31", own).recycling && !on("2027-05-31", { trashDay: 1 }).recycling && on("2027-06-01", { trashDay: 1 }).recycling && on("2027-06-01", { trashDay: 1 }).moved === "Memorial Day");
+const yard = { trashDay: 1, yardWaste: { day: "after", every: 1, months: [4, 11] } };
+ok("6h yard waste the day after trash, April–November only", on("2027-04-06", yard).yard && !on("2027-03-30", yard).yard && on("2027-11-30", yard).yard && !on("2027-12-07", yard).yard && !on("2027-04-05", yard).yard);
+const yard2 = { trashDay: 5, yardWaste: { day: 3, every: 2, firstDate: "2027-05-05", months: [4, 11] } };
+ok("6i yard waste on its own day every other week", on("2027-05-05", yard2).yard && !on("2027-05-12", yard2).yard && on("2027-05-19", yard2).yard);
+ok("6j a season that wraps the new year (November–February)", on("2027-01-05", { trashDay: 1, yardWaste: { day: "after", months: [11, 2] } }).yard && !on("2027-03-02", { trashDay: 1, yardWaste: { day: "after", months: [11, 2] } }).yard);
+ok("6k no trash day, recycling on Thursdays only", !on("2027-01-04", { recycling: { day: 4 } }).trash && on("2027-01-07", { recycling: { day: 4 } }).recycling);
+ok("6l a broken date in settings doesn't break the screen (falls back to every week, no turns)", on("2027-01-04", { trashDay: 1, recycling: { every: 2, alternate: true, firstDate: "soon" } }).recycling === true && !on("2027-01-04", { trashDay: 1, recycling: { every: 2, alternate: true, firstDate: "soon" } }).recyclingKind);
 console.log(`SUMMARY pass=${pass} fail=${fail}`);
