@@ -94,6 +94,8 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 ## Touch is off, or the time is wrong
 - **Time**: set the time zone with `sudo raspi-config nonint do_change_timezone <Your/Zone>` and restart.
 - **Touch lands in the wrong place**: that's the display's setting in Raspberry Pi OS (Screen Configuration → Touchscreen), not OpenSky's.
+- **Sliders work but lists won't scroll with a finger**: your touchscreen tells the Pi it's a mouse. OpenSky 2.3 and
+  later scroll for those too — run `opensky update`. (Before then, the mouse wheel scrolls.)
 
 ## Starting over
 - Settings only: rename `config/opensky.json` and run `./install.sh`. It asks the setup questions again.
