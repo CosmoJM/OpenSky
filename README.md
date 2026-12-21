@@ -57,6 +57,6 @@ Outlook with editing (advanced): [docs/outlook-calendar.md](docs/outlook-calenda
 help: [docs/troubleshooting.md](docs/troubleshooting.md)
 
 ## Docs
-- **For people:** [`docs/`](docs/README.md).
+- **For people:** the [documentation site](https://chelming.github.io/OpenSky/) (or browse [`docs/`](docs/README.md)).
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md).
 - **For AI assistants:** start with [`AGENTS.md`](AGENTS.md).
