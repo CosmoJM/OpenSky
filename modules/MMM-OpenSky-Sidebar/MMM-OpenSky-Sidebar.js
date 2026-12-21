@@ -32,7 +32,7 @@ Module.register("MMM-OpenSky-Sidebar", {
   getScripts() {
     // the screen's language (locale.language): the translator + the phrase table (lib/i18n/table.js)
     const lang = typeof config !== "undefined" && /^(es|fr|de|pt)$/.test(String(config.language || "").slice(0, 2)) ? String(config.language).slice(0, 2) : null;
-    return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/sun.js", "modules/opensky-lib/client/i18n.js", ...(lang ? ["modules/opensky-lib/i18n/table.js"] : [])];
+    return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/sun.js", "modules/opensky-lib/client/i18n.js", "modules/opensky-lib/client/dragscroll.js", ...(lang ? ["modules/opensky-lib/i18n/table.js"] : [])];
   },
 
   start() {
@@ -58,6 +58,8 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.applyTheme();
     setInterval(() => this.applyTheme(), 60 * 1000);
     this.applyPast(this.config.pastEvents);
+    // touchscreens that act as a mouse: a drag scrolls (lib/client/dragscroll.js); screen.dragToScroll: false = off
+    if (this.config.dragToScroll !== false && window.OpenSkyDragScroll) window.OpenSkyDragScroll.start();
   },
 
   // Finished events (#31): body.os-past-grey / os-past-hide (none = faded, the usual), read by the month view, the

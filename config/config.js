@@ -348,6 +348,7 @@ const fixed = [
       accent: accentOf(s.look && s.look.accent),
       theme: ["dark", "auto"].includes(s.look && s.look.theme) ? s.look.theme : "light",
       pastEvents: pastEvents(s.calendar),
+      dragToScroll: !(s.screen && s.screen.dragToScroll === false),   // a touchscreen that acts as a mouse scrolls too
       lat: Number.isFinite(s.location && s.location.latitude) ? s.location.latitude : null,
       lon: Number.isFinite(s.location && s.location.longitude) ? s.location.longitude : null,
       scale: (s.look && s.look.scale) || "auto"

@@ -61,6 +61,10 @@ sets both. What the family types (event titles, list items, names) is never tran
 `scale`: OpenSky is laid out for a 1920×1080 screen and is scaled to fit yours (`"auto"`): a 1280×720 screen shows
 the same layout at two-thirds size, a 4K screen at double size. Want it bigger or smaller? Use a number, e.g. `1.2`.
 
+**Touchscreens that act as a mouse:** some touchscreens tell the Pi they're a mouse. OpenSky scrolls for a drag
+from those too (Settings, Lists, the agenda, Food, any list), with no setting needed: a real touchscreen is left to
+the browser exactly as before. To turn it off: `"screen": { "dragToScroll": false }`.
+
 `accent`: the color of buttons, highlights and the active page: any palette color name (see Calendars) or any
 color as a code, `"#rrggbb"` (or the short `"#rgb"`), e.g. `"#3b82f6"` or your team's color. Leave it out for the
 default peach. Pick it on the screen (Settings → Look & extras: a chip, or type a code under "Or a color code") or on

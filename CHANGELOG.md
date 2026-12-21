@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0 — 2026-12-21
+- **Scrolling works on touchscreens that act as a mouse.** Some touchscreens tell the Pi they're a mouse: sliders
+  worked, but Settings (and every list) wouldn't scroll with a finger. A drag now scrolls whatever is under it —
+  Settings, Lists, the agenda, Food, popups — following the finger and coasting on after a flick, and it doesn't
+  count as a tap on the button it started on. Sliders, text boxes and web pages work as before. Real touchscreens
+  aren't affected: their swipes are still scrolled by the browser itself. No setting needed (to turn it off:
+  `"screen": { "dragToScroll": false }` in opensky.json).
+
 ## 2.2.0 — 2026-12-21
 - **Past events: Faded, Greyed out or Hidden** (#31): one setting for events that are over, everywhere they show —
   the month view, the agenda and Home. *Faded* is the look so far. *Greyed out* also greys the days already gone on
