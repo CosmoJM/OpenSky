@@ -197,6 +197,9 @@ OpenSky can show any number of calendars, each with its own color. Some can also
 - `"view": "agenda"` opens the Calendar page on the **agenda** (every event from today on, grouped by day) instead of
   the month. Either way the page has a *Month | Agenda* switch, and it goes back to this view after 5 minutes
   without a touch. On the phone: Calendars → Calendar page opens on.
+- `"pastEvents"`: how events that are over look, on the month view, the agenda and Home — `"fade"` (the usual: a
+  little faded), `"grey"` (greyed out, and the days already gone are grey on the month view, so today stands out) or
+  `"hide"` (left out). On the screen: Settings → Past events (works at once); on the phone: Calendars → Past events.
 
 | Kind | How | Edit from the screen? |
 |---|---|---|
@@ -385,7 +388,7 @@ if you use a real keyboard. Dates and times use pickers instead.
 | Sleep at night | The screen goes dark at "Off at" and comes back at "On at". A touch wakes it; it sleeps again after 3 quiet minutes. A running timer keeps it on. |
 | Volume / Test | The Pi's speaker volume; Test plays the timer chime. |
 | Pages | Turn pages on/off and change their order (also on the phone). |
-| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, trash, recycling and yard-waste days. |
+| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, past events (faded, greyed out or hidden), trash, recycling and yard-waste days. |
 | Backups | Every night to a USB stick, a network folder or the Pi itself — the list shows what the Pi can reach right now; keep 7–90; passwords included only if you switch it on; **Back up now**. |
 | System | Internet, the Pi's address, the OpenSky version (and **Update** when there is one), Reload, Restart OpenSky, Restart Pi, Shut down. The last three ask you to tap twice. |
 

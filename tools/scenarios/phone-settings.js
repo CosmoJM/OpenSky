@@ -97,6 +97,7 @@ module.exports = async (page, h, app) => {
   // ---- Calendars: holidays off, on-screen calendar, iCloud, color change, remove ----
   await tap("#calendars", ".toggle", "Public holidays");
   await tap("#calendars", ".seg button", "Agenda");
+  await tap("#calendars", ".seg button", "Hidden");
   await tap("#calendars", ".add", null);
   await tap(".sheet", ".seg button", "On screen");
   await type(".sheet input.input[type=text]", "Kids");
@@ -116,8 +117,8 @@ module.exports = async (page, h, app) => {
   await save();
   S = settings(); let sec = secrets();
   const src = (n) => S.calendar.sources.find((c) => c.name === n);
-  ok("calendars: holidays off, opens on the agenda, on-screen 'Kids' (purple), iCloud 'Work' (password only in secrets), Family → teal, School removed (and its link)",
-    S.calendar.holidays === "none" && S.calendar.view === "agenda" && src("Kids")?.type === "local" && src("Kids")?.color === "purple" && src("Work")?.type === "caldav" &&
+  ok("calendars: holidays off, opens on the agenda, past events hidden, on-screen 'Kids' (purple), iCloud 'Work' (password only in secrets), Family → teal, School removed (and its link)",
+    S.calendar.holidays === "none" && S.calendar.view === "agenda" && S.calendar.pastEvents === "hide" && src("Kids")?.type === "local" && src("Kids")?.color === "purple" && src("Work")?.type === "caldav" &&
     sec.calendar.caldav?.Work?.password === "abcd-efgh-ijkl-mnop" && sec.calendar.caldav.Work.url === "https://caldav.icloud.com/" && !JSON.stringify(S).includes("abcd-efgh") &&
     src("Family")?.color === "teal" && !src("School") && !(sec.calendar.sources && sec.calendar.sources.School), S.calendar.sources.map((c) => `${c.name}:${c.type || "link"}:${c.color}`));
 

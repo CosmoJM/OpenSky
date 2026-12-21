@@ -59,6 +59,9 @@ Module.register("MMM-OpenSky-Calendar", {
     } else if (n === "CALENDAR_EVENTS" && Array.isArray(payload)) {
       this.events = payload;
       if (this.view === "agenda") this.drawAgenda(true);
+    } else if (n === "OPENSKY_PAST_EVENTS") {   // Past events setting changed: redraw the month (its filter) and agenda
+      this.sendNotification("CX3_SET_CONFIG", { instanceId: this.config.instanceId });
+      if (this.view === "agenda") this.drawAgenda(true);
     } else if (n === "OPENSKY_IDLE_RESET") {
       if (this.offset !== 0) this.today();
       const home = this.config.view === "agenda" ? "agenda" : "month";
@@ -160,6 +163,7 @@ Module.register("MMM-OpenSky-Calendar", {
       const allDay = ev.fullDayEvent === true || ev.fullDayEvent === "true";
       const end = Number.isFinite(ev.endDate) && ev.endDate > ev.startDate ? ev.endDate : ev.startDate + (allDay ? 864e5 : 1);
       if (end <= today) continue;
+      if (end <= Date.now() && !allDay && document.body.classList.contains("os-past-hide")) continue;   // Past events: Hidden
       const key = `${ev.title}|${ev.startDate}|${ev.calendarName}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -235,7 +239,7 @@ Module.register("MMM-OpenSky-Calendar", {
       group.appendChild(head);
       for (const item of items) {
         const row = document.createElement("button");
-        row.className = "os-ag-ev";
+        row.className = "os-ag-ev" + (!item.allDay && item.ev.endDate <= Date.now() ? " passed" : "");
         if (EC) row.style.cssText = EC.vars(item.ev);
         const [t1, t2] = this.timeText(item);
         row.innerHTML = `<span class="os-ag-time"><b></b><small></small></span><span class="os-ag-body"><span class="os-ag-name"></span><span class="os-ag-meta"></span></span>`;

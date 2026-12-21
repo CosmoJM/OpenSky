@@ -266,6 +266,8 @@ Module.register("MMM-OpenSky-Settings", {
         <div class="ost-note ost-hex-note">Any color as a code, e.g. your team's color (the # is optional).</div>
         <div class="ost-row"><span class="ost-label">Look</span><span class="ost-seg" data-seg="theme">${[["light", "Light"], ["dark", "Dark"], ["auto", "Automatic"]].map(([v, l]) => `<button data-v="${v}" class="${P.prefs.theme === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
         <p class="ost-note">Automatic: dark from sunset to sunrise.</p>
+        <div class="ost-row"><span class="ost-label">Past events</span><span class="ost-seg" data-seg="pastEvents">${[["fade", "Faded"], ["grey", "Greyed out"], ["hide", "Hidden"]].map(([v, l]) => `<button data-v="${v}" class="${P.prefs.pastEvents === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+        <p class="ost-note">Events that are over, on the calendar and Home. Greyed out also greys the days already gone.</p>
         <div class="ost-row"><span class="ost-label">Word game</span><span class="ost-seg" data-seg="wordgame"><button data-v="nyt" class="${P.prefs.wordgame === "nyt" ? "on" : ""}">NYT's daily word</button><button data-v="opensky" class="${P.prefs.wordgame === "opensky" ? "on" : ""}">OpenSky's words</button></span></div>
         <div class="ost-row">${this.toggle("photos", P.prefs.photos)}<span class="ost-label">Photo slideshow on Home</span></div>
         ${P.prefs.photos ? `<div class="ost-row"><span class="ost-label">Photo frame after</span><select class="ost-select" data-pref="frameMinutes">${[[0, "Never"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]].concat([[0, 5, 10, 15, 30, 60].includes(P.prefs.frameMinutes) ? [] : [[P.prefs.frameMinutes, `${P.prefs.frameMinutes} minutes`]]]).map(([v, l]) => `<option value="${v}" ${v === P.prefs.frameMinutes ? "selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -326,6 +328,7 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelector(".ost-hex-use").onclick = useHex;
     preview();
     box.querySelectorAll('[data-seg="wordgame"] button').forEach((b) => { b.onclick = () => this.savePrefs({ wordgame: b.dataset.v }); });
+    box.querySelectorAll('[data-seg="pastEvents"] button').forEach((b) => { b.onclick = () => { this.savePrefs({ pastEvents: b.dataset.v }); this.sendNotification("OPENSKY_PAST_SET", { mode: b.dataset.v }); }; });
     box.querySelectorAll('[data-seg="theme"] button').forEach((b) => { b.onclick = () => { this.savePrefs({ theme: b.dataset.v }); this.sendNotification("OPENSKY_LOOK", { theme: b.dataset.v }); }; });
     box.querySelector('.ost-toggle[data-id="photos"]').onclick = () => this.savePrefs({ photos: !P.prefs.photos });
     box.querySelector('[data-pref="trashDay"]').onchange = (e) => this.savePrefs({ trashDay: e.target.value });
