@@ -9,7 +9,11 @@ timers, photos, weather and smart-home controls on one screen. Free and open sou
 [Get started: Install](install.md){: .button } [What's new in 2.3](https://github.com/CosmoJM/OpenSky/blob/main/CHANGELOG.md){: .button .ghost }
 
 <!-- VIDEO: the newest video goes here (swap the id in both links: img.youtube.com/vi/<id>/… and watch?v=<id>) -->
-[![OpenSky intro video on YouTube](https://img.youtube.com/vi/qnbN82BGLP4/maxresdefault.jpg)](https://www.youtube.com/watch?v=qnbN82BGLP4)
+**Watch the new video** — OpenSky 2.0: chores, meals, Food and more (YouTube):
+
+[![My Raspberry Pi Family Calendar Does Chores Now - OpenSky 2.0, on YouTube](https://img.youtube.com/vi/uJPZPd_lAq4/maxresdefault.jpg)](https://www.youtube.com/watch?v=uJPZPd_lAq4)
+
+The first video: [I Built My Family's Smart Calendar on a Raspberry Pi](https://www.youtube.com/watch?v=qnbN82BGLP4).
 
 ![The Home page: the week ahead, lists and a photo](assets/screenshots/home.jpg)
 

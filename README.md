@@ -7,10 +7,12 @@ timers, photos, weather and smart-home controls on one screen. Built on [MagicMi
 > **v2.3** — the newest release. **Documentation:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) ·
 > what changed: [CHANGELOG.md](CHANGELOG.md) · where it's heading: [PLAN.md](PLAN.md).
 
-**Watch the intro video** (YouTube):
-
 <!-- VIDEO: the newest video goes here (swap the id in both links: img.youtube.com/vi/<id>/… and watch?v=<id>) -->
-[![OpenSky intro video on YouTube](https://img.youtube.com/vi/qnbN82BGLP4/maxresdefault.jpg)](https://www.youtube.com/watch?v=qnbN82BGLP4)
+**Watch the new video** — OpenSky 2.0: chores, meals, Food and more (YouTube):
+
+[![My Raspberry Pi Family Calendar Does Chores Now - OpenSky 2.0, on YouTube](https://img.youtube.com/vi/uJPZPd_lAq4/maxresdefault.jpg)](https://www.youtube.com/watch?v=uJPZPd_lAq4)
+
+The first video: [I Built My Family's Smart Calendar on a Raspberry Pi](https://www.youtube.com/watch?v=qnbN82BGLP4).
 
 ![The Home page: the week ahead, lists and a photo](docs/assets/screenshots/home.jpg)
 
