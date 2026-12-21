@@ -140,6 +140,9 @@ function frameMinutes(p) {
   return p && "frameMinutes" in p && Number.isFinite(m) ? Math.max(0, Math.min(240, Math.round(m))) : 10;
 }
 
+// Finished events (#31), everywhere events are shown: "fade" (the usual), "grey" (past days greyed out too), "hide"
+function pastEvents(c) { const v = c && c.pastEvents; return v === "grey" || v === "hide" ? v : "fade"; }
+
 // Timer buttons: whole minutes; anything else (one number instead of a list, words) → the usual buttons
 function quickMinutes(v) {
   const list = (Array.isArray(v) ? v : [v]).map(Number).filter((m) => Number.isInteger(m) && m > 0 && m <= 24 * 60);
@@ -159,6 +162,9 @@ const PAGES = {
         maxEventLines: 3, showMore: true, fontSize: "20px", eventHeight: "38px",
         eventTimeOptions: { hour: "numeric", minute: "2-digit", hour12: locale.timeFormat !== 24 },
         cellDateOptions: { day: "numeric" }, displayEndTime: false, useSymbol: false, calendars: [],
+        // calendar.pastEvents "hide" (#31): finished events leave the month view (the Sidebar sets body.os-past-hide,
+        // so a change in Settings works at once)
+        eventFilter: (ev) => !(ev.isPassed && typeof document !== "undefined" && document.body.classList.contains("os-past-hide")),
         // CX3 puts an event's title, place and notes into the page as HTML. Anyone who can name an event (a Google
         // invitation, a shared calendar link) must not be able to run code on the screen, so they go in as plain
         // text (MMM-OpenSky-Calendar decodes them again). A copy: CX3 hands the same event objects in on every redraw.
@@ -341,6 +347,7 @@ const fixed = [
       showSettings: true,
       accent: accentOf(s.look && s.look.accent),
       theme: ["dark", "auto"].includes(s.look && s.look.theme) ? s.look.theme : "light",
+      pastEvents: pastEvents(s.calendar),
       lat: Number.isFinite(s.location && s.location.latitude) ? s.location.latitude : null,
       lon: Number.isFinite(s.location && s.location.longitude) ? s.location.longitude : null,
       scale: (s.look && s.look.scale) || "auto"

@@ -72,6 +72,7 @@ Module.register("MMM-OpenSky-Home", {
       if (Object.keys(this.calProblems).length) this._alertTimer = setTimeout(() => this.renderCalAlert(), this.config.calendarAlertAfter + 1000);
       return;
     }
+    if (n === "OPENSKY_PAST_EVENTS") { this.renderCalendar(); return; }   // Past events setting changed
     if (n === "OPENSKY_PICKUP_EVENTS" && Array.isArray(payload)) {
       const key = JSON.stringify(payload);
       if (key !== this._pickupKey) { this._pickupKey = key; this.pickupEvents = payload; this.renderCalendar(); }
@@ -365,7 +366,9 @@ Module.register("MMM-OpenSky-Home", {
   renderCalendar() {
     if (!this.root) return;
     const week = this.root.querySelector(".hd-week");
-    const events = this.allEvents();
+    // Past events "Hidden" (Settings): finished events leave the tiles
+    const hide = document.body.classList.contains("os-past-hide");
+    const events = this.allEvents().filter((ev) => !(hide && this.isOver(ev)));
     this.drawnOver = this.overCount();
     const first = this.dayStart(new Date());
     first.setDate(first.getDate() + this.weekOffset * 7);

@@ -286,6 +286,11 @@
 /* CX3 greys out past events (grayscale + darken) and over-saturates the current one;
    keep the real colors instead: past = slightly faded, current = ring in its own color */
 .CX3 .event.passed { filter: none !important; opacity: 0.72; }
+/* Past events (Settings, #31): "Greyed out" also greys the days already gone, and their events lose their color;
+   "Hidden" leaves them out (the month view's eventFilter, config.js). body.os-past-* is set by MMM-OpenSky-Sidebar. */
+body.os-past-grey .CX3 .cell.past { background-color: #e4e6ea !important; }
+body.os-past-grey .CX3 .cell.past .cellDate { color: #9aa0a8 !important; }
+body.os-past-grey .CX3 .event.passed { filter: grayscale(1) !important; opacity: 0.5; }
 .CX3 .event.current { filter: none !important; box-shadow: 0 0 0 2px var(--evc-bar, #4caf50) !important; }
 /* CX3's dot before each single-day event (the color bar already does that job) */
 .CX3 .event.singleday .headline::before,
@@ -374,6 +379,8 @@ body.os-agenda-on .CX3 { visibility: hidden; }
 .os-ag-dow { font-size: 22px; font-weight: 800; color: #1f2937; }
 .os-ag-today .os-ag-dow { color: var(--os-accent-dark); }
 .os-ag-date { font-size: 17px; font-weight: 600; color: #6b7280; }
+.os-ag-ev.passed { opacity: 0.72; }
+body.os-past-grey .os-ag-ev.passed { filter: grayscale(1); opacity: 0.5; }
 .os-ag-ev { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 64px; margin: 0 0 8px; padding: 10px 18px; border: 0; border-left: 6px solid var(--evc-bar, #9ca3af); border-radius: 14px; background: var(--evc-bg, #f3f4f6); color: #1f2937; font: inherit; text-align: left; cursor: pointer; touch-action: pan-y; }
 .os-ag-time { flex: none; width: 130px; display: flex; flex-direction: column; line-height: 1.25; }
 .os-ag-time b { font-size: 18px; font-weight: 700; }

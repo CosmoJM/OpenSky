@@ -413,7 +413,9 @@
       el("div", { class: "line" }, el("span", {}, el("b", {}, "Public holidays"), el("small", {}, `${S.locale.country || (cal.holidays && cal.holidays !== "none" ? cal.holidays : "US")} · on the calendar and the countdown`)),
         toggle(!!cal.holidays && cal.holidays !== "none", (v) => { cal.holidays = v ? (S.locale.country || "US") : "none"; change(); }, "Public holidays")),
       field("Calendar page opens on", seg([["month", "Month"], ["agenda", "Agenda"]], cal.view === "agenda" ? "agenda" : "month", (v) => { cal.view = v; change(); }),
-        "Agenda: every event from today on, in order. The page has a switch for both."));
+        "Agenda: every event from today on, in order. The page has a switch for both."),
+      field("Past events", seg([["fade", "Faded"], ["grey", "Greyed out"], ["hide", "Hidden"]], ["grey", "hide"].includes(cal.pastEvents) ? cal.pastEvents : "fade", (v) => { if (v === "fade") delete cal.pastEvents; else cal.pastEvents = v; change(); }),
+        "Events that are over, on the calendar and Home. Greyed out also greys the days already gone."));
   }
 
   function nameOk(name, taken) {

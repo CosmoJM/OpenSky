@@ -89,6 +89,8 @@ body.os-dark .CX3 .cell:not(.focusMonth) { background-color: #151b24 !important;
 body.os-dark :is(.CX3 .headerTitle, .CX3 .cellDate) { color: var(--dk-text) !important; }
 body.os-dark :is(.CX3 .headerContainer, .CX3 .headerContainer .weekday, .CX3 .headerContainer .weekend, .CX3 .headerContainer .weekend_1, .CX3 .headerContainer .weekend_2, .CX3 .cell:not(.focusMonth) .cellDate) { color: var(--dk-muted) !important; }
 body.os-dark .CX3 .cell.today { background-color: color-mix(in srgb, var(--os-accent) 12%, #19202a) !important; }
+body.os-dark.os-past-grey .CX3 .cell.past { background-color: #10151c !important; }
+body.os-dark.os-past-grey .CX3 .cell.past .cellDate { color: #5d6675 !important; }
 body.os-dark .CX3 .cell.hasMore::after { color: var(--dk-sub) !important; background: var(--dk-raise) !important; }
 body.os-dark .os-nav-btn { background: var(--dk-raise) !important; color: var(--dk-text) !important; box-shadow: 0 2px 10px rgba(0, 0, 0, .4) !important; }
 body.os-dark .os-nav-today { background: var(--os-accent-soft) !important; color: #fff !important; }

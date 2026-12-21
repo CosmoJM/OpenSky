@@ -290,6 +290,7 @@ module.exports = NodeHelper.create({
         wordgame: (s.wordgame && s.wordgame.source) === "opensky" ? "opensky" : "nyt",
         photos: !(s.photos && s.photos.enabled === false),
         frameMinutes: s.photos && "frameMinutes" in s.photos && Number.isFinite(Number(s.photos.frameMinutes)) ? Math.max(0, Math.min(240, Math.round(Number(s.photos.frameMinutes)))) : 10,
+        pastEvents: ["grey", "hide"].includes(s.calendar && s.calendar.pastEvents) ? s.calendar.pastEvents : "fade",
         trashDay: (s.pickup && s.pickup.trashDay) || "",
         ...this.pickupPrefs(s.pickup || {})
       },
@@ -383,6 +384,7 @@ module.exports = NodeHelper.create({
       if (a === "peach") delete s.look.accent; else s.look.accent = a;
     }
     if ("theme" in patch) { s.look = s.look || {}; if (["dark", "auto"].includes(patch.theme)) s.look.theme = patch.theme; else delete s.look.theme; }   // live (the sidebar was told)
+    if ("pastEvents" in patch) { s.calendar = s.calendar || {}; if (["grey", "hide"].includes(patch.pastEvents)) s.calendar.pastEvents = patch.pastEvents; else delete s.calendar.pastEvents; }   // live (the sidebar was told)
     if ("wordgame" in patch) { s.wordgame = s.wordgame || {}; s.wordgame.source = patch.wordgame === "opensky" ? "opensky" : "nyt"; restartNeeded = true; }
     if ("photos" in patch) { s.photos = s.photos || {}; s.photos.enabled = !!patch.photos; restartNeeded = true; }
     if ("frameMinutes" in patch) { s.photos = s.photos || {}; s.photos.frameMinutes = Math.max(0, Math.min(240, Math.round(Number(patch.frameMinutes)) || 0)); }   // live (the sidebar was told)

@@ -218,6 +218,7 @@
   box-sizing: border-box;
 }
 .hd-event.passed { opacity: .6; }
+body.os-past-grey .hd-event.passed { filter: grayscale(1); opacity: .5; }
 .hd-event-title {
   max-width: 100%;
   overflow: hidden;

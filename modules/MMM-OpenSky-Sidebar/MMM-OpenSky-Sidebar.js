@@ -57,6 +57,17 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.theme = ["dark", "auto"].includes(this.config.theme) ? this.config.theme : "light";
     this.applyTheme();
     setInterval(() => this.applyTheme(), 60 * 1000);
+    this.applyPast(this.config.pastEvents);
+  },
+
+  // Finished events (#31): body.os-past-grey / os-past-hide (none = faded, the usual), read by the month view, the
+  // agenda and Home; OPENSKY_PAST_EVENTS {mode} tells them to redraw.
+  applyPast(mode) {
+    const m = mode === "grey" || mode === "hide" ? mode : "fade";
+    document.body.classList.toggle("os-past-grey", m === "grey");
+    document.body.classList.toggle("os-past-hide", m === "hide");
+    if (this.pastMode !== undefined && this.pastMode !== m) this.sendNotification("OPENSKY_PAST_EVENTS", { mode: m });
+    this.pastMode = m;
   },
 
   // OpenSky is laid out for 1920×1080; other screens get the same layout scaled to fit (a 1280×720 screen at 2/3,
@@ -108,6 +119,8 @@ Module.register("MMM-OpenSky-Sidebar", {
     } else if (n === "OPENSKY_LOOK" && payload) {   // Settings changed it (works at once)
       this.theme = ["dark", "auto"].includes(payload.theme) ? payload.theme : "light";
       this.applyTheme();
+    } else if (n === "OPENSKY_PAST_SET" && payload) {   // Settings changed it (works at once)
+      this.applyPast(payload.mode);
     } else if (n === "OPENSKY_FRAME_MINUTES") {   // Settings changed it
       this.frameMinutes = Number(payload) || 0;
     } else if (n === "OPENSKY_TOAST" && payload && payload.message) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 — 2026-12-21
+- **Past events: Faded, Greyed out or Hidden** (#31): one setting for events that are over, everywhere they show —
+  the month view, the agenda and Home. *Faded* is the look so far. *Greyed out* also greys the days already gone on
+  the month view, so today stands out. *Hidden* leaves finished events out. On the screen: Settings → Look & extras
+  → Past events (works at once). On the phone: Calendars → Past events. In opensky.json: `calendar.pastEvents`.
+
 ## 2.1.0 — 2026-12-20
 - **Recycling and yard waste, set like the trash day** (#30): Settings and phone setup → Extras now have Recycling
   (with the trash, its own day, every week or every other week, or none) and Yard waste (the trash day, the day after,
