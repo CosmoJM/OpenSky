@@ -300,6 +300,8 @@
 .hd-root.hd-no-lists .hd-photo { flex: 1 1 auto; }
 /* Two-weekly recycling gets its own icon */
 .hd-pickup-recycle { color: #2e8bd6; }
+.hd-pickup-glass { color: #1f9e95; }
+.hd-pickup-box { color: #a8743a; }
 
 /* ---------- photo frame mode (on <body>; below the evening dim, the timer banner and the sleep cover) ---------- */
 .os-frame { position: fixed; inset: 0; z-index: 9980; background: #000; opacity: 0; transition: opacity .35s ease; cursor: pointer; }

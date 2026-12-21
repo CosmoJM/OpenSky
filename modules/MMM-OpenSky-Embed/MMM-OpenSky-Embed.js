@@ -4,7 +4,10 @@
  * - With a PIN (secrets.json): a keypad first, EVERY time. Leaving the page, the auto-return to Home or the screen
  *   going to sleep lock it again and remove the page from the screen and memory. The address only reaches the
  *   page after the right PIN (the node helper checks it).
- * Small Back / Reload buttons in the corner; a friendly card when the page can't load.
+ * Small Back / Reload / keyboard buttons in the corner; a friendly card when the page can't load.
+ * - Typing: a tap in any text box inside the page (also ones inside web components, like Home Assistant's) brings
+ *   up OpenSky's on-screen keyboard, which types into the page like a real keyboard (MMM-OpenSky-Keyboard, with a
+ *   "remote" target made here). The keyboard button opens it by hand for pages that don't say a box was tapped.
  */
 Module.register("MMM-OpenSky-Embed", {
   defaults: {
@@ -89,6 +92,7 @@ Module.register("MMM-OpenSky-Embed", {
       <div class="oe-frame"></div>
       <div class="oe-tools">
         <button class="oe-tool oe-back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="oe-tool oe-kbd" aria-label="Keyboard"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14.2h8"/></svg></button>
         <button class="oe-tool oe-reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
         ${this.config.locked ? `<button class="oe-tool oe-lockbtn" aria-label="Lock"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="11" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg></button>` : ""}
       </div>`;
@@ -106,16 +110,64 @@ Module.register("MMM-OpenSky-Embed", {
       v.executeJavaScript(`(() => { if (window.__osTouch) return; window.__osTouch = 1; let last = 0;
         const ping = () => { const n = Date.now(); if (n - last > 5000) { last = n; console.debug("__opensky_activity__"); } };
         ["pointerdown", "touchstart", "keydown", "wheel"].forEach((t) => addEventListener(t, ping, { capture: true, passive: true })); })()`).catch(() => {});
+      v.executeJavaScript(this.KEYBOARD_HELPER).catch(() => {});
     });
     v.addEventListener("console-message", (e) => {
-      if (String(e.message || "").includes("__opensky_activity__")) this.sendNotification("OPENSKY_ACTIVITY");
+      const m = String(e.message || "");
+      if (m.includes("__opensky_activity__")) this.sendNotification("OPENSKY_ACTIVITY");
+      else if (m.startsWith("__opensky_kb__")) { try { this.keyboardFor(v, JSON.parse(m.slice(14))); } catch (err) { /* not ours */ } }
     });
     this.view = v;
     this.root.querySelector(".oe-frame").appendChild(v);
     this.root.querySelector(".oe-back").onclick = () => { if (v.canGoBack && v.canGoBack()) v.goBack(); };
     this.root.querySelector(".oe-reload").onclick = () => v.reload();
+    // by hand: the keyboard types into whatever has the focus in the page (the page keeps its focus)
+    this.root.querySelector(".oe-kbd").onclick = () => {
+      const kb = this.keyboard();
+      if (kb && kb.target && kb.target.remote && kb.root && !kb.root.hidden) { kb.hideKeyboard(); return; }
+      v.focus();
+      this.keyboardFor(v, { on: 1, byHand: 1 });
+    };
     const lockBtn = this.root.querySelector(".oe-lockbtn");
     if (lockBtn) lockBtn.onclick = () => this.lock();
+  },
+
+  /* ---------------- typing into the page ---------------- */
+  // Runs inside the page: reports (through the console, which the screen hears) when a text box gets or loses the
+  // focus — also inside web components (shadow DOM), as Home Assistant builds its boxes — and when one is tapped again.
+  KEYBOARD_HELPER: `(() => { if (window.__osKb) return; window.__osKb = 1;
+    const deep = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; };
+    const TYPES = ["text", "search", "email", "url", "tel", "password", "number", ""];
+    const editable = (el) => !!el && !el.disabled && !el.readOnly && (el.isContentEditable || el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TYPES.includes((el.getAttribute("type") || "").toLowerCase())));
+    let on = false;
+    const report = (again) => { const a = deep(), now = editable(a);
+      if (now && (!on || again)) console.debug("__opensky_kb__" + JSON.stringify({ on: 1, empty: !(a.value || (a.isContentEditable && a.textContent)), type: (a.getAttribute && a.getAttribute("type")) || "",
+        caps: !(a.getAttribute && (/^(none|off)$/i.test(a.getAttribute("autocapitalize") || "") || /user|email|login|password/i.test((a.getAttribute("autocomplete") || "") + " " + (a.getAttribute("name") || "")))), multi: a.tagName === "TEXTAREA" || !!a.isContentEditable }));
+      else if (!now && on) console.debug('__opensky_kb__{"on":0}');
+      on = now; };
+    addEventListener("focusin", () => setTimeout(() => report(true), 0), true);
+    addEventListener("focusout", () => setTimeout(() => report(false), 60), true);
+    addEventListener("pointerup", () => setTimeout(() => report(true), 30), true);   // a box tapped again after the keyboard was hidden
+  })()`,
+
+  keyboard() { return MM.getModules().withClass("MMM-OpenSky-Keyboard")[0]; },
+
+  /** Show / hide the on-screen keyboard for a text box inside the page (info from KEYBOARD_HELPER). */
+  keyboardFor(v, info) {
+    const kb = this.keyboard();
+    if (!kb || !this.visible || v !== this.view) return;
+    if (!info.on) { if (kb.target && kb.target.remote && kb.target.view === v) kb.hideKeyboard(); return; }
+    const key = (code, ch) => { v.sendInputEvent({ type: "keyDown", keyCode: code }); if (ch) v.sendInputEvent({ type: "char", keyCode: ch }); v.sendInputEvent({ type: "keyUp", keyCode: code }); };
+    const self = this;
+    kb.showKeyboard({
+      remote: true, view: v, empty: !!info.empty && !info.byHand && info.caps !== false, type: info.type || "", multi: !!info.multi,
+      get isConnected() { return v.isConnected && v === self.view && self.visible; },
+      insert: (text) => v.insertText(text).catch(() => {}),
+      key: (name) => (name === "Enter" ? key("Enter", "\r") : key(name)),
+      blur: () => v.executeJavaScript("(() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; if (a && a.blur) a.blur(); })()").catch(() => {})
+    });
+    // the keyboard covers the bottom of the page (it gets smaller): keep the box in sight
+    setTimeout(() => v.executeJavaScript("(() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; if (a && a.scrollIntoView && a !== document.body) a.scrollIntoView({ block: 'nearest' }); })()").catch(() => {}), 250);
   },
 
   showError(message) {

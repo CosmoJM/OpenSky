@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 — 2026-12-20
+- **Recycling and yard waste, set like the trash day** (#30): Settings and phone setup → Extras now have Recycling
+  (with the trash, its own day, every week or every other week, or none) and Yard waste (the trash day, the day after,
+  or its own day; every week or every other week; which months). Holidays move them a day, like the trash.
+- **Glass and cardboard weeks** (#30): when glass and cardboard / tins / plastic take turns, Home shows a bottle on
+  glass weeks and a box on the others. Pickup calendars that say "glass" or "cardboard" get the same icons.
+- **The keyboard in web pages** (#32): tapping a text box in a web page on the screen (Home Assistant's search, a
+  login…) brings up the on-screen keyboard, which types into the page like a real one. Also a Keyboard button next to
+  Back and Reload. Checked against a real Home Assistant.
+
 ## 2.0.1 — 2026-12-15
 - **Food: clearer messages when places can't be loaded.** A busy or down OpenStreetMap server (e.g. "answered 502")
   now says so in plain words: nothing is wrong with your setup, and when OpenSky will try again by itself. It also

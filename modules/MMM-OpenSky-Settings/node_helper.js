@@ -290,7 +290,8 @@ module.exports = NodeHelper.create({
         wordgame: (s.wordgame && s.wordgame.source) === "opensky" ? "opensky" : "nyt",
         photos: !(s.photos && s.photos.enabled === false),
         frameMinutes: s.photos && "frameMinutes" in s.photos && Number.isFinite(Number(s.photos.frameMinutes)) ? Math.max(0, Math.min(240, Math.round(Number(s.photos.frameMinutes)))) : 10,
-        trashDay: (s.pickup && s.pickup.trashDay) || ""
+        trashDay: (s.pickup && s.pickup.trashDay) || "",
+        ...this.pickupPrefs(s.pickup || {})
       },
       // web pages: what the screen needs to list / edit them (a PIN page's address and PIN stay in secrets.json)
       embeds: Object.entries(s.embeds || {}).map(([key, e]) => ({ key, title: (e && e.title) || key, icon: (e && e.icon) || (key === "smarthome" ? "smarthome" : "embed"), url: (e && e.url) || null, locked: this.embedLocked(key) })),
@@ -310,6 +311,13 @@ module.exports = NodeHelper.create({
     fs.renameSync(`${backup.SECRETS}.tmp`, backup.SECRETS);
     fs.chmodSync(backup.SECRETS, 0o600);
   },
+  // Recycling / yard waste days for the panel: "same" (with the trash) · "none" · "monday"… (yard: "" · "same" · "after" · "monday"…)
+  pickupPrefs(pk) {
+    const r = pk.recycling || {}, y = pk.yardWaste || {};
+    const name = (v) => (typeof v === "string" ? v.toLowerCase() : ["", "monday", "tuesday", "wednesday", "thursday", "friday"][Number(v)] || "");
+    return { recyclingDay: r.every === 0 ? "none" : name(r.day) || "same", yardDay: y.day === "same" || y.day === "after" ? y.day : name(y.day), cityPreset: !!pk.preset };
+  },
+
   embedLocked(key) {
     let sec; try { sec = this.readSecrets(); } catch (e) { return false; }
     const e = (sec.embeds || {})[key]; return !!(e && /^\d{4,8}$/.test(String(e.pin || "")));
@@ -379,6 +387,22 @@ module.exports = NodeHelper.create({
     if ("photos" in patch) { s.photos = s.photos || {}; s.photos.enabled = !!patch.photos; restartNeeded = true; }
     if ("frameMinutes" in patch) { s.photos = s.photos || {}; s.photos.frameMinutes = Math.max(0, Math.min(240, Math.round(Number(patch.frameMinutes)) || 0)); }   // live (the sidebar was told)
     if ("trashDay" in patch) { s.pickup = s.pickup || {}; s.pickup.trashDay = String(patch.trashDay || ""); restartNeeded = true; }
+    const DAY = /^(monday|tuesday|wednesday|thursday|friday)$/;
+    if ("recyclingDay" in patch) {
+      s.pickup = s.pickup || {};
+      const r = { ...(s.pickup.recycling || {}) }, v = String(patch.recyclingDay || "");
+      if (v === "none") r.every = 0;
+      else { if (r.every === 0) r.every = 1; if (DAY.test(v)) r.day = v; else delete r.day; }
+      if (Object.keys(r).length === 1 && r.every === 1) delete s.pickup.recycling; else s.pickup.recycling = r;
+      restartNeeded = true;
+    }
+    if ("yardDay" in patch) {
+      s.pickup = s.pickup || {};
+      const v = String(patch.yardDay || "");
+      if (!v) delete s.pickup.yardWaste;
+      else if (DAY.test(v) || v === "same" || v === "after") s.pickup.yardWaste = { every: 1, months: [4, 11], ...(s.pickup.yardWaste && s.pickup.yardWaste.day ? s.pickup.yardWaste : {}), day: v };
+      restartNeeded = true;
+    }
     if (patch.backup && typeof patch.backup === "object") {
       const b = { ...(s.backup || {}), ...patch.backup };
       if (!b.destination) delete b.destination;

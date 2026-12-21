@@ -374,6 +374,32 @@ module.exports = async (page, h, app) => {
     S.header.sports.league === "nba" && S.header.sports.team === "BOS" && S.wordgame.source === "opensky" && S.weather.provider === "openweathermap" && sec.weather?.openweathermap?.apiKey === "owm-key-123456" && S.weather.showLow === true,
     { look: S.look, pickup: S.pickup, sports: S.header.sports, wordgame: S.wordgame, weather: S.weather });
 
+  // ---- Extras: recycling and yard waste, like the trash day (#30) ----
+  const dateIn = async (label, v) => phone.evaluate(([l, val]) => {
+    const f = [...document.querySelectorAll("#extras .field")].find((x) => x.querySelector(".label")?.textContent.trim() === l);
+    const i = f.querySelector("input[type=date]"); i.value = val; i.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [label, v]);
+  await pick("#extras", "Recycling", "same");
+  await pick("#extras", "How often", "alt");
+  await h.sleep(200);
+  await dateIn("A glass week (any day in it)", "2027-01-06");
+  await pick("#extras", "Yard waste", "after");
+  await h.sleep(200);
+  await tap("#extras", ".seg button", "Every other week");
+  await h.sleep(200);
+  await dateIn("A yard-waste week (any day in it)", "2027-04-07");
+  await pick("#extras", "From", "5");
+  await pick("#extras", "Until", "10");
+  await save();
+  S = settings();
+  ok("extras: recycling every week with glass / cardboard taking turns (from a glass week), yard waste the day after trash every other week, May–October",
+    JSON.stringify(S.pickup.recycling) === '{"every":1,"alternate":true,"firstDate":"2027-01-06"}' && JSON.stringify(S.pickup.yardWaste) === '{"every":2,"months":[5,10],"day":"after","firstDate":"2027-04-07"}',
+    { recycling: S.pickup.recycling, yardWaste: S.pickup.yardWaste });
+  const hidden = await phone.evaluate(() => { const s = [...document.querySelectorAll("#extras .field")].find((x) => x.querySelector(".label")?.textContent.trim() === "City pickup schedule")?.querySelector("select"); if (!s || !s.options.length || s.options.length < 2) return "no presets"; s.value = s.options[1].value; s.dispatchEvent(new Event("change", { bubbles: true }));
+    const gone = ![...document.querySelectorAll("#extras .field .label")].some((x) => x.textContent.trim() === "Recycling");
+    s.value = ""; s.dispatchEvent(new Event("change", { bubbles: true })); return gone; });
+  ok("a city schedule hides the recycling / yard-waste fields (the city's schedule decides)", hidden === true, hidden);
+
   // ---- accent: any color as a code (typed, any case) or from the phone's color picker; then back to teal ----
   await type("#extras .hex-input", "#2E7D32");
   const chipOff = await phone.evaluate(() => !document.querySelector("#extras .chip.on") && document.querySelector("#extras .color-pick").value === "#2e7d32");

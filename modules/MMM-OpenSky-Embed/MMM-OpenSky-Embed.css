@@ -14,6 +14,8 @@
 }
 .oe-root svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
+/* the on-screen keyboard is up (typing into the page): the page gets shorter instead of hidden behind it */
+body.kb-open .oe-root { bottom: calc(40 * var(--vh) + 12px); }
 .oe-frame { position: absolute; inset: 0; border-radius: 26px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(31, 41, 55, .07); }
 .oe-view { width: 100%; height: 100%; display: flex; border: 0; }
 

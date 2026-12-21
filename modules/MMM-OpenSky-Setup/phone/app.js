@@ -926,6 +926,38 @@
     const pk = S.pickup, hd = S.header, wg = S.wordgame, w = S.weather;
     if (!hd.sports || typeof hd.sports !== "object") hd.sports = { league: "nfl", team: "" };
     const days = [["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]];
+    // recycling + yard waste, like the trash day (hidden while a city schedule decides them)
+    const pickupBox = el("div");
+    const WEEKDAYS = days.slice(1);
+    const MONTHS = [...Array(12)].map((_, i) => [String(i + 1), new Date(2026, i, 1).toLocaleDateString(undefined, { month: "long" })]);
+    const dateIn = (value, onpick) => el("input", { type: "date", class: "input", value: value || "", onchange: (e) => onpick(e.target.value) });
+    function drawPickup() {
+      if (pk.preset) return pickupBox.replaceChildren();
+      const r = pk.recycling || {}, y = pk.yardWaste && pk.yardWaste.day ? pk.yardWaste : null;
+      const setR = (patch) => { pk.recycling = { ...r, ...patch }; for (const k of Object.keys(pk.recycling)) if (pk.recycling[k] === undefined) delete pk.recycling[k]; change(); drawPickup(); };
+      const rDay = r.every === 0 ? "none" : r.day || "same";
+      const how = r.alternate ? (r.every === 2 ? "alt2" : "alt") : r.every === 2 ? "2" : "1";
+      const rows = [field("Recycling", select([["same", pk.trashDay ? "Same day as the trash" : "Not set"], ["none", "No recycling pickup"], ...WEEKDAYS], rDay,
+        (v) => setR(v === "none" ? { every: 0 } : { every: r.every === 0 ? 1 : r.every, day: v === "same" ? undefined : v })))];
+      if (rDay !== "none") {
+        rows.push(field("How often", select([["1", "Every week"], ["2", "Every other week"], ["alt", "Every week: glass one week, cardboard / tins / plastic the next"], ["alt2", "Every other week, glass and cardboard taking turns"]], how,
+          (v) => setR({ every: v === "2" || v === "alt2" ? 2 : 1, alternate: v.startsWith("alt") || undefined })),
+          "Glass weeks show a bottle, the others a box."));
+        if (how !== "1") rows.push(field(r.alternate ? "A glass week (any day in it)" : "A recycling week (any day in it)", dateIn(r.firstDate, (v) => setR({ firstDate: v || undefined })), "Pick a date from a week you know — the rest are counted from it."));
+      }
+      const setY = (patch) => { pk.yardWaste = patch === null ? undefined : { every: 1, months: [4, 11], ...(y || {}), ...patch }; if (!pk.yardWaste) delete pk.yardWaste; change(); drawPickup(); };
+      rows.push(field("Yard waste", select([["", "No yard waste pickup"], ["same", "Same day as the trash"], ["after", "The day after the trash"], ...WEEKDAYS], y ? y.day : "", (v) => setY(v ? { day: v } : null))));
+      if (y) {
+        rows.push(field("How often", seg([["1", "Every week"], ["2", "Every other week"]], y.every === 2 ? "2" : "1", (v) => setY({ every: Number(v) }))));
+        if (y.every === 2) rows.push(field("A yard-waste week (any day in it)", dateIn(y.firstDate, (v) => setY({ firstDate: v || undefined }))));
+        const m = Array.isArray(y.months) ? y.months : [4, 11];
+        rows.push(el("div", { class: "two" },
+          field("From", select(MONTHS, String(m[0]), (v) => setY({ months: [Number(v), m[1]] }))),
+          field("Until", select(MONTHS, String(m[1]), (v) => setY({ months: [m[0], Number(v)] })))));
+      }
+      pickupBox.replaceChildren(...rows);
+    }
+    drawPickup();
     const weatherKey = el("div");
     const drawWeather = (p) => weatherKey.replaceChildren(...(p === "openweathermap" ? [field("OpenWeatherMap API key", secretInput("weather.openweathermap.apiKey", "Paste the key"))] : []));
     drawWeather(w.provider || "open-meteo");
@@ -933,8 +965,9 @@
       accentField(),
       field("Look", seg([["light", "Light"], ["dark", "Dark"], ["auto", "Automatic"]], ["dark", "auto"].includes(S.look && S.look.theme) ? S.look.theme : "light", (v) => { S.look = S.look || {}; if (v === "light") delete S.look.theme; else S.look.theme = v; change(); }),
         "Automatic: dark from sunset to sunrise."),
-      field("Trash day", select(days, pk.trashDay || "", (v) => { pk.trashDay = v; change(); })),
-      (info.presets || []).length ? field("City pickup schedule", select([["", "None — just my trash day"], ...info.presets.map((p) => [p, p.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ (\w\w)$/, (m) => m.toUpperCase())])], pk.preset || "", (v) => { pk.preset = v; change(); }), "Adds recycling, yard waste and holiday delays.") : null,
+      field("Trash day", select(days, pk.trashDay || "", (v) => { pk.trashDay = v; change(); drawPickup(); })),
+      (info.presets || []).length ? field("City pickup schedule", select([["", "None — just my trash day"], ...info.presets.map((p) => [p, p.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ (\w\w)$/, (m) => m.toUpperCase())])], pk.preset || "", (v) => { pk.preset = v; change(); drawPickup(); }), "Adds recycling, yard waste and holiday delays.") : null,
+      pickupBox,
       field("Or a pickup calendar link", el("input", { type: "password", class: "input", autocomplete: "off", inputmode: "url",
         placeholder: isSet("calendar.sources.Pickup") ? "Saved ✓ — paste a new link to replace it" : "https://… (your city or ReCollect)",
         oninput: (e) => { const v = e.target.value.trim(); pending["calendar.sources.Pickup"] = v; pk.url = v ? "secret" : (isSet("calendar.sources.Pickup") ? "secret" : ""); if (!pk.url) delete pk.url; change(); } }),

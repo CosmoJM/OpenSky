@@ -108,8 +108,11 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
 - The key (`smarthome` here) is what you put in `pages`. Lower-case letters, digits and `-`.
 - `title` is the sidebar label; `icon` is one of `embed globe smarthome camera play music cart food school briefcase
   heart chart cloud car paw book`; `zoom` (e.g. `0.8`) fits more of a busy page.
-- Log in once on the screen (the keyboard appears); the page remembers it like a browser does.
-- **Back** and **Reload** buttons sit in the bottom-right corner.
+- Log in once on the screen; the page remembers it like a browser does.
+- **Typing:** tap any text box in the page (a Home Assistant search, a login) and the on-screen keyboard comes up and
+  types into it like a real keyboard; Return works too. The page gets shorter so the box stays in sight.
+- **Back**, **Keyboard** and **Reload** buttons sit in the bottom-right corner. The Keyboard button opens the
+  keyboard by hand, for the rare page that doesn't say a box was tapped (tap the box first, then the button).
 - **Private address or a PIN:** put them in `secrets.json`, not here (opensky.json can be read by devices on your Wi-Fi):
   ```json
   "embeds": { "money": { "url": "http://192.168.1.50:8080/", "pin": "4826" } }
@@ -329,18 +332,32 @@ A **Food** page (phone setup → Food, or add `"food"` to `pages`): places to ea
   `secrets.json → photos.immich.apiKey`; create it in Immich under Account Settings → *API Keys*.
 - `"enabled": false`: no photo card.
 
-## Trash and recycling day
+## Trash, recycling and yard waste
 ```json
-"pickup": { "trashDay": "monday", "preset": "" }
+"pickup": {
+  "trashDay": "monday",
+  "recycling": { "day": "monday", "every": 1, "alternate": true, "firstDate": "2027-01-04" },
+  "yardWaste": { "day": "after", "every": 1, "months": [4, 11] }
+}
 ```
-A small trash-can icon appears on pickup days in the week view. It moves a day later after a holiday.
-- `trashDay`: `"monday"` … `"friday"`. Leave it `""` for no icons.
+Small icons appear on pickup days in the week view: a trash can, recycling (a bottle on glass weeks, a box on
+cardboard / tins / plastic weeks) and a leaf for yard waste. They move a day later after a holiday. Settings on the
+screen and phone setup → Extras set all of this; only `trashDay` is needed.
+- `trashDay`: `"monday"` … `"friday"`. Leave it `""` for no trash icon.
+- `recycling` (leave it out = every week with the trash, one icon):
+  - `day`: its own weekday, if it isn't picked up with the trash.
+  - `every`: `1` every week, `2` every other week, `0` no recycling.
+  - `alternate`: `true` when glass and cardboard / tins / plastic take turns (one kind each recycling week).
+  - `firstDate`: any date in a week you know — a recycling week (`every: 2`) or a glass week (`alternate`).
+- `yardWaste` (leave it out = none): `day` (`"same"` as the trash, `"after"` the trash, or a weekday), `every`
+  (`1` or `2`, with `firstDate` for `2`) and `months` (`[4, 11]` = April to November; `[11, 2]` wraps the new year).
 - `preset`: a city's full schedule, including yard waste and holidays. Current presets: `"new-bedford-ma"`. Want your city added? Open an issue on GitHub with a link to its schedule, or ask an AI assistant to make one with `lib/pickup-presets/new-bedford-ma.json` as the example.
 - **From a calendar:** many cities (and services like ReCollect) publish pickup days as a calendar link.
   `"pickup": { "url": "https://…" }` — or keep it private (it can contain your address): `"url": "secret"` and the
-  link in `secrets.json → calendar.sources.Pickup`. Events with "trash/garbage/refuse", "recycling" or
-  "yard/leaf/compost" in their names become the icons (they don't show as events). Works together with `trashDay`.
-- Your own rules (every-other-week recycling, yard-waste weeks…) can go here too; see the notes at the top of `lib/client/pickup.js`.
+  link in `secrets.json → calendar.sources.Pickup`. Events with "trash/garbage/refuse/rubbish", "recycling",
+  "glass" (bottle), "cardboard/paper/tins/plastic" (box) or "yard/leaf/compost" in their names become the icons
+  (they don't show as events). Works together with the settings above.
+- City-style rules (yard-waste weeks listed one by one…): see the notes at the top of `lib/client/pickup.js`.
 
 ## Screen and timers
 ```json
@@ -355,7 +372,8 @@ A small trash-can icon appears on pickup days in the week view. It moves a day l
 ```json
 "keyboard": { "enabled": true }
 ```
-A keyboard slides up whenever you tap a text box (adding a list item, naming an event). Turn it off with `false`
+A keyboard slides up whenever you tap a text box (adding a list item, naming an event, a box in a web page such as
+Home Assistant's). Turn it off with `false`
 if you use a real keyboard. Dates and times use pickers instead.
 
 ## The Settings panel (on the screen)
@@ -367,7 +385,7 @@ if you use a real keyboard. Dates and times use pickers instead.
 | Sleep at night | The screen goes dark at "Off at" and comes back at "On at". A touch wakes it; it sleeps again after 3 quiet minutes. A running timer keeps it on. |
 | Volume / Test | The Pi's speaker volume; Test plays the timer chime. |
 | Pages | Turn pages on/off and change their order (also on the phone). |
-| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, trash day. |
+| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, trash, recycling and yard-waste days. |
 | Backups | Every night to a USB stick, a network folder or the Pi itself — the list shows what the Pi can reach right now; keep 7–90; passwords included only if you switch it on; **Back up now**. |
 | System | Internet, the Pi's address, the OpenSky version (and **Update** when there is one), Reload, Restart OpenSky, Restart Pi, Shut down. The last three ask you to tap twice. |
 

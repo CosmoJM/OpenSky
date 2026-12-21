@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Form page</title>
+<style>body { font: 20px sans-serif; margin: 30px; } input, textarea { font: inherit; display: block; margin: 12px 0; width: 400px; } </style></head>
+<body>
+<h1 id="hello">Form page</h1>
+<!-- like Home Assistant: the search box lives inside nested web components (shadow DOM) -->
+<ha-like-search></ha-like-search>
+<form id="f"><input id="plain" type="text" placeholder="plain box"></form>
+<textarea id="notes" placeholder="notes"></textarea>
+<input id="user" type="text" autocomplete="username" placeholder="username">
+<div id="ce" contenteditable="true" style="border:1px solid #999; min-height: 30px; width: 400px"></div>
+<button id="btn">A button</button>
+<script>
+  window.submitted = 0;
+  document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); window.submitted++; });
+  class Inner extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = '<input id="q" type="search" placeholder="Search…">';
+    this.shadowRoot.getElementById("q").addEventListener("input", (e) => { window.searched = e.target.value; }); } }
+  class Outer extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<ha-like-inner></ha-like-inner>"; } }
+  customElements.define("ha-like-inner", Inner); customElements.define("ha-like-search", Outer);
+  window.deepInput = () => document.querySelector("ha-like-search").shadowRoot.querySelector("ha-like-inner").shadowRoot.getElementById("q");
+</script>
+</body></html>
