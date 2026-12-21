@@ -7,6 +7,8 @@
  * - body.kb-open while it's up, so popups move above it (styles in MMM-OpenSky-Keyboard.css).
  * - Hold a letter for its accents (á, é, ñ, ç, ü, ß…), as on a phone: they pop up above the key; tap one.
  * Other modules may call showKeyboard() / hideKeyboard() (never show()/hide(): those are MagicMirror's own).
+ * - A "remote" target types somewhere this page can't reach itself (a web page on an embed page, MMM-OpenSky-Embed):
+ *   { remote: true, view, isConnected, empty, type, multi, insert(text), key("Backspace" | "Enter"), blur() }.
  */
 Module.register("MMM-OpenSky-Keyboard", {
   defaults: {
@@ -31,7 +33,12 @@ Module.register("MMM-OpenSky-Keyboard", {
     this.target = null;
     document.addEventListener("focusin", (e) => { if (this.typeable(e.target)) this.showKeyboard(e.target); }, true);
     // nothing typeable focused any more → hide (checked after the focus settles)
-    document.addEventListener("focusout", () => setTimeout(() => { if (!this.typeable(document.activeElement)) this.hideKeyboard(); }, 120), true);
+    // (typing into a web page: the focus is on its <webview>, which says itself when its box is done)
+    document.addEventListener("focusout", () => setTimeout(() => {
+      if (this.typeable(document.activeElement)) return;
+      if (this.target && this.target.remote && document.activeElement === this.target.view) return;
+      this.hideKeyboard();
+    }, 120), true);
     // While it's open, pressing a button (a popup's Add / Save / Cancel…) must not take the focus off the text box:
     // the keyboard would close and the popup slide back down while the finger is still on the screen, so the finger
     // was lifted somewhere else and the tap was lost (on touchscreens; Return worked). The button's click still runs.
@@ -109,6 +116,7 @@ Module.register("MMM-OpenSky-Keyboard", {
     if (key === "{hide}") { if (el) el.blur(); this.hideKeyboard(); return; }
     if (key === "{shift}") { this.shift = !this.shift; this.draw(); return; }
     if (key === "{numbers}" || key === "{letters}") { this.layer = key === "{numbers}" ? "numbers" : "letters"; this.shift = false; this.draw(); return; }
+    if (el && el.remote) { this.pressRemote(el, key); return; }
     if (!el || !document.body.contains(el)) { this.hideKeyboard(); return; }
     if (key === "{enter}") {
       if (el.tagName === "TEXTAREA") this.insert(el, "\n");
@@ -125,6 +133,18 @@ Module.register("MMM-OpenSky-Keyboard", {
     this.insert(el, ch);
     if (this.shift) { this.shift = false; this.draw(); }   // shift is for one letter
     if (this.layer === "numbers" && ch === " ") { this.layer = "letters"; this.draw(); }   // back to letters after a space
+  },
+
+  // into a web page: real key presses there (its own page sees ordinary typing)
+  pressRemote(el, key) {
+    if (!el.isConnected) { this.hideKeyboard(); return; }
+    if (key === "{enter}") { el.key("Enter"); return; }
+    if (key === "{back}") { el.key("Backspace"); return; }
+    let ch = key === "{space}" ? " " : key;
+    if (this.shift && this.layer === "letters") ch = ch.toUpperCase();
+    el.insert(ch);
+    if (this.shift) { this.shift = false; this.draw(); }
+    if (this.layer === "numbers" && ch === " ") { this.layer = "letters"; this.draw(); }
   },
 
   openAccents(key) {
@@ -170,10 +190,12 @@ Module.register("MMM-OpenSky-Keyboard", {
   /* ---------------- public ---------------- */
   showKeyboard(el) {
     this.build();
-    this.target = el && el.tagName ? el : (this.typeable(document.activeElement) ? document.activeElement : this.target);
-    this.layer = this.target && /^(tel|number)$/i.test(this.target.getAttribute("type") || "") ? "numbers" : "letters";
+    this.target = el && (el.tagName || el.remote) ? el : (this.typeable(document.activeElement) ? document.activeElement : this.target);
+    const t = this.target, remote = !!(t && t.remote);
+    this.layer = t && /^(tel|number)$/i.test((remote ? t.type : t.getAttribute("type")) || "") ? "numbers" : "letters";
     // an empty box starts with a capital letter (like a phone); data-okb-caps="off" turns that off
-    this.shift = !!(this.target && !this.target.value && this.layer === "letters" && this.target.dataset.okbCaps !== "off");
+    // (not in a web page's search / address / password boxes)
+    this.shift = !!(t && this.layer === "letters" && (remote ? t.empty && !/^(search|email|url|password)$/i.test(t.type) : !t.value && t.dataset.okbCaps !== "off"));
     this.draw();
     this.root.hidden = false;
     document.body.classList.add("kb-open");

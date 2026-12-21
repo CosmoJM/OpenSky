@@ -108,8 +108,11 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
 - The key (`smarthome` here) is what you put in `pages`. Lower-case letters, digits and `-`.
 - `title` is the sidebar label; `icon` is one of `embed globe smarthome camera play music cart food school briefcase
   heart chart cloud car paw book`; `zoom` (e.g. `0.8`) fits more of a busy page.
-- Log in once on the screen (the keyboard appears); the page remembers it like a browser does.
-- **Back** and **Reload** buttons sit in the bottom-right corner.
+- Log in once on the screen; the page remembers it like a browser does.
+- **Typing:** tap any text box in the page (a Home Assistant search, a login) and the on-screen keyboard comes up and
+  types into it like a real keyboard; Return works too. The page gets shorter so the box stays in sight.
+- **Back**, **Keyboard** and **Reload** buttons sit in the bottom-right corner. The Keyboard button opens the
+  keyboard by hand, for the rare page that doesn't say a box was tapped (tap the box first, then the button).
 - **Private address or a PIN:** put them in `secrets.json`, not here (opensky.json can be read by devices on your Wi-Fi):
   ```json
   "embeds": { "money": { "url": "http://192.168.1.50:8080/", "pin": "4826" } }
@@ -369,7 +372,8 @@ screen and phone setup → Extras set all of this; only `trashDay` is needed.
 ```json
 "keyboard": { "enabled": true }
 ```
-A keyboard slides up whenever you tap a text box (adding a list item, naming an event). Turn it off with `false`
+A keyboard slides up whenever you tap a text box (adding a list item, naming an event, a box in a web page such as
+Home Assistant's). Turn it off with `false`
 if you use a real keyboard. Dates and times use pickers instead.
 
 ## The Settings panel (on the screen)
