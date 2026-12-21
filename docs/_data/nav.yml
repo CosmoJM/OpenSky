@@ -6,12 +6,14 @@
   children:
     - { title: Settings, url: /configure.html }
     - { title: Google Calendar, url: /google-calendar.html }
+    - { title: Outlook Calendar, url: /outlook-calendar.html }
 - title: Add-ons
   children:
     - { title: Music, url: /music.html }
 - title: Help
   children:
     - { title: Troubleshooting, url: /troubleshooting.html }
+    - { title: What's new, url: "https://github.com/CosmoJM/OpenSky/blob/main/CHANGELOG.md" }
 - title: Development
   children:
     - { title: Architecture, url: /development/architecture.html }

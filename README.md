@@ -4,10 +4,12 @@
 A friendly family wall calendar and home dashboard for a Raspberry Pi touchscreen — the week ahead, shared lists,
 timers, photos, weather and smart-home controls on one screen. Built on [MagicMirror²](https://magicmirror.builders/).
 
-> **v2.0** — what's in it: [CHANGELOG.md](CHANGELOG.md). Where it's heading: [PLAN.md](PLAN.md).
+> **v2.3** — the newest release. **Documentation:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) ·
+> what changed: [CHANGELOG.md](CHANGELOG.md) · where it's heading: [PLAN.md](PLAN.md).
 
 **Watch the intro video** (YouTube):
 
+<!-- VIDEO: the newest video goes here (swap the id in both links: img.youtube.com/vi/<id>/… and watch?v=<id>) -->
 [![OpenSky intro video on YouTube](https://img.youtube.com/vi/qnbN82BGLP4/maxresdefault.jpg)](https://www.youtube.com/watch?v=qnbN82BGLP4)
 
 ![The Home page: the week ahead, lists and a photo](docs/assets/screenshots/home.jpg)
@@ -33,8 +35,8 @@ timers, photos, weather and smart-home controls on one screen. Built on [MagicMi
 <sub>Screenshots use a made-up family, made-up places and demo pictures (`node tools/harness.js tools/demo/screenshots.js`).</sub>
 
 ## What you get
-- **Home:** the week ahead with everyone's events in their colors, weather, trash-day icons, tonight's dinner, your lists and a photo.
-- **Calendar:** month or agenda; tap to see, add, edit or delete events.
+- **Home:** the week ahead with everyone's events in their colors, weather, trash, recycling and yard-waste days, tonight's dinner, your lists and a photo.
+- **Calendar:** month or agenda; tap to see, add, edit or delete events. Past events faded, greyed out or hidden — your pick.
 - **People:** a circle for each person at the top — tap one to see just their calendars and lists.
 - **Chores:** a column per person with today's chores, stars and a weekly reward.
 - **Meals:** plan the week's meals; a saved meal's ingredients go on your grocery list in one tap.
@@ -43,20 +45,33 @@ timers, photos, weather and smart-home controls on one screen. Built on [MagicMi
 - **Timer**, word game, holiday & birthday countdown, your team's game day, photos from your phone, a folder, a USB stick or Immich — and a **photo frame** when nobody's using it.
 - Works with Google, iCloud, Fastmail, Nextcloud, Outlook / Microsoft 365 (editing needs an advanced setup) or any calendar link — or no account at all.
 - **Light or dark** (or automatic at sunset), and in **English, Español, Français, Deutsch or Português (Brasil)** — translation fixes welcome.
+- **Your own web pages** as pages — a Home Assistant dashboard, a camera, a school portal — with the on-screen
+  keyboard typing into them.
+- **Set up from your phone:** scan the QR code on the screen; people, calendars, lists, photos and passwords in
+  phone-friendly forms. Nothing to type on the screen.
 - **Add-on — Music:** the screen becomes an AirPlay and Spotify speaker, with a Music page
-  ([docs/music.md](docs/music.md)): `opensky addon music`.
+  ([Music add-on](https://cosmojm.github.io/OpenSky/music.html)): `opensky addon music`.
+
+## What's new in 2.x
+- **2.3** — scrolling works on touchscreens that act as a mouse (sliders worked, lists didn't scroll).
+- **2.2** — past events: faded, greyed out (past days too, so today stands out) or hidden.
+- **2.1** — recycling and yard waste set like the trash day; glass and cardboard weeks; the keyboard types into web pages.
+- **2.0.1** — Food explains in plain words when places can't be loaded, and tries again by itself.
+- **2.0** — people, chores, meals, Food, the agenda, the photo frame, the dark look and five languages.
+
+Everything, release by release: [CHANGELOG.md](CHANGELOG.md). Update a screen with `opensky update`.
 
 ## Install
 On a Raspberry Pi 4/5 with Raspberry Pi OS (64-bit, desktop) and a touchscreen:
 ```bash
 git clone https://github.com/CosmoJM/OpenSky.git ~/OpenSky && cd ~/OpenSky && ./install.sh
 ```
-Step by step: [docs/install.md](docs/install.md) · settings: [docs/configure.md](docs/configure.md) ·
-Google Calendar with editing: [docs/google-calendar.md](docs/google-calendar.md) ·
-Outlook with editing (advanced): [docs/outlook-calendar.md](docs/outlook-calendar.md) ·
-help: [docs/troubleshooting.md](docs/troubleshooting.md)
+Step by step: [Install](https://cosmojm.github.io/OpenSky/install.html) · settings: [Settings](https://cosmojm.github.io/OpenSky/configure.html) ·
+Google Calendar with editing: [Google Calendar](https://cosmojm.github.io/OpenSky/google-calendar.html) ·
+Outlook with editing (advanced): [Outlook Calendar](https://cosmojm.github.io/OpenSky/outlook-calendar.html) ·
+help: [Troubleshooting](https://cosmojm.github.io/OpenSky/troubleshooting.html)
 
 ## Docs
-- **For people:** the [documentation site](https://chelming.github.io/OpenSky/) (or browse [`docs/`](docs/README.md)).
+- **For people:** the [documentation site](https://cosmojm.github.io/OpenSky/) (or browse [`docs/`](docs/README.md)).
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md).
 - **For AI assistants:** start with [`AGENTS.md`](AGENTS.md).
