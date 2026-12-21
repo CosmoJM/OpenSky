@@ -484,7 +484,7 @@
               el("li", {}, "OAuth consent screen → Branding: app name, support email, home page and privacy policy links (any web address, e.g. https://github.com/CosmoJM/OpenSky), add that domain (github.com) under Authorized domains, and your email → Save. Google won't let you publish without these."),
               el("li", {}, "APIs & Services → OAuth consent screen → Audience → Publish app → In production (otherwise the sign-in stops working after 7 days)."),
               el("li", {}, "OAuth consent screen → Clients → Create client → type “Desktop app” → copy the Client ID and Client secret below.")),
-            el("p", {}, "More detail: ", el("a", { href: "https://github.com/CosmoJM/OpenSky/blob/main/docs/google-calendar.md", target: "_blank", rel: "noopener" }, "the Google Calendar setup guide"), ".")));
+            el("p", {}, "More detail: ", el("a", { href: "https://cosmojm.github.io/OpenSky/google-calendar.html", target: "_blank", rel: "noopener" }, "the Google Calendar setup guide"), ".")));
           if (!d.g.clientSet) box.append(
             field("Client ID", text(d.cid, (v) => { d.cid = v.trim(); }, { placeholder: "….apps.googleusercontent.com", autocapitalize: "off" })),
             field("Client secret", el("input", { type: "password", class: "input", autocomplete: "off", value: d.csec, oninput: (e) => { d.csec = e.target.value.trim(); } })));
@@ -520,7 +520,7 @@
               el("li", {}, "Authentication → Advanced settings → “Allow public client flows” → Yes → Save."),
               el("li", {}, "API permissions → Add a permission → Microsoft Graph → Delegated → Calendars.ReadWrite → Add."),
               el("li", {}, "Overview → copy the Application (client) ID below.")),
-            el("p", {}, "More detail: ", el("a", { href: "https://github.com/CosmoJM/OpenSky/blob/main/docs/outlook-calendar.md", target: "_blank", rel: "noopener" }, "the Outlook setup guide"), ".")));
+            el("p", {}, "More detail: ", el("a", { href: "https://cosmojm.github.io/OpenSky/outlook-calendar.html", target: "_blank", rel: "noopener" }, "the Outlook setup guide"), ".")));
           if (!d.ocode) box.append(
             field("Application (client) ID", text(d.ocid, (v) => { d.ocid = v.trim(); }, { placeholder: "1a2b3c4d-…", autocapitalize: "off" })),
             el("button", { type: "button", class: "btn primary block", disabled: d.obusy, onclick: () => run(async () => {

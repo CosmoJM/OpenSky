@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Documentation website:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) — the docs with a menu,
+  search-friendly pages and a phone layout (thanks @chelming, #13 / #14). The phone setup's Google and Outlook guides
+  link there.
+
 ## 2.3.0 — 2026-12-21
 - **Scrolling works on touchscreens that act as a mouse.** Some touchscreens tell the Pi they're a mouse: sliders
   worked, but Settings (and every list) wouldn't scroll with a finger. A drag now scrolls whatever is under it —
