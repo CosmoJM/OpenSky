@@ -268,7 +268,7 @@
       loc.name = us && r.admin1 ? `${r.name}, ${r.admin1}` : [r.name, r.country].filter(Boolean).join(", ");
       loc.latitude = Math.round(r.latitude * 10000) / 10000; loc.longitude = Math.round(r.longitude * 10000) / 10000;
       S.locale.units = ["US", "LR", "MM"].includes(r.country_code) ? "imperial" : "metric";
-      if (r.country_code) { S.locale.country = r.country_code; if (S.calendar.holidays !== "none") S.calendar.holidays = r.country_code; }
+      if (r.country_code) { S.locale.country = r.country_code; if (S.calendar.holidays !== "none" && !/^(https?|webcal):/i.test(String(S.calendar.holidays || ""))) S.calendar.holidays = r.country_code; }
       S.locale.timeFormat = ["US", "CA", "AU", "NZ", "PH", "IN", "MX"].includes(r.country_code) ? 12 : 24;
       if (r.timezone && info.timezone && r.timezone !== info.timezone) toast(`Heads-up: the Pi's clock is set to ${info.timezone}`, "");
       change(); render();
@@ -407,11 +407,32 @@
     const kind = (c) => c.type === "local" ? "On this screen · add & edit on the screen" : c.type === "caldav" ? "iCloud / CalDAV · add & edit" : c.type === "google" ? `Google${c.readOnly ? " · view only" : " · add & edit"}` : c.type === "outlook" ? `Outlook${c.readOnly ? " · view only" : " · add & edit"}` : "Calendar link · read-only";
     cal.sources.forEach((c, i) => list.append(row(hex(shownColor(c) || "blue"), c.name, kind(c), () => editCalendar(i))));
     if (!cal.sources.length) list.append(el("p", { class: "empty" }, "No calendars yet."));
+    // Public holidays: a country (its name in the phone's language), a holiday calendar's link, or off; and how they show
+    const holidaysBox = el("div");
+    const isLink = (v) => /^(https?|webcal):\/\//i.test(String(v || "").trim());
+    let linkMode = isLink(cal.holidays);
+    function drawHolidays() {
+      let dn = null; try { dn = new Intl.DisplayNames([document.documentElement.lang || navigator.language || "en", "en"], { type: "region" }); } catch (e) { /* codes */ }
+      const name = (c) => { try { return (dn && dn.of(c)) || c; } catch (e) { return c; } };
+      const countries = (info.countries || ["US"]).map((c) => [c, name(c)]).sort((a, b) => a[1].localeCompare(b[1]));
+      const cur = linkMode ? "link" : cal.holidays === "none" ? "none" : String(cal.holidays || "US").toUpperCase();
+      const rows = [field("Public holidays", select([["none", "Off"], ["link", "My own holiday calendar (a link)"], ...countries], cur, (v) => {
+        linkMode = v === "link";
+        if (!linkMode) { cal.holidays = v; if (v !== S.locale.country) delete cal.holidaysRegion; }
+        else if (!isLink(cal.holidays)) cal.holidays = "none";   // until a link is pasted
+        change(); drawHolidays();
+      }), "On the calendar and the countdown pill. They also move trash & recycling days (Extras).")];
+      if (linkMode) rows.push(field("Holiday calendar link", el("input", { type: "url", class: "input", autocomplete: "off", autocapitalize: "off", inputmode: "url", placeholder: "https://… or webcal://… (.ics)", value: isLink(cal.holidays) ? cal.holidays : "",
+        oninput: (e) => { const v = e.target.value.trim(); cal.holidays = isLink(v) ? v : "none"; change(); } }), "Any public holiday calendar, e.g. one from Google Calendar or your government's website."));
+      if (cur !== "none") rows.push(field("Holidays show as", seg([["event", "Events"], ["day", "Shaded days"]], cal.holidayStyle === "day" ? "day" : "event", (v) => { if (v === "day") cal.holidayStyle = "day"; else delete cal.holidayStyle; change(); }),
+        "Shaded days: the day is tinted, with the holiday's name, instead of an event."));
+      holidaysBox.replaceChildren(...rows);
+    }
+    drawHolidays();
     return section("calendars", "calendar", "Calendars", "Each with its own color",
       list,
       el("button", { type: "button", class: "add", onclick: addCalendar }, icon("plus"), "Add a calendar"),
-      el("div", { class: "line" }, el("span", {}, el("b", {}, "Public holidays"), el("small", {}, `${S.locale.country || (cal.holidays && cal.holidays !== "none" ? cal.holidays : "US")} · on the calendar and the countdown`)),
-        toggle(!!cal.holidays && cal.holidays !== "none", (v) => { cal.holidays = v ? (S.locale.country || "US") : "none"; change(); }, "Public holidays")),
+      holidaysBox,
       field("Calendar page opens on", seg([["month", "Month"], ["agenda", "Agenda"]], cal.view === "agenda" ? "agenda" : "month", (v) => { cal.view = v; change(); }),
         "Agenda: every event from today on, in order. The page has a switch for both."),
       field("Past events", seg([["fade", "Faded"], ["grey", "Greyed out"], ["hide", "Hidden"]], ["grey", "hide"].includes(cal.pastEvents) ? cal.pastEvents : "fade", (v) => { if (v === "fade") delete cal.pastEvents; else cal.pastEvents = v; change(); }),
@@ -939,8 +960,11 @@
       const setR = (patch) => { pk.recycling = { ...r, ...patch }; for (const k of Object.keys(pk.recycling)) if (pk.recycling[k] === undefined) delete pk.recycling[k]; change(); drawPickup(); };
       const rDay = r.every === 0 ? "none" : r.day || "same";
       const how = r.alternate ? (r.every === 2 ? "alt2" : "alt") : r.every === 2 ? "2" : "1";
-      const rows = [field("Recycling", select([["same", pk.trashDay ? "Same day as the trash" : "Not set"], ["none", "No recycling pickup"], ...WEEKDAYS], rDay,
-        (v) => setR(v === "none" ? { every: 0 } : { every: r.every === 0 ? 1 : r.every, day: v === "same" ? undefined : v })))];
+      const rows = [];
+      if (pk.trashDay) rows.push(el("div", { class: "line" }, el("span", {}, el("b", {}, "Holidays move pickups a day later"), el("small", {}, "Turn off if pickups don't change on holidays where you live")),
+        toggle(pk.holidayRule !== "none", (v) => { if (v) delete pk.holidayRule; else pk.holidayRule = "none"; change(); }, "Holidays move pickups a day later")));
+      rows.push(field("Recycling", select([["same", pk.trashDay ? "Same day as the trash" : "Not set"], ["none", "No recycling pickup"], ...WEEKDAYS], rDay,
+        (v) => setR(v === "none" ? { every: 0 } : { every: r.every === 0 ? 1 : r.every, day: v === "same" ? undefined : v }))));
       if (rDay !== "none") {
         rows.push(field("How often", select([["1", "Every week"], ["2", "Every other week"], ["alt", "Every week: glass one week, cardboard / tins / plastic the next"], ["alt2", "Every other week, glass and cardboard taking turns"]], how,
           (v) => setR({ every: v === "2" || v === "alt2" ? 2 : 1, alternate: v.startsWith("alt") || undefined })),

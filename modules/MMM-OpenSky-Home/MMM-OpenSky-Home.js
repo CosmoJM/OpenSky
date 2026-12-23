@@ -73,6 +73,12 @@ Module.register("MMM-OpenSky-Home", {
       return;
     }
     if (n === "OPENSKY_PAST_EVENTS") { this.renderCalendar(); return; }   // Past events setting changed
+    // the Holidays calendar's days: shaded tiles (holidayStyle "day") and the pickup days they move
+    if (n === "OPENSKY_HOLIDAYS" && payload && payload.days) {
+      const key = JSON.stringify(payload);
+      if (key !== this._holKey) { this._holKey = key; this.holidays = payload; if (this.root) this.renderCalendar(); }
+      return;
+    }
     if (n === "OPENSKY_PICKUP_EVENTS" && Array.isArray(payload)) {
       const key = JSON.stringify(payload);
       if (key !== this._pickupKey) { this._pickupKey = key; this.pickupEvents = payload; this.renderCalendar(); }
@@ -400,7 +406,8 @@ Module.register("MMM-OpenSky-Home", {
 
   dayTile(day, events, isToday) {
     const tile = document.createElement("div");
-    tile.className = "hd-day" + (isToday ? " hd-is-today" : "");
+    const H = this.holidays, hol = H && H.style === "day" && H.days ? H.days[this.ymd(day)] : null;
+    tile.className = "hd-day" + (isToday ? " hd-is-today" : "") + (hol ? " hd-holiday" : "");
     const weather = this.forecast[this.dateKey(day)];
     tile.innerHTML = `
       <div class="hd-day-head">
@@ -408,7 +415,7 @@ Module.register("MMM-OpenSky-Home", {
         <span class="hd-day-num">${day.getDate()}</span>
         <span class="hd-day-wx">${weather ? `${this.weatherIcon(weather.id)}<span>${weather.high}°</span>${this.config.weatherLow && Number.isFinite(weather.low) ? `<span class="hd-day-lo">${weather.low}°</span>` : ""}` : ""}</span>
       </div>
-      <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}${isToday ? this.choresLeft(day) : ""}${this.mealOf(day)}</div>
+      <div class="hd-day-count"><span${hol ? ` class="hd-hol-name"` : ""}>${hol ? this.esc(hol.join(" · ")) : events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}${isToday ? this.choresLeft(day) : ""}${this.mealOf(day)}</div>
       <div class="hd-day-events"></div>`;
     const list = tile.querySelector(".hd-day-events");
     const shown = this.eventsThatFit(events, this.config.maxEventsPerDay);
@@ -532,6 +539,16 @@ Module.register("MMM-OpenSky-Home", {
   },
 
   /* ======================= curbside pickup ======================= */
+
+  // "YYYY-MM-DD" → holiday name, for the pickup schedule (cached per holiday list)
+  holidayNames() {
+    const H = this.holidays;
+    if (!H || !H.days) return {};
+    if (this._holNamesFor !== H) { this._holNamesFor = H; this._holNames = Object.fromEntries(Object.entries(H.days).map(([k, n]) => [k, n[0]])); }
+    return this._holNames;
+  },
+  esc(x) { return String(x).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]); },
+  ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; },
   // Small icons next to the "N events" counter: trash can (+ recycling) on trash day, leaf on yard-waste days.
   // From a pickup calendar (calendar link with "role": "pickup"): what its events on that day say, by keyword
   pickupFromCalendar(day) {
@@ -552,7 +569,8 @@ Module.register("MMM-OpenSky-Home", {
   pickupIcons(day) {
     const fromCal = this.pickupEvents && this.pickupEvents.length ? this.pickupFromCalendar(day) : null;
     if ((!this.config.pickup || !window.OpenSkyPickup) && !fromCal) return "";
-    const rules = this.config.pickup && window.OpenSkyPickup ? window.OpenSkyPickup.collectionsOn(day, this.config.pickup) : {};
+    const sched = this.config.pickup && this.config.pickup.holidays === "calendar" ? { ...this.config.pickup, holidayDays: this.holidayNames() } : this.config.pickup;
+    const rules = this.config.pickup && window.OpenSkyPickup ? window.OpenSkyPickup.collectionsOn(day, sched) : {};
     // both can be on: the calendar adds to the trash-day rules
     const c = fromCal ? { trash: !!(rules.trash || fromCal.trash), recycling: !!(rules.recycling || fromCal.recycling), recyclingKind: fromCal.recyclingKind || rules.recyclingKind || null,
       yard: !!(rules.yard || fromCal.yard), expected: !!rules.expected && !fromCal.yard, moved: rules.moved || null } : rules;

@@ -214,8 +214,14 @@ OpenSky can show any number of calendars, each with its own color. Some can also
 | **iCloud, Fastmail, Nextcloud (CalDAV)** | `"type": "caldav"` and the account in `secrets.json` (below) | ✅ |
 
 - `holidays`: your country's public holidays as a calendar (and in the countdown pill): a two-letter country code —
-  `"US"` (Google's US list, with Mother's Day, Halloween…), `"GB"`, `"CA"`, `"DE"`, `"AU"`… (from Nager.Date, about 200 countries).
-  `"holidaysRegion": "GB-SCT"` (or `"CA-ON"`, `"DE-BY"`…) adds that region's own days. `"none"` turns it off.
+  `"US"` (Google's US list, with Mother's Day, Halloween…), `"GB"`, `"CA"`, `"DE"`, `"AU"`, `"NZ"`… (from Nager.Date, about 200 countries).
+  `"holidaysRegion": "GB-SCT"` (or `"CA-ON"`, `"DE-BY"`, `"NZ-AUK"`…) adds that region's own days. `"none"` turns it off.
+  Or **a holiday calendar's link** (`"https://…"` or `"webcal://…"`, an .ics), for a list Nager.Date doesn't have.
+  On the screen: Settings → Public holidays (every country, by name); on the phone: Calendars → Public holidays (also the link).
+- `holidayStyle`: `"event"` (the default: each holiday is an all-day event) or `"day"` (**shaded days**: the day is
+  tinted, with the holiday's name, on the month view, Home and the agenda — instead of an event). On the screen:
+  Settings → Holidays show as (works at once); on the phone: Calendars → Holidays show as.
+- Holidays also move trash and recycling days (see [Trash, recycling and yard waste](#trash-recycling-and-yard-waste)).
 - **Colors:** `pink`, `green`, `blue`, `orange`, `yellow`, `emerald`, `purple`, `red`, `teal`, `indigo`, `tan`, `gray` —
   or any color as a code, `"#8cbfc4"` (or `"#8cf"`; upper or lower case): events get a solid bar in that color on a pale
   background of it. Anything else is ignored (the event gets an automatic color). Each event's color is picked in this order:
@@ -350,6 +356,10 @@ A **Food** page (phone setup → Food, or add `"food"` to `pages`): places to ea
 Small icons appear on pickup days in the week view: a trash can, recycling (a bottle on glass weeks, a box on
 cardboard / tins / plastic weeks) and a leaf for yard waste. They move a day later after a holiday. Settings on the
 screen and phone setup → Extras set all of this; only `trashDay` is needed.
+- **Holidays:** a weekday holiday moves that day's pickup, and the ones after it that week, a day later. Which holidays
+  count: in the US, the federal ones; elsewhere (or with a holiday calendar link), the days on your Holidays calendar
+  (`calendar.holidays`). Where pickups don't change on holidays, turn off *Holidays move pickups a day later*
+  (Settings or phone setup → Extras), or `"holidayRule": "none"` in `pickup`.
 - `trashDay`: `"monday"` … `"friday"`. Leave it `""` for no trash icon.
 - `recycling` (leave it out = every week with the trash, one icon):
   - `day`: its own weekday, if it isn't picked up with the trash.
@@ -392,7 +402,7 @@ if you use a real keyboard. Dates and times use pickers instead.
 | Sleep at night | The screen goes dark at "Off at" and comes back at "On at". A touch wakes it; it sleeps again after 3 quiet minutes. A running timer keeps it on. |
 | Volume / Test | The Pi's speaker volume; Test plays the timer chime. |
 | Pages | Turn pages on/off and change their order (also on the phone). |
-| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, past events (faded, greyed out or hidden), trash, recycling and yard-waste days. |
+| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, past events (faded, greyed out or hidden), public holidays (country) and how they show (events or shaded days), trash, recycling and yard-waste days, and whether holidays move pickups. |
 | Backups | Every night to a USB stick, a network folder or the Pi itself — the list shows what the Pi can reach right now; keep 7–90; passwords included only if you switch it on; **Back up now**. |
 | System | Internet, the Pi's address, the OpenSky version (and **Update** when there is one), Reload, Restart OpenSky, Restart Pi, Shut down. The last three ask you to tap twice. |
 

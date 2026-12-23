@@ -123,14 +123,17 @@ Module.register("MMM-OpenSky-Header", {
       this.updateDom(0);
       return;
     }
-    if (n !== "CALENDAR_EVENTS" || !Array.isArray(payload)) return;
-    // countdown.holidays "calendar" (countries other than the US): the next days of the Holidays calendar
-    if (this.config.countdown.holidays === "calendar") {
-      const hol = payload.filter((e) => e.calendarName === "Holidays" && e.fullDayEvent)
-        .map((e) => { const d = new Date(Number(e.startDate)); return { name: (e.title || "").trim(), date: new Date(d.getFullYear(), d.getMonth(), d.getDate()) }; });
+    // countdown.holidays "calendar" (countries other than the US, or a holiday calendar link): the Holidays calendar's
+    // days (OPENSKY_HOLIDAYS from MMM-OpenSky-Calendars: also there when they're shown as shaded days, not events)
+    if (n === "OPENSKY_HOLIDAYS" && payload && payload.days) {
+      if (this.config.countdown.holidays !== "calendar") return;
+      const hol = Object.entries(payload.days).map(([k, names]) => { const [y, m, d] = k.split("-").map(Number); return { name: names[0], date: new Date(y, m - 1, d) }; })
+        .sort((a, b) => a.date - b.date);
       const hk = JSON.stringify(hol);
       if (hol.length && hk !== this._holKey) { this._holKey = hk; this.calendarHolidays = hol; this.updateDom(0); }
+      return;
     }
+    if (n !== "CALENDAR_EVENTS" || !Array.isArray(payload)) return;
     if (this.config.countdown.birthdays === false) return;
     const list = payload
       .filter((e) => /birthday|\bbday\b/i.test(e.title || ""))
