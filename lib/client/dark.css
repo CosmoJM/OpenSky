@@ -199,3 +199,9 @@ body.os-dark .lc-list { background: color-mix(in srgb, var(--list-accent) 14%, #
 body.os-dark :is(.lc-list-title, .lc-add-item) { color: color-mix(in srgb, var(--list-accent) 60%, white) !important; }
 body.os-dark .lc-badge { background: color-mix(in srgb, var(--list-accent) 72%, black) !important; }
 body.os-dark .lc-add-item { background: rgba(255, 255, 255, .05) !important; }
+
+/* Holidays as shaded days */
+body.os-dark.os-holiday-days .CX3 .cell.os-holiday:not(.today) { background-color: #221c12 !important; }
+body.os-dark .CX3 .os-hol-name, body.os-dark .hd-day .hd-day-count > .hd-hol-name { color: #e0bd82 !important; }
+body.os-dark .os-ag-hol { background: #2b2316; color: #e0bd82; }
+body.os-dark .hd-day.hd-holiday:not(.hd-is-today) { background: #2a2418 !important; }

@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2.4.0 — 2026-12-23
+- **Pick your public holidays** (#33): Settings on the screen and phone setup → Calendars list every country Nager.Date
+  has (about 200, by name). On the phone you can also paste **a holiday calendar's link** (.ics or webcal://) instead.
+- **Holidays as shaded days** (#33): a new *Holidays show as* setting. *Events* is the look so far; *Shaded days*
+  tints the holiday's day and shows its name — on the month view, Home and the agenda — instead of an event. The
+  countdown pill counts down to them either way. In opensky.json: `calendar.holidayStyle: "day"`.
+- **Trash and recycling follow your holidays** (#33): outside the US (or with a holiday calendar link), pickups move a
+  day after the holidays on your Holidays calendar, not the US federal ones. A new switch, *Holidays move pickups a day
+  later* (Settings and phone setup → Extras), turns it off where pickups don't change on holidays.
 - **Documentation website:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) — the docs with a menu,
   search-friendly pages and a phone layout (thanks @chelming, #13 / #14). The phone setup's Google and Outlook guides
   link there.
