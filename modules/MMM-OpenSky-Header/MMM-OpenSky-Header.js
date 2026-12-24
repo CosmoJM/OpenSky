@@ -1,7 +1,7 @@
 /* MMM-OpenSky-Header
  * Always-on header: family name • clock • current weather • (optional) sports pill • countdown pill.
  * - Weather is fetched by the node helper (Open-Meteo by default, no key; OpenWeatherMap with a key from
- *   secrets.json) and shared with other modules as OPENSKY_WEATHER { current, daily, units }.
+ *   secrets.json) and shared with other modules as OPENSKY_WEATHER { current, daily, hourly, units }.
  * - Countdown: the next holiday (built-in "US" set or none) or your own dates, plus birthdays found in the calendar.
  * - Sports pill: today's game for one team from ESPN's public scoreboard (unofficial, can change). Off by default.
  */
@@ -382,7 +382,7 @@ Module.register("MMM-OpenSky-Header", {
       }
       this.temp = p.current ? p.current.temp : null;
       this.wxId = p.current ? p.current.id : null;
-      this.sendNotification("OPENSKY_WEATHER", { current: p.current, daily: p.daily, units: this.config.weather.units });
+      this.sendNotification("OPENSKY_WEATHER", { current: p.current, daily: p.daily, hourly: p.hourly || [], units: this.config.weather.units });
       this.updateDom(0);
       return;
     }

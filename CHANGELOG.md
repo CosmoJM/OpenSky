@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.5.0 — 2026-12-24
+- **Choose the cards on Home's right side.** The right side of Home now has a top and a bottom card, each one of:
+  **Lists**, **Photos**, **Chores** (today's chores for each person — tick them off right on Home), **Forecast** (the
+  weather now with feels-like and wind, the next hours, and the coming days with highs, lows and the chance of rain),
+  **Up next** (the next event with a countdown, and what comes after it), **Meals** (the week's meals) or **Off** (the
+  other card takes the whole side). On the screen: Settings → Look & extras → *Home, right side* (works at once). On
+  the phone: Extras. In opensky.json: `"home": { "cards": ["forecast", "upnext"] }`. Lists over Photos stays the
+  default, so nothing changes until you pick. A card with nothing to show (no chores today, say) shows your photos.
+- The weather now also fetches the next hours, the chance of rain, the wind and the feels-like temperature (Open-Meteo
+  and OpenWeatherMap), for the Forecast card.
+
 ## 2.4.0 — 2026-12-23
 - **Pick your public holidays** (#33): Settings on the screen and phone setup → Calendars list every country Nager.Date
   has (about 200, by name). On the phone you can also paste **a holiday calendar's link** (.ics or webcal://) instead.

@@ -1005,7 +1005,27 @@
       ...musicFields(),
       field("Weather from", seg([["open-meteo", "Open-Meteo (free)"], ["openweathermap", "OpenWeatherMap"]], w.provider || "open-meteo", (v) => { w.provider = v; change(); drawWeather(v); })),
       weatherKey,
-      field("Forecast on Home", seg([["high", "High"], ["both", "High and low"]], w.showLow ? "both" : "high", (v) => { w.showLow = v === "both"; change(); })));
+      field("Forecast on Home", seg([["high", "High"], ["both", "High and low"]], w.showLow ? "both" : "high", (v) => { w.showLow = v === "both"; change(); })),
+      ...homeCardFields());
+  }
+
+  // Home's right side: a top and a bottom card (opensky.json → home.cards)
+  function homeCardFields() {
+    const OK = ["lists", "photos", "chores", "forecast", "upnext", "meals", "off"];
+    const cur = Array.isArray(S.home && S.home.cards) ? S.home.cards : [];
+    const cards = [OK.includes(cur[0]) ? cur[0] : "lists", OK.includes(cur[1]) ? cur[1] : "photos"];
+    const opts = [["lists", "Lists"], ["photos", "Photos"], ["chores", "Chores"], ["forecast", "Forecast"], ["upnext", "Up next"], ["meals", "Meals"], ["off", "Off"]]
+      .filter(([v]) => (v !== "chores" || S.pages.includes("chores") || cards.includes("chores")) && (v !== "meals" || S.pages.includes("meals") || cards.includes("meals")));
+    const set = (i, v) => {
+      cards[i] = v;
+      if (cards[0] === "lists" && cards[1] === "photos") { if (S.home) { delete S.home.cards; if (!Object.keys(S.home).length) delete S.home; } }
+      else { S.home = S.home && typeof S.home === "object" ? S.home : {}; S.home.cards = cards.slice(); }
+      change();
+    };
+    return [el("div", { class: "two" },
+      field("Home, right side: top", select(opts, cards[0], (v) => set(0, v))),
+      field("Bottom", select(opts, cards[1], (v) => set(1, v)))),
+      el("span", { class: "hint" }, "Lists, photos, today's chores, the forecast, what's up next or the week's meals. A card with nothing to show shows your photos instead.")];
   }
 
   // Music page: this screen as a speaker (the add-on: name, AirPlay / Spotify) and other speakers to control

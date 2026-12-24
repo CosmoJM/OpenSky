@@ -136,6 +136,13 @@ else if (holidayKind === "link") calendarSources.push({ name: "Holidays", type: 
 // Calendars that can be changed from the screen: the on-device calendar(s) and CalDAV accounts
 // Lists (groceries, to-dos…): on-device by default; Todoist with a token in secrets.json
 const listSettings = s.lists || {};
+// Home's right side: two cards, top and bottom (opensky.json → home.cards). A card with nothing to show gives its place
+// to the photos; "off" gives it to the other card.
+const HOME_CARDS = ["lists", "photos", "chores", "forecast", "upnext", "meals", "off"];
+function homeCards(c) {
+  const a = Array.isArray(c) ? c.map((x) => String(x).toLowerCase()) : [];
+  return [HOME_CARDS.includes(a[0]) ? a[0] : "lists", HOME_CARDS.includes(a[1]) ? a[1] : "photos"];
+}
 const familyLists = (Array.isArray(listSettings.lists) ? listSettings.lists : []).filter((l) => l && l.name)
   .map((l) => ({ name: String(l.name), color: l.color || null, profiles: linkedProfiles(l.profiles), provider: ["todoist", "homeassistant"].includes(l.provider) ? l.provider : "local",
     ...(l.project ? { project: String(l.project) } : {}), ...(l.projectId ? { projectId: String(l.projectId) } : {}),
@@ -235,7 +242,14 @@ const PAGES = {
       pickup: pickupSchedule(s.pickup),
       meals: pages.includes("meals") && !(s.meals && s.meals.onHome === false),   // each day's dinner on its tile
       chores: pages.includes("chores") && !(s.chores && s.chores.onHome === false),   // today's chores left, on today's tile
-      weatherLow: !!(s.weather && s.weather.showLow)   // day tiles: "45° 32°" instead of "45°"
+      weatherLow: !!(s.weather && s.weather.showLow),   // day tiles: "45° 32°" instead of "45°"
+      // the right side: a top and a bottom card (home.cards), and what the Chores / Meals cards need
+      cards: homeCards(s.home && s.home.cards),
+      choresOn: pages.includes("chores"),
+      choresPage: pages.indexOf("chores") >= 0 ? pages.indexOf("chores") : null,
+      mealsOn: pages.includes("meals"),
+      mealsPage: pages.indexOf("meals") >= 0 ? pages.indexOf("meals") : null,
+      calendarPage: pages.indexOf("calendar") >= 0 ? pages.indexOf("calendar") : null
     }
   }],
   lists: () => [{

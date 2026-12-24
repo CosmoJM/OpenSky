@@ -278,6 +278,12 @@ module.exports = NodeHelper.create({
     }
   },
 
+  // Home's right side, top and bottom card (the same rule as config/config.js)
+  homeCards(c) {
+    const ok = ["lists", "photos", "chores", "forecast", "upnext", "meals", "off"], a = Array.isArray(c) ? c.map((x) => String(x).toLowerCase()) : [];
+    return [ok.includes(a[0]) ? a[0] : "lists", ok.includes(a[1]) ? a[1] : "photos"];
+  },
+
   sendPrefs(extra = {}) {
     const s = this.readSettings();
     const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
@@ -297,6 +303,7 @@ module.exports = NodeHelper.create({
         holidays: (() => { const h = String((s.calendar && s.calendar.holidays) || "US").trim(); return /^(https?|webcal):\/\//i.test(h) ? "link" : h === "none" ? "none" : /^[A-Za-z]{2}$/.test(h) ? h.toUpperCase() : "none"; })(),
         holidayStyle: s.calendar && s.calendar.holidayStyle === "day" ? "day" : "event",
         holidayShift: !(s.pickup && s.pickup.holidayRule === "none"),
+        homeCards: this.homeCards(s.home && s.home.cards),
         ...this.pickupPrefs(s.pickup || {})
       },
       // web pages: what the screen needs to list / edit them (a PIN page's address and PIN stay in secrets.json)
@@ -398,6 +405,11 @@ module.exports = NodeHelper.create({
       if (h === "none" || holidays.COUNTRIES.includes(h)) { s.calendar = s.calendar || {}; s.calendar.holidays = h; if (h !== (s.locale && s.locale.country)) delete s.calendar.holidaysRegion; restartNeeded = true; }
     }
     if ("holidayStyle" in patch) { s.calendar = s.calendar || {}; if (patch.holidayStyle === "day") s.calendar.holidayStyle = "day"; else delete s.calendar.holidayStyle; }   // live (the calendars were told)
+    if (Array.isArray(patch.homeCards)) {   // live (Home was told)
+      const c = this.homeCards(patch.homeCards);
+      if (c[0] === "lists" && c[1] === "photos") { if (s.home) { delete s.home.cards; if (!Object.keys(s.home).length) delete s.home; } }
+      else { s.home = s.home || {}; s.home.cards = c; }
+    }
     if ("holidayShift" in patch) { s.pickup = s.pickup || {}; if (patch.holidayShift) delete s.pickup.holidayRule; else s.pickup.holidayRule = "none"; restartNeeded = true; }
     if ("trashDay" in patch) { s.pickup = s.pickup || {}; s.pickup.trashDay = String(patch.trashDay || ""); restartNeeded = true; }
     const DAY = /^(monday|tuesday|wednesday|thursday|friday)$/;

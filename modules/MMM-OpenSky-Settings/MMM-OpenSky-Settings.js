@@ -261,6 +261,7 @@ Module.register("MMM-OpenSky-Settings", {
       </section>
       <section class="ost-section">
         <h3>Look &amp; extras</h3>
+        ${this.homeCardRows(P)}
         <div class="ost-row"><span class="ost-label">Accent color</span><span class="ost-chips">${[...accents, ...(custom ? [custom] : [])].map((c) => `<button class="ost-chip${c === P.prefs.accent ? " on" : ""}" data-accent="${c}" aria-label="${c}"></button>`).join("")}</span></div>
         <div class="ost-row"><span class="ost-label">Or a color code</span><span class="ost-swatch"></span><input class="ost-input ost-hex" maxlength="7" data-okb-caps="off" autocomplete="off" spellcheck="false" placeholder="#3b82f6" value="${esc(this.hexDraft)}"><button class="ost-btn ost-hex-use">Use</button></div>
         <div class="ost-note ost-hex-note">Any color as a code, e.g. your team's color (the # is optional).</div>
@@ -336,6 +337,13 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelectorAll('[data-seg="theme"] button').forEach((b) => { b.onclick = () => { this.savePrefs({ theme: b.dataset.v }); this.sendNotification("OPENSKY_LOOK", { theme: b.dataset.v }); }; });
     box.querySelector('.ost-toggle[data-id="photos"]').onclick = () => this.savePrefs({ photos: !P.prefs.photos });
     box.querySelector('[data-pref="holidays"]').onchange = (e) => { if (e.target.value !== "link") this.savePrefs({ holidays: e.target.value }); };
+    box.querySelectorAll('[data-pref="homeTop"], [data-pref="homeBottom"]').forEach((el) => {
+      el.onchange = () => {
+        const cards = [box.querySelector('[data-pref="homeTop"]').value, box.querySelector('[data-pref="homeBottom"]').value];
+        this.savePrefs({ homeCards: cards });
+        this.sendNotification("OPENSKY_HOME_CARDS_SET", { cards });
+      };
+    });
     box.querySelectorAll('[data-seg="holidayStyle"] button').forEach((b) => { b.onclick = () => { this.savePrefs({ holidayStyle: b.dataset.v }); this.sendNotification("OPENSKY_HOLIDAY_STYLE_SET", { style: b.dataset.v }); }; });
     const hs = box.querySelector('.ost-toggle[data-id="holidayShift"]');
     if (hs) hs.onclick = () => this.savePrefs({ holidayShift: !P.prefs.holidayShift });
@@ -447,6 +455,16 @@ Module.register("MMM-OpenSky-Settings", {
     return `<input type="range" class="ost-slider" data-id="${id}" min="${min}" max="${max}" step="5" value="${value}"><span class="ost-value" data-for="${id}">${value}%</span>`;
   },
   // Public holidays: Off, every country (named in the screen's language, A→Z), and the phone's calendar link if there is one
+  // Home's right side: the top and the bottom card (Chores and Meals once their pages are on)
+  homeCardRows(P) {
+    const cur = P.prefs.homeCards || ["lists", "photos"];
+    const all = [["lists", "Lists"], ["photos", "Photos"], ["chores", "Chores"], ["forecast", "Forecast"], ["upnext", "Up next"], ["meals", "Meals"], ["off", "Off"]]
+      .filter(([v]) => (v !== "chores" || P.pages.includes("chores") || cur.includes("chores")) && (v !== "meals" || P.pages.includes("meals") || cur.includes("meals")));
+    const sel = (pref, v) => `<select class="ost-select" data-pref="${pref}">${all.map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+    return `<div class="ost-row"><span class="ost-label">Home, right side</span><span class="ost-label ost-gap">Top</span>${sel("homeTop", cur[0])}<span class="ost-label ost-gap">Bottom</span>${sel("homeBottom", cur[1])}</div>
+        <p class="ost-note">A card with nothing to show (no lists, no chores today…) shows your photos instead.</p>`;
+  },
+
   holidayOptions(P) {
     const lang = (typeof config !== "undefined" && config.language) || "en";
     let dn = null; try { dn = new Intl.DisplayNames([lang, "en"], { type: "region" }); } catch (e) { /* codes only */ }

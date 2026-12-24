@@ -82,7 +82,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 
 | Page | What it is |
 |---|---|
-| `home` | the week ahead, your lists and a photo |
+| `home` | the week ahead, and two cards on the right (your lists and photos, or others — below) |
 | `calendar` | month view (two weeks / one week from its toolbar), tap a day or event to see or edit it |
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
 | `chores` | chores for each person with stars and rewards — see *Chores* below |
@@ -93,6 +93,24 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [Music add-on](music.md) |
 
 You can also add your own **web pages** as pages (next section).
+
+**Home's right side** has two cards, a top and a bottom one. By default it's your **Lists** over your **Photos**; pick
+others on the screen (Settings → Look & extras → *Home, right side*) or on the phone (Extras):
+```json
+"home": { "cards": ["forecast", "upnext"] }
+```
+| Card | What it shows |
+|---|---|
+| `lists` | the first three lists, with *Add item* and a tap to tick off (the default top card) |
+| `photos` | the photo slideshow (the default bottom card) |
+| `chores` | today's chores for each person — tap one to tick it off (a chore for anyone asks who did it). Needs the Chores page |
+| `forecast` | the weather now (feels like, wind), the next hours and the coming days, with the chance of rain |
+| `upnext` | the next event with a countdown ("In 25 min"), and the ones after it |
+| `meals` | the week's meals, today marked. Needs the Meals page |
+| `off` | nothing: the other card takes the whole side |
+
+A card with nothing to show — no lists, no chores today, no meals planned this week — shows your photos instead
+(or, without photos, leaves the whole side to the other card).
 
 **Word game:** a new puzzle every day at midnight — by default the same word as the New York Times' daily Wordle
 (fetched by the Pi). If NYT can't be reached, OpenSky's own word for the day is used (the page says so) and NYT is
@@ -402,7 +420,7 @@ if you use a real keyboard. Dates and times use pickers instead.
 | Sleep at night | The screen goes dark at "Off at" and comes back at "On at". A touch wakes it; it sleeps again after 3 quiet minutes. A running timer keeps it on. |
 | Volume / Test | The Pi's speaker volume; Test plays the timer chime. |
 | Pages | Turn pages on/off and change their order (also on the phone). |
-| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, past events (faded, greyed out or hidden), public holidays (country) and how they show (events or shaded days), trash, recycling and yard-waste days, and whether holidays move pickups. |
+| Look & extras | Home's right side (the top and bottom card — works at once), accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, past events (faded, greyed out or hidden), public holidays (country) and how they show (events or shaded days), trash, recycling and yard-waste days, and whether holidays move pickups. |
 | Backups | Every night to a USB stick, a network folder or the Pi itself — the list shows what the Pi can reach right now; keep 7–90; passwords included only if you switch it on; **Back up now**. |
 | System | Internet, the Pi's address, the OpenSky version (and **Update** when there is one), Reload, Restart OpenSky, Restart Pi, Shut down. The last three ask you to tap twice. |
 
