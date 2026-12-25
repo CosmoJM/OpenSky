@@ -732,7 +732,7 @@
     const loc = (S.locale && S.locale.locale) || undefined;
     const dn = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(loc, { weekday: "short" });
     const when = c.weekly ? "Once a week" : c.days && c.days.length ? c.days.map(dn).join(", ") : "Every day";
-    return [c.who || "Anyone", when, { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }[c.time], `${c.stars || 1}★`].filter(Boolean).join(" · ");
+    return [c.who || "Anyone", when, c.every > 1 ? `Every ${c.every} weeks` : "", { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }[c.time], `${c.stars || 1}★`].filter(Boolean).join(" · ");
   }
   function choresCard() {
     const on = S.pages.includes("chores");
@@ -756,6 +756,19 @@
     const err = el("p", { class: "err" });
     const daysBox = el("div");
     const loc = (S.locale && S.locale.locale) || undefined, first = S.locale && S.locale.firstDayOfWeek === 1 ? 1 : 0;
+    // every 2–4 weeks: which of the next weeks is the first one it's on (0 = this week); saved as that week's first day
+    const weekStart = (k) => { const w = new Date(); w.setHours(12, 0, 0, 0); w.setDate(w.getDate() - ((w.getDay() - first + 7) % 7) + 7 * k); return w; };
+    const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    let every = c.every > 1 ? c.every : 1, start = 0;
+    if (every > 1) { const f = new Date(`${c.from}T12:00`); if (!isNaN(f)) { f.setDate(f.getDate() - ((f.getDay() - first + 7) % 7)); const w = Math.round((weekStart(0) - f) / 6048e5); start = ((-w % every) + every) % every; } }
+    const startBox = el("div");
+    const drawStart = () => {
+      startBox.replaceChildren();
+      if (every < 2) return;
+      start = Math.min(start, every - 1);
+      startBox.append(field("Starts", seg(Array.from({ length: every }, (_, k) => [k, k === 0 ? "This week" : k === 1 ? "Next week" : `In ${k} weeks`]), start, (v) => { start = Number(v); })));
+    };
+    drawStart();
     const drawDays = () => {
       daysBox.replaceChildren();
       if (mode !== "some") return;
@@ -776,6 +789,7 @@
       S.profiles.length ? field("Who", seg([...S.profiles.map((p) => [p.name, p.name]), ["", "Anyone"]], c.who || "", (v) => { c.who = v; })) : null,
       field("Picture", icons),
       field("When", seg([["every", "Every day"], ["some", "Some days"], ["weekly", "Once a week"]], mode, (v) => { mode = v; drawDays(); })), daysBox,
+      field("Repeats", seg([[1, "Every week"], [2, "Every 2 weeks"], [3, "Every 3 weeks"], [4, "Every 4 weeks"]], every, (v) => { every = Number(v); drawStart(); })), startBox,
       field("Time of day", seg([["", "Any"], ["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]], c.time || "", (v) => { c.time = v; })),
       field("Stars", seg([[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], c.stars || 1, (v) => { c.stars = Number(v); })), err),
       [...(i >= 0 ? [["Delete", "danger", () => { CH.chores.splice(i, 1); choreChange(); }]] : []), ["Cancel", "", () => {}], [i >= 0 ? "Done" : "Add", "primary", () => {
@@ -783,6 +797,8 @@
         if (!c.name) { err.textContent = "Please give the chore a name"; return false; }
         if (mode === "some" && !c.days.length) { err.textContent = "Pick at least one day"; return false; }
         const out = { ...c, weekly: mode === "weekly", days: mode === "some" ? c.days : [] };
+        delete out.every; delete out.from;
+        if (every > 1) Object.assign(out, { every, from: ymdOf(weekStart(start)) });
         if (i >= 0) CH.chores[i] = out; else CH.chores.push(out);
         choreChange();
       }]]);

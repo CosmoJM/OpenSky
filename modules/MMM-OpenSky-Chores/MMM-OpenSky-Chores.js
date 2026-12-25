@@ -218,6 +218,7 @@ Module.register("MMM-OpenSky-Chores", {
       ${this.editing ? `<span class="ch-pencil">${this.svg('<path d="M16 3.5l4.5 4.5L8 20.5H3.5V16z"/>')}</span>` : `<span class="ch-check">${this.svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>`}`;
     r.querySelector(".ch-name b").textContent = x.name;
     const notes = [];
+    if (x.every > 1) notes.push(`Every ${x.every} weeks`);
     if (x.weekly) notes.push(x.done && x.doneDay !== this.ymd(this.dayDate()) ? `Done this week (${new Date(`${x.doneDay}T12:00`).toLocaleDateString(this.locale(), { weekday: "long" })})` : "Once this week");
     if (x.done && c.anyone && x.by) notes.push(`by ${x.by}`);
     r.querySelector(".ch-name small").textContent = notes.join(" · ");
@@ -340,7 +341,7 @@ Module.register("MMM-OpenSky-Chores", {
     const known = this.board ? this.board.columns.flatMap((c) => c.chores.map((x) => ({ ...x, who: c.anyone ? "" : c.name }))) : [];
     const x = id ? known.find((k) => k.id === id) : null;
     // the full chore (days etc.) comes from the Pi; until then what the board knows
-    const d = { id: id || undefined, name: x ? x.name : "", who: x ? x.who : (this.config.people[0] ? this.config.people[0].name : ""), icon: x ? x.icon : "star", days: [], weekly: x ? x.weekly : false, time: x ? x.time : "", stars: x ? x.stars : 1 };
+    const d = { id: id || undefined, name: x ? x.name : "", who: x ? x.who : (this.config.people[0] ? this.config.people[0].name : ""), icon: x ? x.icon : "star", days: [], weekly: x ? x.weekly : false, every: x ? x.every || 1 : 1, from: "", time: x ? x.time : "", stars: x ? x.stars : 1 };
     const pop = this.openPopup(id ? "Change chore" : "Add a chore");
     const input = document.createElement("input");
     input.className = "os-pop-input";
@@ -375,6 +376,23 @@ Module.register("MMM-OpenSky-Chores", {
     d.mode = d.weekly ? "weekly" : "every";
     pop.field("When", this.chips([["every", "Every day"], ["some", "Some days"], ["weekly", "Once a week"]], d.mode, false, (v) => { d.mode = v; d.weekly = v === "weekly"; drawDays(); }));
     pop.body.appendChild(daysBox);
+    // every 2–4 weeks, starting this week or a later one (stored as the first day of that week)
+    const weekStart = (k) => { const w = new Date(); w.setHours(12, 0, 0, 0); w.setDate(w.getDate() - ((w.getDay() - first + 7) % 7) + 7 * k); return w; };
+    d.start = 0;   // which of the next `every` weeks is the first one it's on (0 = this week)
+    const startFrom = (from) => { const f = new Date(`${from}T12:00`); if (isNaN(f)) return 0; f.setDate(f.getDate() - ((f.getDay() - first + 7) % 7)); const w = Math.round((weekStart(0) - f) / 6048e5); return ((-w % d.every) + d.every) % d.every; };
+    const startBox = document.createElement("div");
+    const drawStart = () => {
+      startBox.replaceChildren();
+      if (d.every < 2) return;
+      d.start = Math.min(d.start, d.every - 1);
+      const opts = Array.from({ length: d.every }, (_, k) => [String(k), k === 0 ? "This week" : k === 1 ? "Next week" : `In ${k} weeks`]);
+      const lab = document.createElement("div"); lab.className = "os-pop-label"; lab.textContent = "Starts";
+      startBox.append(lab, this.chips(opts, String(d.start), false, (v) => { d.start = Number(v); }));
+    };
+    const repeatChips = this.chips([["1", "Every week"], ["2", "Every 2 weeks"], ["3", "Every 3 weeks"], ["4", "Every 4 weeks"]], String(d.every), false, (v) => { d.every = Number(v); drawStart(); });
+    repeatChips.classList.add("ch-repeat");
+    pop.field("Repeats", repeatChips);
+    pop.body.appendChild(startBox);
     pop.field("Time of day", this.chips([["", "Any time"], ["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]], d.time, false, (v) => { d.time = v; }));
     const starsBox = this.chips([["1", "1 star"], ["2", "2 stars"], ["3", "3 stars"], ["4", "4"], ["5", "5"]], String(d.stars), false, (v) => { d.stars = Number(v); });
     pop.field("Stars", starsBox);
@@ -382,11 +400,13 @@ Module.register("MMM-OpenSky-Chores", {
     this.onList = (list) => {
       const full = id && list.chores.find((c) => c.id === id);
       if (!full || !this.popup) return;
-      Object.assign(d, { days: full.days, weekly: full.weekly });
+      Object.assign(d, { days: full.days, weekly: full.weekly, every: full.every || 1 });
       d.mode = full.weekly ? "weekly" : full.days.length ? "some" : "every";
       const whenChips = pop.body.querySelectorAll(".os-chips")[people.length ? 1 : 0];
       whenChips.querySelectorAll(".os-chip").forEach((b) => b.classList.toggle("on", b.dataset.v === d.mode));
-      drawDays();
+      repeatChips.querySelectorAll(".os-chip").forEach((b) => b.classList.toggle("on", b.dataset.v === String(d.every)));
+      d.start = d.every > 1 ? startFrom(full.from) : 0;
+      drawDays(); drawStart();
     };
     drawDays();
     const save = () => {
@@ -394,7 +414,7 @@ Module.register("MMM-OpenSky-Chores", {
       if (!d.name) { this.popupBusy(false, "Please give the chore a name"); input.focus(); return; }
       if (d.mode === "some" && !d.days.length) { this.popupBusy(false, "Pick at least one day"); return; }
       this.popupBusy(true);
-      this.sendSocketNotification("OS_CH_SAVE", { chore: { id: d.id, name: d.name, who: d.who, icon: d.icon, days: d.mode === "some" ? d.days : [], weekly: d.mode === "weekly", time: d.time, stars: d.stars } });
+      this.sendSocketNotification("OS_CH_SAVE", { chore: { id: d.id, name: d.name, who: d.who, icon: d.icon, days: d.mode === "some" ? d.days : [], weekly: d.mode === "weekly", ...(d.every > 1 ? { every: d.every, from: this.ymd(weekStart(d.start)) } : {}), time: d.time, stars: d.stars } });
     };
     const acts = [];
     if (id) acts.push(["Delete", "danger", () => this.confirmDelete(id, d.name)]);

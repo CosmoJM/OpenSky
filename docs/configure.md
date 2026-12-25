@@ -303,6 +303,8 @@ A **Chores** page (turn it on in phone setup → Chores, or add `"chores"` to `p
   ("20 stars → Movie night") a bar fills up, and the screen celebrates when it's reached.
 - **When:** every day, some days of the week, or once a week (it stays on the list every day until it's done that
   week). Morning / afternoon / evening chores are grouped.
+- **Repeats:** every week, or only every 2, 3 or 4 weeks, starting this week or a later one ("every other Saturday",
+  "once every 2 weeks"). Off weeks the chore isn't on the list; "Every 2 weeks" shows under its name.
 - **Other days:** ‹ › go up to a week back or ahead (to tick off yesterday's, or see what's coming).
 - **Add and change chores** on the screen (**Edit** → *Add a chore*, or a chore's pencil; tap a person's name for their
   reward) or on the phone (phone setup → Chores). The week starts on `locale.firstDayOfWeek`.
