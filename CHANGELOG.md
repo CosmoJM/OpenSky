@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.1 — 2026-12-25
+- **Chores every 2, 3 or 4 weeks.** A chore's new **Repeats** choice: every week (as before), every 2 weeks, every 3
+  weeks or every 4 weeks, with **Starts** this week, next week or a later one. It works with every way a chore can come
+  round: every other Saturday, every day of every other week, or once every 2 weeks (any day that week). The Chores
+  page shows it only in its weeks (‹ › to see the next), with "Every 2 weeks" under its name. On the screen: Chores →
+  Edit → a chore. On the phone: Chores → a chore. In chores.json: `"every": 2, "from": "2026-12-28"` (a day in its first
+  week).
+
 ## 2.5.0 — 2026-12-24
 - **Choose the cards on Home's right side.** The right side of Home now has a top and a bottom card, each one of:
   **Lists**, **Photos**, **Chores** (today's chores for each person — tick them off right on Home), **Forecast** (the

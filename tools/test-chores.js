@@ -62,6 +62,20 @@ ok("23 toggling a removed chore says so", throws(() => C.toggle(WED, dishes.id),
 const d = C.read(); d.done["2020-01-01"] = { [bed.id]: { by: "Mila", stars: 1 } }; fs.writeFileSync(C.file(), JSON.stringify(d)); C.toggle(WED, bed.id);
 ok("24 ticks older than 120 days are dropped on the next write", !C.read().done["2020-01-01"]);
 
+// every 2–4 weeks (#every-other-week): counted from the week holding `from`
+fs.writeFileSync(C.file(), JSON.stringify({ version: 1, chores: [], done: {} }));
+const sat2 = C.save({ name: "Mow the lawn", who: "Leo", days: [6], every: 2, from: "2026-12-14" });          // every other Saturday, from this week
+const wk2 = C.save({ name: "Change sheets", who: "Mia", weekly: true, every: 2, from: "2026-12-21" });         // once every 2 weeks, from next week
+const on = (dayStr, ch, fd = 0) => C.board(dayStr, people, fd).columns.flatMap((c) => c.chores).some((x) => x.id === ch.id);
+ok("27 save keeps every 2–4 and its start; every 1, 5 or junk → every week (no fields)", sat2.every === 2 && sat2.from === "2026-12-14" && !("every" in C.save({ name: "x1", every: 1 })) && !("every" in C.save({ name: "x5", every: 5 })) && !("every" in C.save({ name: "xj", every: "lots" })));
+ok("28 no start date given → counted from this week", C.save({ name: "x2", every: 2 }).from.length === 10 && on(C.save({ name: "x3", every: 3, from: "bad" }).from, { id: C.read().chores.at(-1).id }));
+ok("29 every other Saturday: Sat 19 yes, Sat 26 no, Sat Jan 2 yes, Sat Dec 5 yes (back in time too), Fri 18 no", on("2026-12-19", sat2) && !on("2026-12-26", sat2) && on("2027-01-02", sat2) && on("2026-12-05", sat2) && !on("2026-12-18", sat2));
+ok("30 once every 2 weeks: off this week, on all next week (Mon 21–Sun 27, Sunday-first: Sun 20–Sat 26), off the week after", !on(WED, wk2) && on("2026-12-21", wk2) && on("2026-12-26", wk2) && !on("2026-12-27", wk2) && on("2026-12-20", wk2) && on("2027-01-04", wk2));
+ok("31 Monday-first weeks: Sun 27 is still next week; Mon 28 is off", on("2026-12-27", wk2, 1) && !on("2026-12-28", wk2, 1) && !on("2026-12-20", wk2, 1));
+C.toggle("2026-12-22", wk2.id, "", 0);
+ok("32 ticked on Tue 22 → done for the rest of that week; the board item says every 2 weeks", C.board("2026-12-24", people, 0).columns.find((c) => c.name === "Mia").chores.find((x) => x.id === wk2.id).done && C.board("2026-12-24", people, 0).columns[0].chores.find((x) => x.id === wk2.id).every === 2);
+ok("33 every 4 weeks across a year end and daylight-saving change", (() => { const c4 = C.save({ name: "Filter", days: [], every: 4, from: "2026-03-02" }); return on("2026-03-02", c4) && on("2026-03-30", c4) && !on("2026-03-23", c4) && on("2026-11-09", c4) && on("2027-01-04", c4); })());
+
 fs.writeFileSync(C.file(), "{ broken");
 ok("25 damaged file → empty, a copy kept", C.read().chores.length === 0 && fs.readdirSync(dir).some((f) => f.includes("damaged")));
 ok("26 lots of chores: capped at 200", (() => { for (let i = 0; i < 205; i++) try { C.save({ name: `c${i}` }); } catch (e) { /* the cap */ } return C.read().chores.length === 200; })());

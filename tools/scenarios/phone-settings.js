@@ -204,17 +204,20 @@ module.exports = async (page, h, app) => {
   ok("chores: 'Some days' without a day isn't saved (the sheet says so)", await phone.evaluate(() => /Pick at least one day/.test(document.querySelector(".sheet .err")?.textContent || "")));
   await tap(".sheet", ".seg.days button", "Mon"); await tap(".sheet", ".seg.days button", "Thu");
   await tap(".sheet", ".seg button", "Evening"); await tap(".sheet", ".seg button", "2");
+  ok("chores: Repeats 'Every week' at first, no Starts", await phone.evaluate(() => [...document.querySelectorAll(".sheet .seg button.on")].some((b) => b.textContent === "Every week") && ![...document.querySelectorAll(".sheet .label")].some((l) => l.textContent.trim() === "Starts")));
+  await tap(".sheet", ".seg button", "Every 2 weeks"); await tap(".sheet", ".seg button", "Next week");
   await sheetButton("Add");
   await row("#chores", "Zoe's reward");
   await type(".sheet input[type=number]", "15"); await type(".sheet input.input[type=text]", "Ice cream");
   await sheetButton("Done");
-  ok("chores: the row says who, when and stars", (await subOf("#chores", "Feed the dog")) === "Zoe · Mon, Thu · Evening · 2★", await subOf("#chores", "Feed the dog"));
+  ok("chores: the row says who, when and stars", (await subOf("#chores", "Feed the dog")) === "Zoe · Mon, Thu · Every 2 weeks · Evening · 2★", await subOf("#chores", "Feed the dog"));
   await tap("#chores", ".toggle", "Chores on Home");
   await save();
   ok("chores: 'Chores on Home' off is saved", settings().chores?.onHome === false, settings().chores);
   let CHF = choresFile();
-  ok("chores: saved on the Pi (chores.json) with the settings; the Chores page is on",
+  ok("chores: saved on the Pi (chores.json) with the settings (every 2 weeks from next week); the Chores page is on",
     settings().pages.includes("chores") && CHF && CHF.chores.length === 1 && CHF.chores[0].who === "Zoe" && JSON.stringify(CHF.chores[0].days) === "[1,4]" && CHF.chores[0].icon === "pet" && CHF.chores[0].stars === 2 && CHF.chores[0].time === "evening" &&
+    CHF.chores[0].every === 2 && CHF.chores[0].from === (() => { const f = settings().locale?.firstDayOfWeek === 1 ? 1 : 0, w = new Date(); w.setDate(w.getDate() - ((w.getDay() - f + 7) % 7) + 7); return `${w.getFullYear()}-${String(w.getMonth() + 1).padStart(2, "0")}-${String(w.getDate()).padStart(2, "0")}`; })() &&
     JSON.stringify(CHF.rewards) === '{"Zoe":{"goal":15,"text":"Ice cream"}}', CHF);
   const firstId = CHF && CHF.chores[0] && CHF.chores[0].id;
   await row("#people", "Zoe"); await type(".sheet input.input[type=text]", "Zoey"); await sheetButton("Done");

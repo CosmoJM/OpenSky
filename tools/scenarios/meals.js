@@ -35,7 +35,10 @@ module.exports = async (page, h) => {
   ok("a planned dinner shows its name and ingredient count", JSON.stringify(await cell(T, "dinner")) === '{"set":true,"name":"Spaghetti","ing":"3 ingredients"}', await cell(T, "dinner"));
 
   // type a new meal for tomorrow's dinner and remember it with ingredients
-  const TOM = at(1);
+  // other days of the week on screen (tomorrow and the day after, or the days before when the week ends sooner)
+  const shown = await page.evaluate(() => [...document.querySelectorAll('.ml-cell[data-slot="dinner"]')].map((c) => c.dataset.day));
+  const near = (n) => (shown.includes(at(n)) ? at(n) : at(-n));
+  const TOM = near(1);
   await tapCell(TOM, "dinner");
   await until(() => page.evaluate(() => !!document.querySelector(".ml-pop .os-pop-input")));
   ok("an empty slot: the meal box opens the keyboard", await until(() => page.evaluate(() => document.body.classList.contains("kb-open")), 12));
@@ -48,7 +51,7 @@ module.exports = async (page, h) => {
   ok("typed + remembered: planned, and a saved meal with its 3 ingredients", (await cell(TOM, "dinner")).name === "Chicken curry" && s1.saved.some((m) => m.name === "Chicken curry" && m.ingredients.length === 3) && !(await page.evaluate(() => !!document.querySelector(".ml-pop"))), s1.saved.map((m) => m.name));
 
   // pick a saved meal for a lunch (typing narrows the list)
-  const D2 = at(2);
+  const D2 = near(2);
   await tapCell(D2, "lunch");
   await until(() => page.evaluate(() => document.querySelectorAll(".ml-pop .ml-saved-chips .os-chip").length > 0));
   const allChips = await page.evaluate(() => [...document.querySelectorAll(".ml-saved-chips .os-chip")].map((b) => b.textContent));

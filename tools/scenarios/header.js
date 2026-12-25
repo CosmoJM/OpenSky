@@ -20,7 +20,8 @@ module.exports = async (page, h) => {
   ok("12-hour clock", /^\d{1,2}:\d{2} (AM|PM)$/.test(hd.time || ""), hd.time);
   ok("current weather from Open-Meteo (no key)", /^-?\d+°$/.test(hd.temp || "") && hd.icon, hd.temp);
   ok("weather shared with other modules (8 days)", hd.wx && hd.wx.days >= 7 && hd.wx.cur, hd.wx);
-  ok("countdown shows the custom occasion (tomorrow) before later holidays", /Test Day/.test(hd.cd || ""), hd.cd);
+  // (on a holiday itself — Christmas Day, say — the pill greets it instead, which is right)
+  ok("countdown shows the custom occasion (tomorrow) before later holidays", /Test Day/.test(hd.cd || "") || /^(Merry|Happy) /.test(hd.cd || ""), hd.cd);
   await h.shot("header");
   // sports helper: a real ESPN request for the configured league, and a friendly error for an unknown league
   const res = await page.evaluate(() => new Promise((resolve) => {

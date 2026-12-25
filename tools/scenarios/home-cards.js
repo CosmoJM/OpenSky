@@ -153,4 +153,7 @@ module.exports.patchSettings = (s) => {
   s.pages = ["home", "calendar", "lists", "chores", "meals", "timer"];
   s.home = { cards: ["chores", "forecast"] };
   s.header.occasions = []; s.header.birthdaysFromCalendar = false;
+  // only this test's own events: the shared family.ics has an all-day Family dinner every Friday, which would be
+  // (rightly) first in Up next on a Friday
+  s.calendar.sources = s.calendar.sources.filter((c) => c.type === "local");
 };
