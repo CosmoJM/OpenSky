@@ -336,6 +336,8 @@ for (const [key, e] of Object.entries(embeds)) {
 }
 
 const pages = (Array.isArray(s.pages) && s.pages.length ? s.pages : ["home", "timer"]).filter((p) => {
+  // the Music page is the Pi's (it makes the Pi an AirPlay / Spotify speaker): not part of the Docker version
+  if (p === "music" && process.env.OPENSKY_RUNTIME === "docker") return false;
   if (PAGES[p]) return true;
   console.error(`[OpenSky] unknown page "${p}" in ${settingsFile} — skipped`);
   return false;

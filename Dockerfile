@@ -24,7 +24,8 @@ RUN git -c advice.detachedHead=false clone -q --depth 1 --branch "$MM_VERSION" \
 # The calendar service (CalDAV) in its own Python environment
 COPY services/calendar-service/requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/venv \
- && /opt/venv/bin/pip install -q --no-cache-dir --disable-pip-version-check -r /tmp/requirements.txt
+ && /opt/venv/bin/pip install -q --no-cache-dir --disable-pip-version-check -r /tmp/requirements.txt \
+ && /opt/venv/bin/pip uninstall -q -y pip
 
 # OpenSky, wired into MagicMirror the same way as on a Pi (community modules pinned + OpenSky's patches)
 COPY . /opt/opensky
@@ -42,7 +43,9 @@ ARG OPENSKY_VERSION=dev
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 tini tzdata ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ # npm and corepack only build things; nothing here needs them
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 COPY --from=build /opt /opt
 # `docker exec -it opensky opensky …` (check, restart, backup, passcode)

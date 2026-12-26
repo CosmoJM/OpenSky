@@ -181,8 +181,8 @@ Inside the container (`docker exec -it opensky opensky <command>`):
 - **No Pi parts in Docker:** there's no Pi to restart or shut down, so Settings doesn't offer that. Brightness dims
   the picture. In **Fully Kiosk Browser** with its JavaScript interface turned on (Settings → Advanced Web Settings →
   Enable JavaScript Interface), OpenSky sets the tablet's real backlight instead, and turns it right down while the
-  screen sleeps. The Music page controls your
-  Home Assistant speakers.
+  screen sleeps. The **Music** page (it
+  makes a Pi an AirPlay and Spotify speaker) is part of the Pi version only.
 - **Privacy:** your passwords and keys stay in `secrets.json` on the computer running OpenSky. Tablets never get them.
 - Something not right? See [troubleshooting.md](troubleshooting.md#docker).
 

@@ -170,6 +170,7 @@ on a Pi).
 | Photos | `~/Pictures` + USB sticks | `/config/photos` + a folder mounted on `/photos` |
 | Backups | USB / network folders / home | a folder mounted on `/backups`, or the settings folder; a Pi backup restores into Docker (time zone carried over) |
 | Access | only the Pi itself | the family passcode (or `OPENSKY_PASSCODE`, `off`) |
+| Music page | the Pi as an AirPlay / Spotify speaker + Home Assistant speakers | not in Docker (a maintainer decision, 2026-12-26): config.js skips the page, Settings and phone setup don't offer it |
 
 Tests: `tools/test-docker-gate.js` (the gate, no Docker needed; part of `test-all.sh`) and `tools/docker/test.sh`. The
 latter builds the image and starts a container, then drives WebKit, Chromium and Firefox through

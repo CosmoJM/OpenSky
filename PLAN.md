@@ -165,6 +165,8 @@ docs/development/architecture.md → "Pi and Docker"), e.g. brightness = a dim l
 Fully Kiosk's JS API when present), Sleep = black screen woken by a touch, chime volume per screen, Home Assistant
 screen on/off = a server endpoint that sleeps/wakes the screens, USB photos = a mounted folder, Update = "new version"
 notice + the documented update command.
+The one exception (maintainer, 2026-12-26): the **Music page stays Pi-only** — it makes the Pi itself an AirPlay / Spotify
+speaker, which a browser can't be.
 
 1. **Server mode in the code** — one switch, `OPENSKY_RUNTIME=docker` (Pi = unset). config.js listens on 0.0.0.0 behind
    the passcode gate; every Pi-specific path (screen service, brightness/volume commands, restart/update, Music

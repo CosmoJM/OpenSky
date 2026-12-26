@@ -366,6 +366,7 @@ module.exports = NodeHelper.create(withScreens({
   sendPrefs(extra = {}, sc = null) {
     const s = this.readSettings();
     const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    if (DOCKER) delete names.music;   // (the Pi's Music page isn't part of the Docker version)
     for (const [k, e] of Object.entries(s.embeds || {})) names[k] = (e && e.title) || k;
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
     // (asked by one screen: to that one; after a change: to every screen, since they all share these settings)

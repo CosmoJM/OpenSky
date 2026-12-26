@@ -221,7 +221,7 @@ Module.register("MMM-OpenSky-Settings", {
         </div>
       </div>`;
     const q = (sel) => this.panel.querySelector(sel);
-    if (st.audio) q(".ost-section:nth-of-type(3) .ost-note").textContent = st.audio.name;
+    if (st.audio) q(".ost-section:nth-of-type(3) .ost-note").textContent = st.docker ? "The timer's chime plays on this screen once it has been touched (browsers allow sound only after a touch)." : st.audio.name;
     q(".ost-x").onclick = () => this.close();
     this.bindSlider("brightness", (v) => this.change({ brightness: v }));
     this.bindSlider("dimLevel", (v) => this.change({ eveningDim: { level: v } }));
