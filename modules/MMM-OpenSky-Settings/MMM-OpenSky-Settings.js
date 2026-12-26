@@ -206,6 +206,8 @@ Module.register("MMM-OpenSky-Settings", {
             <h3>System</h3>
             ${st.docker ? `<div class="ost-row"><span class="ost-label">This screen's name</span><input class="ost-input ost-screen-name" maxlength="30" placeholder="e.g. Kitchen" value=""><button class="ost-btn ost-name-save">Save</button></div>
             <div class="ost-note">So you can tell your screens apart (each has its own brightness and sleep).</div>
+            <div class="ost-row"><span class="ost-label">Screen size</span><span class="ost-seg" data-seg="size">${[["auto", "Automatic"], ["bigger", "Bigger"], ["more", "Fit more"]].map(([v, l]) => `<button data-v="${v}" class="${this.localPick("opensky.size") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+            <div class="ost-note">Automatic: bigger on tablets, so it reads across the room; computers fit more.</div>
             <div class="ost-row"><span class="ost-label">On-screen keyboard</span><span class="ost-seg" data-seg="keyboard">${[["auto", "Automatic"], ["on", "Always"], ["off", "Never"]].map(([v, l]) => `<button data-v="${v}" class="${this.keyboardPick() === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
             <div class="ost-note">Automatic: tablets and computers with a keyboard of their own use theirs; touchscreens without one get OpenSky's.</div>` : ""}
             <div class="ost-status"></div>
@@ -244,11 +246,15 @@ Module.register("MMM-OpenSky-Settings", {
       nameIn.onkeydown = (e) => { if (e.key === "Enter") saveName(); };
     }
     if (st.docker) this.renderAccess();
-    this.panel.querySelectorAll('[data-seg="keyboard"] button').forEach((b) => {
-      b.onclick = () => {
-        try { if (b.dataset.v === "auto") localStorage.removeItem("opensky.keyboard"); else localStorage.setItem("opensky.keyboard", b.dataset.v); } catch (e) { /* private mode */ }
-        this.panel.querySelectorAll('[data-seg="keyboard"] button').forEach((x) => x.classList.toggle("on", x === b));
-      };
+    // this screen's own choices, kept by its browser: the on-screen keyboard and the screen size
+    [["keyboard", "opensky.keyboard"], ["size", "opensky.size"]].forEach(([seg, key]) => {
+      this.panel.querySelectorAll(`[data-seg="${seg}"] button`).forEach((b) => {
+        b.onclick = () => {
+          try { if (b.dataset.v === "auto") localStorage.removeItem(key); else localStorage.setItem(key, b.dataset.v); } catch (e) { /* private mode */ }
+          this.panel.querySelectorAll(`[data-seg="${seg}"] button`).forEach((x) => x.classList.toggle("on", x === b));
+          if (seg === "size") { const sb = this.sidebar(); if (sb) sb.applyScale(); window.dispatchEvent(new Event("resize")); }
+        };
+      });
     });
     const test = q(".ost-test");
     if (test) test.onclick = () => this.sendNotification("TIMER_TEST_CHIME");
@@ -393,7 +399,8 @@ Module.register("MMM-OpenSky-Settings", {
     if (window.OpenSkyPicker) window.OpenSkyPicker.enhance(box);
   },
 
-  keyboardPick() { try { return localStorage.getItem("opensky.keyboard") || "auto"; } catch (e) { return "auto"; } },
+  keyboardPick() { return this.localPick("opensky.keyboard"); },
+  localPick(key) { try { return localStorage.getItem(key) || "auto"; } catch (e) { return "auto"; } },
 
   /* ---------------- the family passcode (Docker: the gate keeps it, docker/gate.js → /opensky-gate/access) ---------------- */
   async renderAccess() {

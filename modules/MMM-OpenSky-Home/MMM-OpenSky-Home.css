@@ -149,8 +149,9 @@
 }
 .hd-day-head {
   display: flex;
+  flex-wrap: wrap;                    /* a narrow day: the weather goes under the date instead of being cut off */
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 0 2px;
 }
 .hd-day-name { font-size: 26px; font-weight: 700; color: #1f2937; }
@@ -421,3 +422,9 @@ body.os-past-grey .hd-event.passed { filter: grayscale(1); opacity: .5; }
 .hd-ml-row.today .hd-ml-day b { color: #9a5b13; }
 .hd-ml-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hd-ml-row.empty .hd-ml-name { color: #b5bcc6; }
+
+/* A screen held upright (a browser, body.os-portrait — see MMM-OpenSky-Sidebar applyScale): the week across the top,
+   Home's two cards side by side below it */
+body.os-portrait .hd-root { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.45fr) minmax(0, 1fr); }
+body.os-portrait .hd-right { flex-direction: row; }
+body.os-portrait .hd-right > .hd-slot-top, body.os-portrait .hd-right > .hd-slot-bottom { flex: 1 1 0; min-width: 0; }

@@ -74,9 +74,25 @@ Module.register("MMM-OpenSky-Sidebar", {
 
   // OpenSky is laid out for 1920×1080; other screens get the same layout scaled to fit (a 1280×720 screen at 2/3,
   // a 4K screen at 2×), so nothing is cut off or tiny. look.scale overrides it.
+  //
+  // In a browser (Docker: tablets and PCs) each screen can also be "bigger": laid out for 1366×768, about 40% larger —
+  // what an 8–11" tablet needs to be read across a room. Tablets get it by themselves; Settings → This screen → Screen
+  // size picks (localStorage "opensky.size": auto | bigger | more). A screen held upright gets the portrait layout
+  // (body.os-portrait: Home's week above, its cards below), laid out 1024 (bigger) or 1280 wide. The Pi is unchanged.
   applyScale() {
     const fixed = Number(this.config.scale);
-    const auto = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    const W = window.innerWidth, H = window.innerHeight;
+    let auto = Math.min(W / 1920, H / 1080);
+    const browser = !/Electron\//.test(navigator.userAgent);
+    const portrait = browser && H > W * 1.05;
+    document.body.classList.toggle("os-portrait", portrait);
+    if (browser) {
+      let pick = "auto";
+      try { pick = localStorage.getItem("opensky.size") || "auto"; } catch (e) { /* private mode */ }
+      const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+      const bigger = pick === "bigger" || (pick === "auto" && coarse);
+      auto = portrait ? W / (bigger ? 1024 : 1280) : bigger ? Math.min(W / 1366, H / 768) : auto;
+    }
     const z = fixed > 0 ? fixed : Math.max(0.5, Math.min(2.5, auto));
     document.body.style.zoom = Math.abs(z - 1) < 0.01 ? "" : String(z);
     document.documentElement.style.setProperty("--os-zoom", String(z));
