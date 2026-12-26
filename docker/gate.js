@@ -243,6 +243,26 @@ ${has ? "" : `
       if (!s.valid) return json(res, 401, { error: "Not signed in" });
       return json(res, 200, { id: s.id, open: access.open, source: access.source });
     }
+    // Settings → Family passcode (a signed-in screen only): what it is, and change / turn off / sign the others out.
+    // The screen that does it gets a fresh cookie, so it stays signed in while every other screen asks again.
+    if (p === "/opensky-gate/access") {
+      const me = screenOf(req);
+      if (!me.valid || access.needsChoice()) return json(res, 401, { error: "Not signed in" });
+      if (req.method === "GET") return json(res, 200, { mode: access.open ? "open" : "passcode", source: access.source });
+      if (req.method !== "POST" || !fromOurPage(req)) return json(res, 403, { error: "Not allowed" });
+      const t = words(langFor(req));
+      let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }); }
+      try {
+        if (b.action === "set") {
+          if (b.passcode !== b.passcode2) return json(res, 400, { error: t("The two passcodes aren't the same") });
+          access.choose(String(b.passcode || ""));
+        } else if (b.action === "off") access.choose(null);
+        else if (b.action === "signout") access.signOutAll();
+        else return json(res, 400, { error: "Bad request" });
+      } catch (e) { return json(res, 400, { error: t(e.message) }); }
+      console.log(`[OpenSky] family passcode: ${b.action === "set" ? "changed" : b.action === "off" ? "turned off" : "other screens signed out"} (from screen ${me.id.slice(0, 6)})`);
+      return json(res, 200, { ok: true }, { "Set-Cookie": cookieHeader(access.cookieFor(me.id).value, { secure: secure(req) }) });
+    }
     if (p === "/opensky-gate/login" && req.method === "GET") {
       if (access.needsChoice()) return redirect(res, "/opensky-gate/welcome");
       if (!access.needsPasscode() || screenOf(req).valid) return redirect(res, nextOf(req), grant(req, res));
@@ -286,8 +306,18 @@ ${has ? "" : `
         const prob = require(path.join(REPO, "lib", "access.js")).problem(b.passcode);
         if (prob) return json(res, 400, { error: t(prob, { n: MIN_LENGTH }) });
       }
+      const TZ_RE = /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){0,2}$/;
+      const browserTz = TZ_RE.test(b.timezone || "") && b.timezone !== "UTC" ? b.timezone : null;
       let created = false;
-      if (!settings()) {
+      const existing = settings();
+      if (existing && browserTz && !(existing.locale && existing.locale.timezone)) {
+        // settings brought over from a Pi (its clock was the system's): this browser's time zone is the family's
+        existing.locale = { ...(existing.locale || {}), timezone: browserTz };
+        fs.writeFileSync(`${settingsFile}.tmp`, JSON.stringify(existing, null, 2) + "\n");
+        fs.renameSync(`${settingsFile}.tmp`, settingsFile);
+        created = true;   // (restart: the clock follows)
+      }
+      if (!existing) {
         const s = firstRun.exampleSettings();
         const fam = String(b.family || "").replace(/\s+/g, " ").trim().slice(0, 40);
         if (fam) s.family.name = fam;
@@ -298,6 +328,7 @@ ${has ? "" : `
             country: pl.country, timezone: /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){0,2}$/.test(pl.timezone || "") ? pl.timezone : undefined
           });
         }
+        if (!s.locale.timezone && browserTz) s.locale.timezone = browserTz;   // (no town picked: this browser's)
         fs.writeFileSync(`${settingsFile}.tmp`, JSON.stringify(s, null, 2) + "\n");
         fs.renameSync(`${settingsFile}.tmp`, settingsFile);
         created = true;

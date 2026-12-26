@@ -65,7 +65,8 @@ Module.register("MMM-OpenSky-Embed", {
     if (n === "OS_EMBED_OPEN") {
       this.busy = false;
       if (this.config.locked && !this.visible) return;   // left the page while the PIN was checked → stay locked
-      this.open(p.url);
+      if (this.hasWebview()) this.open(p.url);
+      else this.openFrame(p.url, p.frame || {});
     } else if (n === "OS_EMBED_LOCKED") {
       this.lock();
     } else if (n === "OS_EMBED_ERROR") {
@@ -132,6 +133,69 @@ Module.register("MMM-OpenSky-Embed", {
     if (lockBtn) lockBtn.onclick = () => this.lock();
   },
 
+  /* ---------------- in a browser (Docker): an <iframe> ---------------- */
+  // Electron has <webview> (it can show sites that refuse frames, go back, zoom, and hear touches inside); a browser
+  // doesn't, so there the page is an <iframe>: Reload and Lock stay, Back and the keyboard button go (the browser
+  // allows neither for another site's page; tablets and PCs have their own keyboards).
+  hasWebview() { return typeof document.createElement("webview").loadURL === "function"; },
+
+  openFrame(url, frame) {
+    this.url = url;
+    this.unlocked = true;
+    if (location.protocol === "https:" && /^http:/i.test(url)) return this.refused(url, "mixed");
+    if (frame.ok === false) return this.refused(url, frame.homeAssistant ? "ha" : "refuses");
+    this.state = "open";
+    this.root.innerHTML = `
+      <div class="oe-frame"></div>
+      <div class="oe-tools">
+        <button class="oe-tool oe-reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+        ${this.config.locked ? `<button class="oe-tool oe-lockbtn" aria-label="Lock"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="11" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg></button>` : ""}
+      </div>`;
+    const f = document.createElement("iframe");
+    f.className = "oe-view oe-iframe";
+    f.setAttribute("allow", "fullscreen; autoplay; clipboard-read; clipboard-write");
+    f.setAttribute("referrerpolicy", "no-referrer");
+    const z = Number(this.config.zoom) || 1;
+    if (z !== 1) { f.style.width = `${100 / z}%`; f.style.height = `${100 / z}%`; f.style.transform = `scale(${z})`; f.style.transformOrigin = "0 0"; }
+    f.src = url;
+    this.view = f;
+    this.root.querySelector(".oe-frame").appendChild(f);
+    this.root.querySelector(".oe-reload").onclick = () => { f.src = "about:blank"; setTimeout(() => { f.src = url; }, 50); };
+    const lockBtn = this.root.querySelector(".oe-lockbtn");
+    if (lockBtn) lockBtn.onclick = () => this.lock();
+    // Touches inside another site's page never reach the screen: while the page has the focus (someone tapped into
+    // it), count that as activity, so the return to Home doesn't kick them out mid-use.
+    clearInterval(this._focusTimer);
+    this._focusTimer = setInterval(() => {
+      if (!this.view || this.view !== f) return clearInterval(this._focusTimer);
+      if (this.visible && document.activeElement === f) this.sendNotification("OPENSKY_ACTIVITY");
+    }, 5000);
+  },
+
+  // the site can't be shown inside OpenSky: say why and what to do, and offer it in a tab of its own
+  refused(url, why) {
+    this.state = "error";
+    if (this.view) { this.view.remove(); this.view = null; }
+    const text = {
+      ha: "Home Assistant doesn't let other pages show it yet. In Home Assistant's configuration.yaml, add  http:  use_x_frame_options: false  and restart Home Assistant.",
+      refuses: "This site doesn't let other pages show it, so it can only open in a tab of its own.",
+      mixed: "OpenSky is opened with https://, and this page's address starts with http:// — browsers don't mix the two. Use the page's https:// address."
+    }[why];
+    this.root.innerHTML = `
+      <div class="oe-card oe-error">
+        <div class="oe-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg></div>
+        <div class="oe-title"></div><div class="oe-sub"></div>
+        <div class="oe-btns"><button class="oe-btn oe-newtab">Open in a new tab</button><button class="oe-btn oe-retry">Try again</button></div>
+      </div>`;
+    this.root.querySelector(".oe-title").textContent = this.config.title;
+    this.root.querySelector(".oe-sub").textContent = text;
+    this.root.querySelector(".oe-newtab").onclick = () => window.open(url, "_blank", "noopener");
+    this.root.querySelector(".oe-retry").onclick = () => {
+      if (this.config.locked) this.lock();
+      else { this.state = "loading"; this.render(); this.sendSocketNotification("OS_EMBED_INIT", { key: this.config.key, url: this.config.url }); }
+    };
+  },
+
   /* ---------------- typing into the page ---------------- */
   // Runs inside the page: reports (through the console, which the screen hears) when a text box gets or loses the
   // focus — also inside web components (shadow DOM), as Home Assistant builds its boxes — and when one is tapped again.
@@ -196,6 +260,7 @@ Module.register("MMM-OpenSky-Embed", {
     clearInterval(this._pauseTimer);
     this.pausedLeft = 0;
     if (this.view) { this.view.remove(); this.view = null; }   // the page is gone from the screen and memory
+    clearInterval(this._focusTimer);
     this.state = "locked";
     this.render();
   },

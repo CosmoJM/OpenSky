@@ -6,6 +6,10 @@
  *   OS_EMBED_UNLOCK {key, pin} → OS_EMBED_OPEN {key, url} | OS_EMBED_DENIED {key, wait?, error?}
  * Every answer goes only to the screen that asked (lib/screens.js): a PIN typed on one tablet opens the page there,
  * not on every screen. Wrong tries count across all screens (a pause stops guessing from any of them).
+ *
+ * In a browser (Docker) the page is an <iframe>, which a site can refuse (X-Frame-Options, CSP frame-ancestors) without
+ * the screen being told. So OS_EMBED_OPEN also carries `frame`: what the site says when the server asks it
+ * ({ok, reason, homeAssistant}, remembered 10 minutes) — the page then explains instead of showing a blank box.
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
@@ -13,7 +17,31 @@ const crypto = require("crypto");
 const { secret } = require(path.join(global.root_path, "modules", "opensky-lib", "secrets.js"));
 const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
 
+const { DOCKER } = require(path.join(global.root_path, "modules", "opensky-lib", "runtime.js"));
+
 const MAX_TRIES = 5, PAUSE_S = 30;
+
+// Does this site let other pages show it? Asked from the server (the browser won't tell the page).
+const frameChecks = new Map();
+async function frameCheck(url) {
+  const hit = frameChecks.get(url);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.v;
+  let v = { ok: true, reason: null, homeAssistant: false };
+  try {
+    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(6000), headers: { "User-Agent": "OpenSky (frame check)" } });
+    const xfo = String(r.headers.get("x-frame-options") || "").toLowerCase();
+    const csp = String(r.headers.get("content-security-policy") || "").toLowerCase();
+    const fa = (/frame-ancestors([^;]*)/.exec(csp) || [])[1];
+    const body = (r.headers.get("content-type") || "").includes("html") ? (await r.text()).slice(0, 20000) : "";
+    v.homeAssistant = /home-assistant|<title>home assistant/i.test(body) || /:8123(\/|$)/.test(url);
+    if (/deny|sameorigin/.test(xfo)) v = { ...v, ok: false, reason: "refuses" };
+    else if (fa !== undefined && !/\*|https?:/.test(fa)) v = { ...v, ok: false, reason: "refuses" };
+  } catch (e) {
+    v = { ok: true, reason: "unreachable", homeAssistant: /:8123(\/|$)/.test(url) };   // (the browser may still reach it)
+  }
+  frameChecks.set(url, { at: Date.now(), v });
+  return v;
+}
 
 module.exports = NodeHelper.create(withScreens({
   start() {
@@ -28,6 +56,12 @@ module.exports = NodeHelper.create(withScreens({
 
   url(key) { return secret(`embeds.${key}.url`) || this.publicUrls.get(key) || null; },
 
+  // the address to this screen — in a browser with what the site says about being shown inside another page
+  async openOn(screen, key, url) {
+    if (!DOCKER) return this.reply(screen, "OS_EMBED_OPEN", { key, url });
+    this.reply(screen, "OS_EMBED_OPEN", { key, url, frame: await frameCheck(url) });
+  },
+
   socketNotificationReceived(n, p, screen) {
     if (!p || !p.key) return;
     const key = String(p.key);
@@ -36,7 +70,7 @@ module.exports = NodeHelper.create(withScreens({
       if (this.pin(key)) return this.reply(screen, "OS_EMBED_LOCKED", { key });
       const url = this.url(key);
       if (!url) return this.reply(screen, "OS_EMBED_ERROR", { key, message: `No web address for "${key}" yet — add embeds.${key}.url to opensky.json (or secrets.json)` });
-      return this.reply(screen, "OS_EMBED_OPEN", { key, url });
+      return this.openOn(screen, key, url);
     }
     if (n === "OS_EMBED_UNLOCK") {
       const pin = this.pin(key), t = this.tries.get(key) || { wrong: 0, until: 0 };
@@ -48,7 +82,7 @@ module.exports = NodeHelper.create(withScreens({
         this.tries.delete(key);
         const url = this.url(key);
         if (!url) return this.reply(screen, "OS_EMBED_DENIED", { key, error: `No web address for "${key}" — add embeds.${key}.url to secrets.json` });
-        return this.reply(screen, "OS_EMBED_OPEN", { key, url });
+        return this.openOn(screen, key, url);
       }
       t.wrong += 1;
       if (t.wrong >= MAX_TRIES) { t.wrong = 0; t.until = now + PAUSE_S * 1000; }

@@ -15,6 +15,11 @@
  *   OS_SET_PREFS → OS_SET_PREFS {prefs, pages, places, backup}   (the core opensky.json settings the phone also edits)
  *   OS_SET_PREFS_SAVE {patch} → OS_SET_PREFS {…, restartNeeded}   · OS_SET_BACKUP_RUN → OS_SET_BACKUP {status}
  * Also runs the nightly automatic backup (lib/backup.js; opensky.json → backup).
+ *
+ * Docker (lib/runtime.js): every browser is a screen of its own (lib/screens.js). Brightness, evening dim, the sleep
+ * schedule and the chime's volume are that screen's own (lib/screen-settings.js → screens.json); brightness dims the
+ * page, Sleep is the black screen, the chime plays on the tablet. "Restart OpenSky" restarts the container's
+ * OpenSky; there's no Pi to update or power off (a new version is pulled with Docker, Settings says how).
  */
 const NodeHelper = require("node_helper");
 const { execFile } = require("child_process");
@@ -25,6 +30,11 @@ const backup = require(path.join(global.root_path || process.cwd(), "modules", "
 const screen = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "screen.js"));
 const accent = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "accent.js"));
 const holidays = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "holidays.js"));
+const runtime = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "runtime.js"));
+const { withScreens } = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "screens.js"));
+const screenStore = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "screen-settings.js"));
+const DOCKER = runtime.DOCKER;
+const RELEASES = process.env.OPENSKY_RELEASES_URL || "https://api.github.com/repos/CosmoJM/OpenSky/releases/latest";
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
 // the icons a web page can have (same list as OpenSkyIcons.webPage in lib/client/opensky-client.js)
@@ -48,14 +58,19 @@ const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(
 const toMin = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
 const inWindow = (mins, from, until) => (from > until ? mins >= from || mins < until : mins >= from && mins < until);
 
-module.exports = NodeHelper.create({
+module.exports = NodeHelper.create(withScreens({
   start() {
     this.settings = this.load();
     this.asleep = false;
     this.applied = null;
     this.queue = Promise.resolve();
+    if (DOCKER) {
+      this.store = screenStore.create(process.env.OPENSKY_SCREENS || path.join(SETTINGS_DIR, "screens.json"));
+      this.dev = new Map();   // socket → { asleep, applied } (a screen's state while it's connected)
+    }
     this.ready = this.detect();
-    setInterval(() => this.applyBrightness(), 60 * 1000);   // evening dim starts / ends on time
+    // evening dim starts / ends on time
+    setInterval(() => (DOCKER ? this.eachScreen((sc) => this.applyScreen(sc)) : this.applyBrightness()), 60 * 1000);
     // the nightly automatic backup (checked every 10 minutes; a failed one is retried hourly)
     setInterval(() => this.backupIfDue(), 10 * 60 * 1000);
     setTimeout(() => this.backupIfDue(), 60 * 1000);
@@ -82,6 +97,7 @@ module.exports = NodeHelper.create({
   async detect() {
     this.method = "software";
     this.audio = null;
+    if (DOCKER) { this.screenAvail = {}; console.log("[OpenSky] settings: Docker — each screen dims, sleeps and plays sound by itself"); return; }
     await screen.restoreAfterRestart();   // first: a screen left off by the last run is on again before we look at it
     this.screenAvail = await screen.detect();
     if (DRY) { this.method = process.env.OPENSKY_FAKE_BRIGHTNESS || "software"; this.audio = { name: "Test speaker", volume: 50 }; this.fake = { level: null, volume: 50 }; return; }
@@ -110,8 +126,9 @@ module.exports = NodeHelper.create({
     console.log(`[OpenSky] settings: brightness by ${this.method}${this.audio ? `, sound: ${this.audio.name}` : ", no sound output"}`);
   },
 
-  async socketNotificationReceived(n, p) {
+  async socketNotificationReceived(n, p, sc) {
     await this.ready;
+    if (DOCKER && this.screenMessage(n, p, sc)) return;
     if (n === "OS_SET_INIT") {
       this.applied = null;
       this.applyBrightness();
@@ -131,20 +148,82 @@ module.exports = NodeHelper.create({
       clearTimeout(this.testTimer);
       this.testTimer = setTimeout(() => { if (this.testMethod) this.wake(); }, 10000);
     } else if (n === "OS_SET_STATUS") {
-      this.sendSocketNotification("OS_SET_STATUS", await this.status());
+      this.reply(sc, "OS_SET_STATUS", await this.status());
     } else if (n === "OS_SET_PREFS") {
-      this.sendPrefs();
+      this.sendPrefs({}, sc);
     } else if (n === "OS_SET_PREFS_SAVE") {
-      this.savePrefs((p && p.patch) || {});
+      this.savePrefs((p && p.patch) || {}, sc);
     } else if (n === "OS_SET_BACKUP_RUN") {
       const st = backup.run();
       console.log(`[OpenSky] backup now: ${st.ok ? st.file : st.error}`);
-      this.sendSocketNotification("OS_SET_BACKUP", { status: st });
+      this.reply(sc, "OS_SET_BACKUP", { status: st });
     } else if (n === "OS_SET_SYSTEM") {
       const r = await this.system(p && p.action);
-      this.sendSocketNotification("OS_SET_SYSTEM_RESULT", { action: p && p.action, ...r });
+      this.reply(sc, "OS_SET_SYSTEM_RESULT", { action: p && p.action, ...r });
     }
   },
+
+  /* ---------- Docker: each screen its own (handled here; false = the shared code below handles it) ---------- */
+  screenMessage(n, p, sc) {
+    const id = sc.id;
+    const d = this.dev.get(sc.socket) || { asleep: false, applied: null };
+    this.dev.set(sc.socket, d);
+    if (n === "OS_SET_INIT") {
+      this.store.seen(id);
+      d.applied = null;
+      this.applyScreen(sc);
+      this.sendScreenState(sc);
+      return true;
+    }
+    if (n === "OS_SET_CHANGE") {
+      const s = this.store.get(id), c = p || {};
+      if ("brightness" in c) s.brightness = clamp(c.brightness, 10, 100);
+      if (c.eveningDim) {
+        const e = c.eveningDim;
+        s.eveningDim = { enabled: "enabled" in e ? !!e.enabled : s.eveningDim.enabled, from: isTime(e.from) ? e.from : s.eveningDim.from, level: "level" in e ? clamp(e.level, 10, 100) : s.eveningDim.level };
+      }
+      if (c.sleep) {
+        const z = c.sleep;
+        s.sleep = { enabled: "enabled" in z ? !!z.enabled : s.sleep.enabled, off: isTime(z.off) ? z.off : s.sleep.off, on: isTime(z.on) ? z.on : s.sleep.on };
+      }
+      if ("volume" in c) s.volume = clamp(c.volume, 0, 100);
+      if ("name" in c) s.name = String(c.name || "").replace(/\s+/g, " ").trim().slice(0, 30);
+      this.store.put(id, s);
+      // every browser of this screen (a reload can overlap) gets the new state
+      this.eachScreen((sc) => { if (sc.id === id) { this.applyScreen(sc); this.sendScreenState(sc); } });
+      return true;
+    }
+    if (n === "OS_SET_ASLEEP") { d.asleep = !!p; this.applyScreen(sc); return true; }
+    if (n === "OS_SET_SCREEN_TEST") {
+      // the black screen for 10 seconds (a touch wakes it sooner)
+      this.reply(sc, "OS_SET_SLEEP_NOW");
+      clearTimeout(d.testTimer);
+      d.testTimer = setTimeout(() => this.reply(sc, "OS_SET_WAKE"), 10000);
+      return true;
+    }
+    return false;
+  },
+
+  sendScreenState(sc) {
+    const s = this.store.get(sc.id);
+    this.reply(sc, "OS_SET_STATE", {
+      settings: s, brightness: { method: "software" }, audio: { name: "This screen", volume: s.volume, local: true },
+      canRestart: true, docker: true, screenName: s.name || "",
+      screen: { method: "soft", resolved: "soft", labels: { soft: screen.LABELS.soft }, available: { soft: true } }
+    });
+  },
+
+  // this screen's brightness: the page dims itself (a sleeping screen is black anyway)
+  applyScreen(sc) {
+    const d = this.dev.get(sc.socket) || { asleep: false, applied: null };
+    this.dev.set(sc.socket, d);
+    const level = d.asleep ? 100 : this.target(new Date(), this.store.get(sc.id));
+    if (level === d.applied) return;
+    d.applied = level;
+    this.reply(sc, "OS_SET_SOFT_DIM", level);
+  },
+
+  screenGone(sc) { const d = this.dev && this.dev.get(sc.socket); if (d) { clearTimeout(d.testTimer); this.dev.delete(sc.socket); } },
 
   sendState() {
     this.sendSocketNotification("OS_SET_STATE", {
@@ -178,8 +257,8 @@ module.exports = NodeHelper.create({
   },
 
   /* ---------- brightness ---------- */
-  target(now = new Date()) {
-    const { brightness, eveningDim, sleep } = this.settings;
+  target(now = new Date(), settings = this.settings) {
+    const { brightness, eveningDim, sleep } = settings;
     if (!eveningDim.enabled) return brightness;
     const mins = now.getHours() * 60 + now.getMinutes();
     // evening dim lasts until the morning wake-up time (or 6:00 without a sleep schedule)
@@ -284,12 +363,13 @@ module.exports = NodeHelper.create({
     return [ok.includes(a[0]) ? a[0] : "lists", ok.includes(a[1]) ? a[1] : "photos"];
   },
 
-  sendPrefs(extra = {}) {
+  sendPrefs(extra = {}, sc = null) {
     const s = this.readSettings();
     const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(s.embeds || {})) names[k] = (e && e.title) || k;
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
-    this.sendSocketNotification("OS_SET_PREFS", {
+    // (asked by one screen: to that one; after a change: to every screen, since they all share these settings)
+    this.reply(sc, "OS_SET_PREFS", {
       pages, names, countries: holidays.COUNTRIES,
       prefs: {
         accent: accent.normalize(s.look && s.look.accent) || "peach",   // (checked: it goes into the panel's HTML)
@@ -379,19 +459,19 @@ module.exports = NodeHelper.create({
     this.writeSecrets(sec);
   },
 
-  savePrefs(patch) {
+  savePrefs(patch, sc = null) {
     let s;
-    try { s = this.readSettings(true); } catch (e) { return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: e.message }); }
+    try { s = this.readSettings(true); } catch (e) { return this.reply(sc, "OS_SET_NOTICE", { type: "error", message: e.message }); }
     let restartNeeded = false;
     if (patch.webPage) {
       try { this.webPage(s, patch.webPage); restartNeeded = true; }
-      catch (e) { return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: e.message }); }
+      catch (e) { return this.reply(sc, "OS_SET_NOTICE", { type: "error", message: e.message }); }
     }
     if (Array.isArray(patch.pages) && patch.pages.length) { s.pages = patch.pages.map(String).filter((p) => /^[a-z][a-z0-9-]{0,30}$/.test(p)); restartNeeded = true; }
     if ("accent" in patch) {
       // a palette color or a color code (#rgb / #rrggbb, stored as #rrggbb); peach is the default, so it's left out
       const a = accent.normalize(patch.accent);
-      if (!a) return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: "That isn't a color — type a code like #3b82f6" });
+      if (!a) return this.reply(sc, "OS_SET_NOTICE", { type: "error", message: "That isn't a color — type a code like #3b82f6" });
       s.look = s.look || {};
       if (a === "peach") delete s.look.accent; else s.look.accent = a;
     }
@@ -437,7 +517,7 @@ module.exports = NodeHelper.create({
       if (fs.existsSync(backup.SETTINGS)) fs.copyFileSync(backup.SETTINGS, `${backup.SETTINGS}.bak`);
       fs.writeFileSync(`${backup.SETTINGS}.tmp`, JSON.stringify(s, null, 2) + "\n");
       fs.renameSync(`${backup.SETTINGS}.tmp`, backup.SETTINGS);
-    } catch (e) { return this.sendSocketNotification("OS_SET_SYSTEM_RESULT", { ok: false, message: `Couldn't save: ${e.message}` }); }
+    } catch (e) { return this.reply(sc, "OS_SET_SYSTEM_RESULT", { ok: false, message: `Couldn't save: ${e.message}` }); }
     this.sendPrefs(restartNeeded ? { restartNeeded: true } : {});
   },
 
@@ -445,6 +525,7 @@ module.exports = NodeHelper.create({
   async status() {
     const out = { version: null, updates: null, ip: "", internet: false, brightness: this.method, audio: this.audio && this.audio.name };
     try { await dns.lookup("github.com"); out.internet = true; } catch (e) { /* offline */ }
+    if (DOCKER) return this.dockerStatus(out);
     const ip = await run("hostname", ["-I"], 3000);
     out.ip = ip.out.trim().split(/\s+/)[0] || "";
     const v = await run("git", ["-C", REPO, "describe", "--tags", "--always", "--dirty"], 5000);
@@ -465,9 +546,35 @@ module.exports = NodeHelper.create({
     return out;
   },
 
+  // Docker: the image's version; a newer release from GitHub (asked at most every 6 hours); where the clock's zone came from
+  async dockerStatus(out) {
+    out.docker = true;
+    out.version = process.env.OPENSKY_VERSION || null;
+    out.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    out.timezoneFrom = process.env.OPENSKY_TZ_FROM || "";
+    if (out.internet && !DRY && out.version && /^\d+\.\d+\.\d+$/.test(out.version)) {
+      if (!this.latest || Date.now() - this.latest.at > 6 * 3600e3) {
+        try {
+          const r = await fetch(RELEASES, { headers: { Accept: "application/vnd.github+json", "User-Agent": "OpenSky" }, signal: AbortSignal.timeout(10000) });
+          const tag = r.ok ? String((await r.json()).tag_name || "") : "";
+          this.latest = { at: Date.now(), version: /^v?\d+\.\d+\.\d+$/.test(tag) ? tag.replace(/^v/, "") : null };
+        } catch (e) { this.latest = { at: Date.now() - 5 * 3600e3, version: null }; }   // (try again in an hour)
+      }
+      const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+      if (this.latest.version) { out.updates = newer(this.latest.version, out.version) ? 1 : 0; out.updateTo = out.updates ? this.latest.version : null; }
+    }
+    if (DRY) out.updates = 0;
+    return out;
+  },
+
   async system(action) {
     const say = (ok, message) => ({ ok, message });
     console.log(`[OpenSky] settings: ${action}${DRY ? " (dry run — nothing done)" : ""}`);
+    if (DOCKER) {
+      if (action === "restart-app") return runtime.restart(execFile);
+      if (action === "update") return say(false, "A new version comes with Docker: run  docker compose pull && docker compose up -d  on the computer that runs OpenSky");
+      return say(false, "That's the computer's own button — OpenSky in Docker can't restart or turn off the computer");
+    }
     if (DRY) return say(true, "Done (test mode)");
     if (action === "restart-app") {
       if (!process.env.INVOCATION_ID) return say(false, "OpenSky isn't running as a service here — use Reload instead");
@@ -486,4 +593,4 @@ module.exports = NodeHelper.create({
     }
     return say(false, "Unknown action");
   }
-});
+}));

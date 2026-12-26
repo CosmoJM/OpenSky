@@ -170,4 +170,7 @@ async function shutdown(sig) {
   process.exit(0);
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
+// `opensky restart` inside the container (docker/opensky), or `docker kill -s HUP opensky`
+process.on("SIGHUP", () => restartAll("opensky restart"));
+try { fs.writeFileSync("/tmp/opensky-supervisor.pid", String(process.pid)); } catch (e) { /* (the command then says it can't) */ }
 process.on("SIGINT", () => shutdown("SIGINT"));

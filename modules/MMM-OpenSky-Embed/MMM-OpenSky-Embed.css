@@ -54,3 +54,8 @@ body.kb-open .oe-root { bottom: calc(40 * var(--vh) + 12px); }
 .oe-del { background: transparent; }
 .oe-del svg { width: 32px; height: 32px; }
 .oe-paused .oe-key { opacity: .4; pointer-events: none; }
+
+/* In a browser (Docker): the page is an <iframe>; a site that refuses it gets two buttons */
+.oe-iframe { display: block; background: #fff; }
+.oe-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.oe-btns .oe-btn + .oe-btn { background: transparent; color: var(--os-accent-dark); border: 2px solid var(--os-accent-soft); }

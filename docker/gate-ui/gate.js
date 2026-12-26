@@ -83,7 +83,8 @@
     });
     welcome.addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var data = { open: open.checked, passcode: $("passcode").value, passcode2: $("passcode2").value };
+      var tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* old browser */ }
+      var data = { open: open.checked, passcode: $("passcode").value, passcode2: $("passcode2").value, timezone: tz };
       if (find) { data.family = $("family").value; data.place = place; }
       busy(welcome, true); showError("");
       post("/opensky-gate/welcome", data).then(function (r) {

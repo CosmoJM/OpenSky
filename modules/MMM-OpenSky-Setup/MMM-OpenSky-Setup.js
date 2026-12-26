@@ -42,7 +42,7 @@ Module.register("MMM-OpenSky-Setup", {
     this.status = "waiting";
     this.info = null;
     this.render();
-    this.sendSocketNotification("OS_SETUP_START");
+    this.sendSocketNotification("OS_SETUP_START", { origin: location.origin });   // (Docker: the address phones use)
   },
 
   close(stop = true) {

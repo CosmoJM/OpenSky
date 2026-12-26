@@ -45,6 +45,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /opt /opt
+# `docker exec -it opensky opensky …` (check, restart, backup, passcode)
+RUN ln -s /opt/opensky/docker/opensky /usr/local/bin/opensky
 
 # Settings and data live in /config (the same files as config/ on a Pi); backups can go to a folder mounted on /backups
 ENV OPENSKY_RUNTIME=docker \
