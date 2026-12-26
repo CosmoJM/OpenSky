@@ -159,10 +159,17 @@ the Pi install stays exactly as it is. Test hosts: this Pi (arm64, Docker 26) + 
 
 Each step: tests first-class (unit + off-screen scenario), docs, and the Pi suite still passes unchanged.
 
+**Maintainer, 2026-12-26: every feature is available in both; only the installers differ** (Pi = install.sh, Docker =
+compose). So nothing is simply hidden in Docker: each Pi feature gets its Docker way of working (table in
+docs/development/architecture.md → "Pi and Docker"), e.g. brightness = a dim layer per screen (real backlight through
+Fully Kiosk's JS API when present), Sleep = black screen woken by a touch, chime volume per screen, Home Assistant
+screen on/off = a server endpoint that sleeps/wakes the screens, USB photos = a mounted folder, Update = "new version"
+notice + the documented update command.
+
 1. **Server mode in the code** — one switch, `OPENSKY_RUNTIME=docker` (Pi = unset). config.js listens on 0.0.0.0 behind
-   the passcode gate; Pi-only things (screen service, brightness/volume commands, Restart Pi/Shut down/Update, Music
-   AirPlay/Spotify, USB photos, systemctl) are off in server mode and never shown. Restart = the in-container supervisor
-   restarts MagicMirror (no reliance on Docker's restart policy).
+   the passcode gate; every Pi-specific path (screen service, brightness/volume commands, restart/update, Music
+   receivers, USB photos, systemctl) gets its Docker counterpart. Restart = the in-container supervisor restarts
+   MagicMirror (no reliance on Docker's restart policy).
 2. **Many screens at once** — MagicMirror sends every node-helper reply to every browser (js/node_helper.js:90). Audit
    every OpenSky module's socket messages: replies to one screen's request (save result, error, pairing card, PIN
    unlock…) carry the asking browser's id and only that browser acts on them; shared state (lists, events, chores, game)
