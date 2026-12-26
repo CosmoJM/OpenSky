@@ -20,6 +20,8 @@ const firstRun = require(path.join(REPO, "lib", "first-run.js"));
 const I18N_ROWS = require(path.join(REPO, "lib", "i18n", "table.js"));
 
 const UI = path.join(__dirname, "gate-ui");
+// addresses people use for OpenSky behind a reverse proxy (OPENSKY_PUBLIC_URL, as phone setup uses them)
+const PUBLIC_HOSTS = String(process.env.OPENSKY_PUBLIC_URL || "").split(",").map((u) => { try { return new URL(u.trim()).host; } catch (e) { return ""; } }).filter(Boolean);
 const LANGS = ["en", "es", "fr", "de", "pt"];
 const HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization"];
 const STATIC = {
@@ -82,6 +84,15 @@ function create({ data, port, mmPort, setupPort, settingsFile, restart }) {
   const secure = (req) => String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
   const clientKey = (req) => req.socket.remoteAddress || "?";
   const screenOf = (req) => access.fresh().read(parseCookies(req.headers.cookie)[COOKIE]);
+  // A page from another site must not use OpenSky through a family member's browser (cross-site WebSocket hijacking):
+  // the live connection and its fallback only from OpenSky's own pages. Browsers always send Origin for these.
+  const foreignOrigin = (req) => {
+    const o = req.headers.origin;
+    if (!o || o === "null") return !!o;
+    let host; try { host = new URL(o).host.toLowerCase(); } catch (e) { return true; }
+    const ours = [req.headers.host, ...String(req.headers["x-forwarded-host"] || "").split(","), ...PUBLIC_HOSTS].map((h) => String(h || "").trim().toLowerCase());
+    return !ours.includes(host);
+  };
   const isNavigation = (req) => req.method === "GET" && (req.headers["sec-fetch-mode"] === "navigate" || /text\/html/.test(req.headers.accept || ""));
 
   /* ---------- answers ---------- */
@@ -442,6 +453,7 @@ ${has ? "" : `
       if (isNavigation(req) && (url.pathname === "/" || !s.id)) res.setHeader("Set-Cookie", cookieHeader(access.cookieFor(s.id).value, { secure: secure(req) }));
       // MagicMirror's own fetch-anything address: not used by OpenSky, and not something to offer the whole network
       if (url.pathname === "/cors") return json(res, 403, { error: "Not available in OpenSky" });
+      if (url.pathname.startsWith("/socket.io/") && foreignOrigin(req)) return json(res, 403, { error: "Not from another site" });
       const down = () => (isNavigation(req) ? startingPage(req, res) : json(res, 503, { error: "OpenSky is starting" }));
       if (!(await checkMM(false))) { res.removeHeader("Set-Cookie"); return down(); }
       if (req.method === "GET" && url.pathname === "/") return screenPage(req, res);
@@ -459,6 +471,7 @@ ${has ? "" : `
     let url; try { url = new URL(req.url, "http://gate"); } catch (e) { return deny(400, "Bad Request"); }
     if (url.pathname.startsWith("/setup/") || url.pathname.startsWith("/opensky-gate/")) return deny(404, "Not Found");
     access.fresh();
+    if (foreignOrigin(req)) return deny(403, "Forbidden");
     if (access.needsChoice() || (access.needsPasscode() && !screenOf(req).valid)) return deny(401, "Unauthorized");
     if (mm.state !== "up") return deny(503, "Service Unavailable");
     const up = net.connect(mmPort, "127.0.0.1", () => {

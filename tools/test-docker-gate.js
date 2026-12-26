@@ -31,10 +31,10 @@ const NAV = { Accept: "text/html", "Sec-Fetch-Mode": "navigate" };
 const POSTH = { "Content-Type": "application/json", "X-OpenSky": "1" };
 const cookieOf = (res) => { const c = [].concat(res.headers["set-cookie"] || [])[0] || ""; return c.split(";")[0]; };
 
-function upgrade(port, cookie) {
+function upgrade(port, cookie, origin) {
   return new Promise((resolve) => {
     const s = net.connect(port, "127.0.0.1", () => {
-      s.write(`GET /socket.io/?EIO=4&transport=websocket HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n${cookie ? `Cookie: ${cookie}\r\n` : ""}\r\n`);
+      s.write(`GET /socket.io/?EIO=4&transport=websocket HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n${cookie ? `Cookie: ${cookie}\r\n` : ""}${origin ? `Origin: ${origin}\r\n` : ""}\r\n`);
     });
     let got = "";
     s.on("data", (d) => { got += d.toString(); if (/\r\n\r\n/.test(got)) { if (/^HTTP\/1.1 101/.test(got)) s.write("ping"); else { s.destroy(); resolve(got.split("\r\n")[0]); } } if (got.includes("pong:ping")) { s.destroy(); resolve("echo"); } });
@@ -189,6 +189,11 @@ function upgrade(port, cookie) {
   r = await G({ path: "/config" });
   ok("37 open: files pass without a cookie", r.status === 200);
   ok("38 open: the live connection works without a cookie", (await upgrade(gatePort, "")) === "echo");
+  ok("38b … but never from another site's page (cross-site WebSocket hijacking)", (await upgrade(gatePort, "", "http://evil.example")) === "HTTP/1.1 403 Forbidden");
+  r = await G({ path: "/socket.io/?EIO=4&transport=polling", headers: { Origin: "http://evil.example" } });
+  ok("38c … nor its fallback (long polling)", r.status === 403, r.status);
+  r = await G({ path: "/socket.io/?EIO=4&transport=polling", headers: { Origin: `http://127.0.0.1:${gatePort}`, Host: `127.0.0.1:${gatePort}` } });
+  ok("38d OpenSky's own page may", r.status === 200, r.status);
   r = await G({ path: "/opensky-gate/login", headers: NAV });
   ok("39 open: the passcode page just goes on", r.status === 303);
 

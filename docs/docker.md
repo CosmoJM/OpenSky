@@ -91,7 +91,11 @@ Open the same address on each tablet and type the passcode once. Then make it fe
 - **PC or laptop:** open the address in Chrome or Edge and use **Install OpenSky** (the icon in the address bar) for
   a window of its own. Press F11 for full screen.
 
-Each screen has its **own brightness, evening dim, sleep schedule, chime volume and name** in Settings, so the
+**Size and direction:** on tablets OpenSky is laid out bigger by itself, so it reads across the room; computers fit
+more on the screen. Hold a tablet upright and Home puts the week across the top with the lists and photos below. To
+change the size on one screen: Settings → System → **Screen size** (Automatic, Bigger, Fit more).
+
+Each screen has its **own brightness, evening dim, sleep schedule, chime volume, size and name** in Settings, so the
 kitchen tablet can dim at 8 pm while the office PC doesn't. Everything else (calendars, lists, chores, meals, pages)
 is shared.
 
