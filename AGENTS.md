@@ -31,6 +31,12 @@ MagicMirror². This file is the entry point; read it first, then the docs it poi
 | Services | systemd **user** units `opensky.service` (Electron) + `opensky-calendar.service` (CalDAV helper); started by `~/.config/autostart/opensky.desktop` |
 | Commands | `opensky status · logs · check · restart · edit · secrets · update` (`tools/opensky`) |
 
+**In Docker** (docs/docker.md) the same files are in the folder mounted on `/config` (often `./opensky-data`), plus
+`access.json` (the family passcode's hash and cookie secret: never print it) and `screens.json` (each screen's own
+brightness, sleep, volume, name). There's no systemd, `install.sh` or `opensky update`: `docker logs opensky`,
+`docker exec -it opensky opensky check|restart|backup|passcode`, and `docker compose pull && docker compose up -d`.
+How each feature works in both: docs/development/architecture.md → "Pi and Docker".
+
 The settings files are found through environment variables set by the services (`OPENSKY_SETTINGS`, `OPENSKY_SECRETS`,
 `OPENSKY_LOCAL_CALENDAR`, `OPENSKY_LOCAL_LISTS`, `OPENSKY_CALENDAR_CACHE`), so nothing personal lives in the runtime.
 

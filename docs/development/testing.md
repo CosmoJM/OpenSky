@@ -56,6 +56,36 @@ One-time: `python3 -m venv ~/opensky-dev/venv && ~/opensky-dev/venv/bin/pip inst
 compositor with `WAYLAND_DISPLAY=wayland-1 OPENSKY_PORT=8084 OPENSKY_HOME=<scratch>/home/.local/share/opensky tools/opensky run`.
 The real end-to-end test is a fresh SD card.
 
+## Docker tests
+Needs Docker (not part of `tools/test-all.sh`):
+```bash
+tools/docker/test.sh                 # DOCKER_CMD="docker" if you're in the docker group (default: sudo -n docker)
+OPENSKY_IMAGE=ghcr.io/cosmojm/opensky:3.0.0 tools/docker/test.sh    # test a published image instead of building
+```
+It builds the image and starts it with an empty settings folder, then checks:
+- it becomes healthy, files belong to `PUID:PGID`, and nothing runs as root but tini;
+- only port 8080 is published;
+- the real browsers, as below;
+- no secrets reach the logs;
+- `docker stop` is quick and clean, and a new container keeps the data.
+
+The browser part (`tools/docker/browsers.js`) drives Safari's engine (WebKit), Chrome and Firefox from Microsoft's
+Playwright image (same version as `tools/node_modules/playwright-core`; it needs about 2.5 GB). They act as an iPad,
+an upright iPad, Android and Fire tablets, two PCs and a phone, all at once:
+- the welcome and signing in;
+- layout per device;
+- lists shared live;
+- brightness per screen;
+- the keyboard rules;
+- phone pairing through `/setup/`;
+- a PIN page unlocked on one screen only, and a site that refuses frames;
+- Sleep per screen;
+- every screen coming back after a restart;
+- a new passcode signing the other screens out.
+
+Screenshots go to `tools/out/docker/`. `tools/test-docker-gate.js` and `tools/test-docker-data.js` need no Docker
+and run in `test-all.sh`. GitHub Actions (`.github/workflows/docker.yml`) runs all of this before publishing an image.
+
 ## Coverage notes
 Every provider has a unit test against a fake server and an on-screen scenario (`tools/scenarios/`) that patches a copy
 of the settings (`patchSettings` / `patchSecrets` / `env` in the scenario). Known gap: **CalDAV on the screen** —
