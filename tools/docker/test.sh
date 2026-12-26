@@ -48,11 +48,17 @@ ports=$("${D[@]}" port "$NAME" | awk '{print $1}' | sort -u | tr '\n' ' ')
 inner=$("${D[@]}" exec "$NAME" node -e 'const s=require("fs").readFileSync("/proc/net/tcp","utf8").split("\n").slice(1).map(l=>l.trim().split(/\s+/)).filter(x=>x[3]==="0A").map(x=>x[1]); console.log(s.filter(a=>!a.startsWith("0100007F")).map(a=>parseInt(a.split(":")[1],16)).join(" "))')
 ok "only the gate (8080) is published and listens beyond the container; MagicMirror and the calendar service only inside" $([ "$ports" = "8080/tcp " ] && [ "$inner" = 8080 ]; echo $?) "published: $ports listening: $inner"
 
+# a plain page that may be shown in a frame (a "family website" for the web-page checks)
+WEBDIR=$(mktemp -d); WEB_PORT=$((PORT + 1))
+printf '<!doctype html><title>Family site</title><body><h1>Family site works</h1></body>' > "$WEBDIR/family.html"
+python3 -m http.server "$WEB_PORT" --bind "$IP" --directory "$WEBDIR" >/dev/null 2>&1 & WEB_PID=$!
+trap 'cleanup; kill $WEB_PID 2>/dev/null; rm -rf "$WEBDIR"' EXIT
+
 # real browsers: the Playwright image (same version as tools/node_modules) runs them; the test drives them from here
 "${D[@]}" run -d --name "$PW_NAME" --network host --ipc host --init "mcr.microsoft.com/playwright:v$PW_VERSION-noble" \
   /bin/sh -c "cd /tmp && npx -y playwright@$PW_VERSION run-server --port $PW_PORT --host 127.0.0.1" >/dev/null
 for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$PW_PORT/" && break; sleep 2; done
-OPENSKY_URL="http://$IP:$PORT" OPENSKY_CONTAINER="$NAME" PW_SERVER="ws://127.0.0.1:$PW_PORT/" OPENSKY_OUT="$OUT" DOCKER_CMD="${D[*]}" \
+OPENSKY_URL="http://$IP:$PORT" OPENSKY_CONTAINER="$NAME" OPENSKY_DATA_DIR="$DATA" OPENSKY_WEB_URL="http://$IP:$WEB_PORT" PW_SERVER="ws://127.0.0.1:$PW_PORT/" OPENSKY_OUT="$OUT" DOCKER_CMD="${D[*]}" \
   timeout 900 node tools/docker/browsers.js | tee "$OUT/browsers.log" | grep -E "^(PASS|FAIL)" | sed 's/^/  /'
 b=$(grep -E "^SUMMARY" "$OUT/browsers.log" | tail -1)
 bf=$(sed -E 's/.*fail=([0-9]+).*/\1/' <<<"$b"); bp=$(sed -E 's/.*pass=([0-9]+).*/\1/' <<<"$b")

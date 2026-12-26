@@ -31,6 +31,7 @@ jobs:
       - name: Unit tests that don't need a screen
         run: |
           node tools/test-docker-gate.js
+          node tools/test-docker-data.js
           node tools/test-i18n.js
       - name: The image, a container and real browsers
         env:

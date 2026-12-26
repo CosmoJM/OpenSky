@@ -17,6 +17,8 @@ const WS = process.env.PW_SERVER || "ws://127.0.0.1:3555/";
 const OUT = process.env.OPENSKY_OUT || path.join(__dirname, "..", "out", "docker");
 const DOCKER = (process.env.DOCKER_CMD || "sudo -n docker").split(" ");
 const PASS1 = "fig-tree 7", PASS2 = "maple 42";
+const DATA = process.env.OPENSKY_DATA_DIR;          // the container's /config on this computer (to add web pages)
+const WEB = process.env.OPENSKY_WEB_URL;            // a plain page that may be framed (tools/docker/test.sh serves it)
 fs.mkdirSync(OUT, { recursive: true });
 
 let pass = 0, fail = 0;
@@ -172,6 +174,17 @@ const SCREENS = [
   }
   await android.page.keyboard.press("Escape").catch(() => {});
 
+  /* ---------- web pages for after the restart: one with a PIN that may be framed, one that refuses frames ---------- */
+  if (DATA && WEB) {
+    const f = path.join(DATA, "opensky.json"), st = JSON.parse(fs.readFileSync(f, "utf8"));
+    st.embeds = { ...(st.embeds || {}), family: { title: "Family site", icon: "globe" }, blocked: { title: "Blocked", icon: "globe", url: `${BASE}/opensky-gate/login` } };
+    st.pages = [...st.pages.filter((p) => !["family", "blocked"].includes(p)), "family", "blocked"];
+    fs.writeFileSync(f, JSON.stringify(st, null, 2));
+    const sf = path.join(DATA, "secrets.json"), sec = JSON.parse(fs.readFileSync(sf, "utf8"));
+    sec.embeds = { ...(sec.embeds || {}), family: { url: `${WEB}/family.html`, pin: "4321" } };
+    fs.writeFileSync(sf, JSON.stringify(sec, null, 2), { mode: 0o600 });
+  }
+
   /* ---------- 8. OpenSky restarts: every screen comes back by itself ---------- */
   for (const s of Object.values(S)) await s.page.evaluate(() => { window.__beforeRestart = 1; });
   docker("exec", CONTAINER, "opensky", "restart");
@@ -181,6 +194,33 @@ const SCREENS = [
   }
   const dimAfter = await until(() => ipad.page.evaluate(() => { const d = document.querySelector(".ost-dim"); return d && Number(getComputedStyle(d).opacity) > 0.5; }), 15);
   ok("17 the iPad's own brightness is kept on the server (still dimmed after the restart)", !!dimAfter);
+
+  /* ---------- web pages: a PIN unlocks one screen only; a site that refuses frames is explained ---------- */
+  if (DATA && WEB) {
+    for (const s of [android, ipad]) await tap(s, ".os-tile.os-page-family");
+    await android.page.waitForSelector(".oe-pad", { timeout: 15000 });
+    for (const k of "4321") await tap(android, `.oe-key[data-k="${k}"]`);
+    const framed = await until(() => android.page.evaluate(() => { const f = document.querySelector("iframe.oe-iframe"); return f && /family\.html$/.test(f.src); }), 15);
+    const inFrame = framed && await until(async () => { const fr = android.page.frames().find((x) => /family\.html$/.test(x.url())); return fr && /Family site works/.test(await fr.textContent("body")); }, 10);
+    await sleep(1500);
+    const ipadLocked = await ipad.page.evaluate(() => !!document.querySelector(".oe-pad") && !document.querySelector("iframe.oe-iframe"));
+    ok("21 a PIN page: the right PIN on the Android tablet shows the site in a frame there — the iPad stays locked", !!framed && !!inFrame && ipadLocked, { framed, inFrame, ipadLocked });
+    await shot("07-webpage-android", android.page);
+    await tap(android, ".os-tile.os-page-blocked");
+    const card = await until(() => android.page.evaluate(() => { const c = document.querySelector(".MMM-OpenSky-Embed .oe-error, .oe-error"); return c && c.offsetParent && /doesn't let other pages show it/.test(c.textContent) && !!c.querySelector(".oe-newtab"); }), 15);
+    ok("22 a site that refuses frames: a plain explanation and 'Open in a new tab', not a blank box", !!card);
+    await shot("08-refused-android", android.page);
+    for (const s of [android, ipad]) await tap(s, ".os-tile.os-page-home").catch(() => {});
+  }
+
+  /* ---------- Sleep: only the screen that was put to sleep goes dark ---------- */
+  await tap(fire, ".os-tile.os-sleep");
+  const fireAsleep = await until(() => fire.page.evaluate(() => { const c = document.querySelector(".os-sleep-cover"); return c && !c.hidden; }), 8);
+  await sleep(1500);
+  const othersAwake = await android.page.evaluate(() => { const c = document.querySelector(".os-sleep-cover"); return !c || c.hidden; });
+  await fire.page.touchscreen.tap(600, 400);
+  const fireAwake = await until(() => fire.page.evaluate(() => { const c = document.querySelector(".os-sleep-cover"); return !c || c.hidden; }), 8);
+  ok("23 Sleep: the Fire tablet goes dark, the Android tablet doesn't; a touch wakes it", !!fireAsleep && othersAwake && !!fireAwake, { fireAsleep, othersAwake, fireAwake });
 
   /* ---------- 9. a new passcode: the other screens ask again, this one stays ---------- */
   await tap(ipad, ".os-tile.os-settings");
