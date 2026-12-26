@@ -10,8 +10,9 @@ const NodeHelper = require("node_helper");
 const path = require("path");
 const food = require(path.join(global.root_path, "modules", "opensky-lib", "food.js"));
 const { secret } = require(path.join(global.root_path, "modules", "opensky-lib", "secrets.js"));
+const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
 
-module.exports = NodeHelper.create({
+module.exports = NodeHelper.create(withScreens({
   start() { this.opts = null; this.loading = false; this.retries = 0; this.retryTimer = null; },
 
   RETRY_MIN: [2, 5, 15, 30, 60],
@@ -41,7 +42,7 @@ module.exports = NodeHelper.create({
     } finally { this.loading = false; }
   },
 
-  socketNotificationReceived(n, p) {
+  socketNotificationReceived(n, p, screen) {
     p = p || {};
     if (n === "OS_FD_INIT") {
       this.opts = { provider: p.provider === "google" ? "google" : "osm", lat: p.lat, lon: p.lon, radiusKm: p.radiusKm };
@@ -57,6 +58,6 @@ module.exports = NodeHelper.create({
       else if (n === "OS_FD_UNCHOSE") f = food.unchose(p.id, p.day);
       else if (n === "OS_FD_NOTE") f = food.note(p.id, p.text);
       if (f) this.sendSocketNotification("OS_FD_FAMILY", { family: f });
-    } catch (e) { this.sendSocketNotification("OS_FD_ERROR", { message: e.message }); }
+    } catch (e) { this.reply(screen, "OS_FD_ERROR", { message: e.message }); }   // (the family's picks go to every screen)
   }
-});
+}));

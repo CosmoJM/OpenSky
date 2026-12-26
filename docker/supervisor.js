@@ -103,7 +103,7 @@ class Child {
     this.proc.on("exit", (code, signal) => {
       this.proc = null;
       this.onState("stopped");
-      if (stopping) return;
+      if (stopping || this.planned) { this.planned = false; return; }   // (stopped on purpose: whoever stopped it starts it)
       if (this.onExit && this.onExit(code)) return;
       if (Date.now() - this.startedAt > 120000) this.crashes = 0;   // it ran a while: not a crash loop
       const wait = BACKOFF[Math.min(this.crashes, BACKOFF.length - 1)];
@@ -116,6 +116,7 @@ class Child {
     clearTimeout(this.timer);
     const p = this.proc;
     if (!p) return Promise.resolve();
+    this.planned = true;
     return new Promise((resolve) => {
       const kill = setTimeout(() => { try { p.kill("SIGKILL"); } catch (e) { /* gone */ } }, 7000);
       p.once("exit", () => { clearTimeout(kill); resolve(); });

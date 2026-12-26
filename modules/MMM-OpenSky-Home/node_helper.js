@@ -1,6 +1,7 @@
 /* MMM-OpenSky-Home node helper: the photo card.
  * - PHOTO_INIT {provider, folder, usb, url} → sets up the photo source (folder/USB by default, or Immich)
- * - PHOTO_NEXT → PHOTO {photos: [{id, date, place, portrait}]} | PHOTO_ERROR {message}
+ * - PHOTO_NEXT → PHOTO {photos: [{id, date, place, portrait}]} | PHOTO_ERROR {message} — to the screen that asked
+ *   (lib/screens.js: each tablet has its own slideshow; they share the source, so they don't show the same photos)
  * - GET /opensky-photo/<id> → the image (ids are opaque; file paths and Immich keys never reach the screen)
  */
 const NodeHelper = require("node_helper");
@@ -8,10 +9,13 @@ const path = require("path");
 const lib = (f) => require(path.join(global.root_path, "modules", "opensky-lib", f));
 const { createPhotoSource } = lib("photos.js");
 const { secret } = lib("secrets.js");
+const { withScreens } = lib("screens.js");
+const { DOCKER } = lib("runtime.js");
 
-module.exports = NodeHelper.create({
+module.exports = NodeHelper.create(withScreens({
   start() {
     this.source = null;
+    this.sourceKey = "";
     this.expressApp.get("/opensky-photo/:id", async (req, res) => {
       if (!this.source || !/^[A-Za-z0-9-]{8,64}$/.test(req.params.id)) return res.sendStatus(404);
       try {
@@ -26,21 +30,31 @@ module.exports = NodeHelper.create({
     });
   },
 
-  async socketNotificationReceived(n, p) {
+  // where photos go, in words for the empty card (Pi: a folder on the Pi or a USB stick; Docker: the photos folder)
+  noPhotosMessage() {
+    const s = this.settings || {};
+    if (DOCKER) return `Add photos from your phone\nSettings → Set up from your phone → Photos\nor put them in the photos folder next to your OpenSky settings`;
+    const folder = s.folder || "~/Pictures";
+    return `Add photos from your phone\nSettings → Set up from your phone → Photos\nor put them in ${folder} on the Pi${s.usb !== false ? ", or a folder named OpenSky on a USB stick" : ""}`;
+  },
+
+  async socketNotificationReceived(n, p, screen) {
     if (n === "PHOTO_INIT") {
-      this.settings = p || {};
-      this.source = createPhotoSource(this.settings, secret);
+      // every screen sends this when it starts: the source is made once (it remembers what was shown lately)
+      const key = JSON.stringify(p || {});
+      if (key !== this.sourceKey || !this.source) {
+        this.settings = p || {};
+        this.sourceKey = key;
+        this.source = createPhotoSource(this.settings, secret);
+      }
     } else if (n === "PHOTO_NEXT") {
-      if (!this.source) return this.sendSocketNotification("PHOTO_ERROR", { message: "Photos aren't set up" });
+      if (!this.source) return this.reply(screen, "PHOTO_ERROR", { message: "Photos aren't set up" });
       try {
-        this.sendSocketNotification("PHOTO", await this.source.next());
+        this.reply(screen, "PHOTO", await this.source.next());
       } catch (e) {
-        const folder = this.settings.provider === "immich" ? null : (this.settings.folder || "~/Pictures");
-        const message = /no photos/.test(e.message) && folder
-          ? `Add photos from your phone\nSettings → Set up from your phone → Photos\nor put them in ${folder} on the Pi${this.settings.usb !== false ? ", or a folder named OpenSky on a USB stick" : ""}`
-          : e.message;
-        this.sendSocketNotification("PHOTO_ERROR", { message });
+        const message = /no photos/.test(e.message) && this.settings.provider !== "immich" ? this.noPhotosMessage() : e.message;
+        this.reply(screen, "PHOTO_ERROR", { message });
       }
     }
   }
-});
+}));
