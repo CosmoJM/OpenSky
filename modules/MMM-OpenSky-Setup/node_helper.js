@@ -172,7 +172,7 @@ module.exports = NodeHelper.create({
       this.server = null;
       this.sendSocketNotification("OS_SETUP_STOPPED", { reason: e.code === "EADDRINUSE" ? `Port ${this.port} is busy` : "Couldn't start" });
     });
-    this.server.listen(this.port, "0.0.0.0", () => { console.log(`[OpenSky] phone setup open on port ${this.port}`); this.touch(); this.ready(); });
+    this.server.listen(this.port, process.env.OPENSKY_SETUP_ADDRESS || "0.0.0.0", () => { console.log(`[OpenSky] phone setup open on port ${this.port}`); this.touch(); this.ready(); });
   },
 
   stopServer(reason) {
