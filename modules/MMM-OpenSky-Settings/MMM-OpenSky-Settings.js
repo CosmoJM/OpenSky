@@ -31,7 +31,7 @@ Module.register("MMM-OpenSky-Settings", {
   notificationReceived(n, p) {
     if (n === "OPENSKY_SETTINGS_OPEN") this.open();
     else if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.isOpen()) this.close();
-    else if (n === "OPENSKY_SCREEN_SLEEP") this.sendSocketNotification("OS_SET_ASLEEP", !!p);
+    else if (n === "OPENSKY_SCREEN_SLEEP") { this.asleepHere = !!p; if (this.fully() && this.lastLevel != null) this.softDim(this.lastLevel); this.sendSocketNotification("OS_SET_ASLEEP", !!p); }
     // another page's volume slider (Music): the volume lives here, so both always agree
     else if (n === "OPENSKY_VOLUME_GET" && this.state) this.sendNotification("OPENSKY_VOLUME", this.state.audio ? { volume: this.state.audio.volume, name: this.state.audio.name } : null);
     else if (n === "OPENSKY_VOLUME_SET" && typeof p === "number" && this.state && this.state.audio && !this.state.audio.local) {   // (Docker: the chime volume is set in Settings only)
@@ -99,8 +99,15 @@ Module.register("MMM-OpenSky-Settings", {
     else if (night && !sb.isAsleep() && !this.isOpen() && !this.timerBusy() && sb.idleSeconds() >= this.config.resleepMinutes * 60) this.sendNotification("OPENSKY_SLEEP");
   },
 
-  // Software brightness (no hardware control): a see-through black layer over everything, ignoring touches
+  // Fully Kiosk Browser (Android / Fire tablets, its JavaScript interface on): the tablet's real backlight
+  fully() { const f = window.fully; return f && typeof f.setScreenBrightness === "function" ? f : null; },
+
+  // Software brightness (no hardware control): a see-through black layer over everything, ignoring touches.
+  // In Fully Kiosk the tablet's own backlight does it instead (and goes to its lowest while the screen sleeps).
   softDim(level) {
+    this.lastLevel = level;
+    const f = this.fully();
+    if (f) { try { f.setScreenBrightness(Math.max(1, Math.round((this.asleepHere ? 0 : level) * 2.55))); level = 100; } catch (e) { /* fall back to the layer */ } }
     if (!this.dim) {
       this.dim = document.createElement("div");
       this.dim.className = "ost-dim";

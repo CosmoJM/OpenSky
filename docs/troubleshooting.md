@@ -97,6 +97,23 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 - **Sliders work but lists won't scroll with a finger**: your touchscreen tells the Pi it's a mouse. OpenSky 2.3 and
   later scroll for those too — run `opensky update`. (Before then, the mouse wheel scrolls.)
 
+## Docker
+- **The page doesn't open:** check the container runs (`docker ps` shows `opensky` as `healthy`) and that you use the
+  computer's address and the left-hand port from the compose file. `docker logs opensky` says what's wrong.
+- **"Can't write to /config":** the settings folder belongs to someone else. Set `PUID` / `PGID` to its owner (the
+  `id` command shows yours), or give it to that user: `sudo chown -R 1000:1000 opensky-data`.
+- **Forgot the family passcode:** `docker exec -it opensky opensky passcode set` (or `… passcode off`).
+- **The time is wrong:** OpenSky uses your town's time zone. Pick your town in phone setup, or set `TZ` in the compose
+  file. Settings → System shows which one it uses.
+- **Phone setup's QR code doesn't open on the phone:** the phone must reach the same address the tablet uses. Behind
+  a reverse proxy, set `OPENSKY_PUBLIC_URL` to the address phones use.
+- **A web page stays blank or says it can't be shown:** the site doesn't allow being shown inside another page. For
+  Home Assistant, add `http: use_x_frame_options: false` to its `configuration.yaml`. Opened with `https://`,
+  OpenSky can't show `http://` pages.
+- **No timer sound on a tablet:** tap the screen once after it loads. Browsers only play sound after a touch.
+- **A tablet shows "Reconnecting…":** it can't reach OpenSky. Check its Wi-Fi and that the container runs. It comes
+  back by itself.
+
 ## Starting over
 - Settings only: rename `config/opensky.json` and run `./install.sh`. It asks the setup questions again.
 - Everything: `./install.sh --uninstall`, then delete `~/OpenSky` (save your `config/` folder first if you want it).

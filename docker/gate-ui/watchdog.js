@@ -72,6 +72,18 @@
   }
   function fail() { fails++; if (fails >= 2) showNote(true); }
 
+  // Keep the screen on (a wall screen shouldn't lock itself). Browsers allow this only on https:// pages; on plain
+  // http:// the tablet's own setting (Auto-Lock: Never, Fully Kiosk's "Keep screen on") does it. A page that's hidden
+  // loses the lock, so it's asked again whenever the page shows.
+  var lock = null;
+  function keepAwake() {
+    if (!window.isSecureContext || !navigator.wakeLock || document.hidden || lock) return;
+    navigator.wakeLock.request("screen").then(function (l) { lock = l; l.addEventListener("release", function () { lock = null; }); }, function () { /* not allowed now */ });
+  }
+  document.addEventListener("visibilitychange", keepAwake);
+  document.addEventListener("pointerdown", keepAwake, { passive: true });   // (some browsers want a touch first)
+  keepAwake();
+
   function schedule() { clearInterval(timer); timer = setInterval(function () { if (!document.hidden) check(); }, EVERY); }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
   window.addEventListener("online", check);

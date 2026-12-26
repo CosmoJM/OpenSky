@@ -1,8 +1,9 @@
 # OpenSky
 <img width="2172" height="724" alt="OpenSky open-window calendar logo" src="https://github.com/user-attachments/assets/02481f6e-e7b1-4418-8ce7-6a9d387bf25a" />
 
-A friendly family wall calendar and home dashboard for a Raspberry Pi touchscreen — the week ahead, shared lists,
-timers, photos, weather and smart-home controls on one screen. Built on [MagicMirror²](https://magicmirror.builders/).
+A friendly family wall calendar and home dashboard — the week ahead, shared lists, timers, photos, weather and
+smart-home controls on one screen. Run it on a **Raspberry Pi with a touchscreen**, or in **Docker** on any computer
+and open it on your tablets and PCs. Built on [MagicMirror²](https://magicmirror.builders/).
 
 > **v2.5** — the newest release. **Documentation:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) ·
 > what changed: [CHANGELOG.md](CHANGELOG.md) · where it's heading: [PLAN.md](PLAN.md).
@@ -67,11 +68,21 @@ The first video: [I Built My Family's Smart Calendar on a Raspberry Pi](https://
 Everything, release by release: [CHANGELOG.md](CHANGELOG.md). Update a screen with `opensky update`.
 
 ## Install
-On a Raspberry Pi 4/5 with Raspberry Pi OS (64-bit, desktop) and a touchscreen:
+Two ways, the same OpenSky:
+
+**On a Raspberry Pi 4/5** with Raspberry Pi OS (64-bit, desktop) and a touchscreen:
 ```bash
 git clone https://github.com/CosmoJM/OpenSky.git ~/OpenSky && cd ~/OpenSky && ./install.sh
 ```
-Step by step: [Install](https://cosmojm.github.io/OpenSky/install.html) · settings: [Settings](https://cosmojm.github.io/OpenSky/configure.html) ·
+
+**In Docker** on a NAS, home server or PC, then open `http://<that computer>:8080` on each tablet
+([the guide](https://cosmojm.github.io/OpenSky/docker.html)):
+```bash
+docker run -d --name opensky --restart unless-stopped -p 8080:8080 -v "$PWD/opensky-data:/config" ghcr.io/cosmojm/opensky:latest
+```
+(or the [docker-compose.yml](docker-compose.yml) in this folder).
+
+Step by step: [Install on a Pi](https://cosmojm.github.io/OpenSky/install.html) · [Install with Docker](https://cosmojm.github.io/OpenSky/docker.html) · settings: [Settings](https://cosmojm.github.io/OpenSky/configure.html) ·
 Google Calendar with editing: [Google Calendar](https://cosmojm.github.io/OpenSky/google-calendar.html) ·
 Outlook with editing (advanced): [Outlook Calendar](https://cosmojm.github.io/OpenSky/outlook-calendar.html) ·
 help: [Troubleshooting](https://cosmojm.github.io/OpenSky/troubleshooting.html)

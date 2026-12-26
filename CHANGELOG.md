@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased (3.0)
+- **OpenSky in Docker.** Run OpenSky on a NAS, home server or PC and open it on any number of tablets and computers:
+  iPads (Safari), Android and Fire tablets, Chrome / Edge / Firefox / Safari on PCs. Every feature, with its own
+  installer: `docker compose up -d`, then open `http://<that computer>:8080`. Guide: docs/docker.md. One image for
+  PCs (amd64) and ARM (arm64): `ghcr.io/cosmojm/opensky`.
+  - **A family passcode,** asked once on each tablet; change it, turn it off or sign the other screens out in Settings
+    (or `docker exec -it opensky opensky passcode`). The first visit asks for your family name, your town and the passcode.
+  - **Each screen its own:** brightness, evening dim, sleep schedule, timer chime volume, name and on-screen keyboard.
+    The calendars, lists, chores, meals and settings are shared, and changes show on every screen at once.
+  - **Screens look after themselves:** after a restart, an update or a Wi-Fi drop every tablet reloads by itself
+    ("Reconnecting…" meanwhile). Add to Home Screen opens it full screen.
+  - **Phone setup** through the same address (`/setup/`); web pages shown inside OpenSky where the site allows it
+    (Home Assistant: one line in its configuration.yaml), with an **Open in a new tab** button otherwise;
+    photos from a mounted folder (`/photos`), nightly backups to `/backups`; a Pi's backup restores into Docker.
+  - Thanks to Chris Helming (@chelming), whose Docker work in his fork (#2, #3) showed the way.
+- Several screens at once: answers meant for one screen (a save, an error, a PIN unlock, the next photo, the week it's
+  showing) go only to that screen; two people guessing the word game at the same moment no longer lose a guess; the
+  weather is fetched once for all screens.
+
 ## 2.5.1 — 2026-12-25
 - **Chores every 2, 3 or 4 weeks.** A chore's new **Repeats** choice: every week (as before), every 2 weeks, every 3
   weeks or every 4 weeks, with **Starts** this week, next week or a later one. It works with every way a chore can come

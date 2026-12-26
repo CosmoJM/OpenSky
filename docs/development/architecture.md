@@ -121,3 +121,57 @@ Phone page: `modules/MMM-OpenSky-Setup/phone/` (no libraries). QR: `lib/client/v
   `lib/client/picker.js` (`OpenSkyPicker.enhance(root)` after drawing; the original stays hidden as the value
   holder, so `.value` and `change` keep working). Tested with real touch events in `tools/scenarios/touch-pickers.js`.
 
+
+## Pi and Docker
+OpenSky has two installers and one set of features. The Pi install (`install.sh`) runs Electron on the Pi's own
+screen under systemd user services. The Docker image (`Dockerfile`, `docs/docker.md`) runs MagicMirror as a web
+server, and any number of browsers (tablets, PCs) are screens. Code asks `lib/runtime.js` (`DOCKER`) instead of
+reading `OPENSKY_RUNTIME` itself.
+
+**In the container** (`docker/`):
+- `entrypoint.sh` drops to `PUID:PGID` (default 1000:1000) after handing `/config` to that user.
+- `supervisor.js` runs MagicMirror (server only, `127.0.0.1:8081`) and the calendar service, and starts them again:
+  - right away after exit code 75 (`runtime.restart()`), `SIGHUP` or `opensky restart`;
+  - after a growing pause after a crash.
+
+  It sets `TZ` from the compose file's `TZ`, else `opensky.json → locale.timezone` (set by the town pick), else UTC.
+- `gate.js` (port 8080, the only published port) does:
+  - the family passcode (`lib/access.js`: scrypt hash and a signed long-lived cookie `opensky_screen=<id>.<generation>.<sig>`);
+  - the first visit's welcome;
+  - `/setup/` → phone setup;
+  - the "starting…" page;
+  - adding the viewport, manifest, icons and `gate-ui/watchdog.js` to the screen's page.
+
+  It also blocks MagicMirror's `/cors` and only passes requests on while MagicMirror is up.
+- `gate-ui/watchdog.js` reloads a screen when OpenSky's boot id changes or the page never finished loading. It sends
+  a signed-out screen to the passcode page, shows "Reconnecting…", and asks for a wake lock on https.
+- `opensky` is the in-container command (`check`, `restart`, `backup`, `passcode`).
+
+**Many screens:** MagicMirror sends a node helper's `sendSocketNotification` to every browser. OpenSky's helpers use
+`lib/screens.js` instead:
+- `socketNotificationReceived(n, p, screen)` says which browser sent a message.
+- `reply(screen, …)` answers only that browser. Use it for results, errors, PIN unlocks, the photo slideshow and the
+  pairing card.
+- `sendSocketNotification` stays for shared things: lists, events, chores, the word game and what's playing.
+- Per-screen state, such as the day Chores shows or the week Meals shows, lives on the `screen` object.
+
+On a Pi there is one browser, so this behaves exactly as before. `screen.id` comes from the gate's cookie (`local`
+on a Pi).
+
+| Feature | Pi | Docker |
+|---|---|---|
+| Brightness, evening dim | backlight / DDC/CI / page dim; `device.json` | each screen's own; page dim, or the tablet's backlight in Fully Kiosk; `screens.json` (`lib/screen-settings.js`) |
+| Sleep | screen service (signal off, DDC, CEC…) | black screen, woken by a touch; each screen's own schedule |
+| Sound | system volume (wpctl) | each screen's chime volume (Timer); unlocked by any touch |
+| Restart / update / power | systemd, `opensky update`, sudo reboot | supervisor restart; new versions with `docker compose pull` (Settings shows when one is out); no power buttons |
+| Web pages | `<webview>` | `<iframe>`; the server checks X-Frame-Options / frame-ancestors first and explains (Home Assistant: `use_x_frame_options: false`) |
+| On-screen keyboard | always | `OpenSkyKeyboardWanted()`: never on tablets or Windows; touch PCs without a keyboard; a per-screen choice |
+| Phone setup | its own port (8090), QR = the Pi's addresses | through the gate at `/setup/`, QR = the address the screen was opened with (or `OPENSKY_PUBLIC_URL`) |
+| Photos | `~/Pictures` + USB sticks | `/config/photos` + a folder mounted on `/photos` |
+| Backups | USB / network folders / home | a folder mounted on `/backups`, or the settings folder; a Pi backup restores into Docker (time zone carried over) |
+| Access | only the Pi itself | the family passcode (or `OPENSKY_PASSCODE`, `off`) |
+
+Tests: `tools/test-docker-gate.js` (the gate, no Docker needed; part of `test-all.sh`) and `tools/docker/test.sh`. The
+latter builds the image and starts a container, then drives WebKit, Chromium and Firefox through
+`tools/docker/browsers.js`. It runs as tablets, PCs and a phone at once, using Microsoft's Playwright image for the
+browsers.
