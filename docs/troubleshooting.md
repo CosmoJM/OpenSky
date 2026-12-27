@@ -103,6 +103,10 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 - **"Can't write to /config":** the settings folder belongs to someone else. Set `PUID` / `PGID` to its owner (the
   `id` command shows yours), or give it to that user: `sudo chown -R 1000:1000 opensky-data`.
 - **Forgot the family passcode:** `docker exec -it opensky opensky passcode set` (or `… passcode off`).
+- **A tablet asks for the passcode every time:** its browser doesn't keep cookies. Turn off Private Browsing, or
+  allow cookies for OpenSky's address. The passcode page says so when this happens.
+- **Times on one tablet are off by hours:** that tablet's own time zone is wrong (each browser shows times by its
+  own clock). Settings → System on that tablet says so. Fix it in the tablet's settings (Date & time).
 - **The time is wrong:** OpenSky uses your town's time zone. Pick your town in phone setup, or set `TZ` in the compose
   file. Settings → System shows which one it uses.
 - **Phone setup's QR code doesn't open on the phone:** the phone must reach the same address the tablet uses. Behind

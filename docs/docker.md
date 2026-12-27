@@ -160,6 +160,17 @@ To stay on one version, use a version tag instead of `latest`, such as `ghcr.io/
 
 Another port? Change the left number in `ports`, such as `"9000:8080"`, then open `http://<address>:9000`.
 
+### Permissions
+OpenSky starts as root only to hand the `opensky-data` folder to `PUID:PGID`, then runs as that user. If you run it
+as a user yourself instead (compose `user: "1000:1000"`, or `docker run --user`), that user must own the folder:
+`sudo chown -R 1000:1000 opensky-data`. If it can't write there, OpenSky stops and says so in `docker logs opensky`.
+A read-only container (`read_only: true`) works if `/tmp` is a tmpfs:
+```yaml
+    read_only: true
+    tmpfs:
+      - /tmp
+```
+
 ## Behind a reverse proxy (HTTPS)
 OpenSky works behind Nginx Proxy Manager, Traefik, Caddy and others. Point the proxy at port 8080 and turn on
 **WebSocket support**. The proxy should pass `X-Forwarded-Proto` (most do): OpenSky then marks its cookies "secure".
@@ -188,6 +199,10 @@ Inside the container (`docker exec -it opensky opensky <command>`):
   screen sleeps. The **Music** page (it
   makes a Pi an AirPlay and Spotify speaker) is part of the Pi version only.
 - **Privacy:** your passwords and keys stay in `secrets.json` on the computer running OpenSky. Tablets never get them.
+- **Each tablet shows times by its own clock.** Make sure its time zone is right (Settings → System says when it
+  isn't the family's).
+- **Cookies:** a tablet is remembered by a cookie. In Private Browsing, or with cookies blocked, it asks for the
+  passcode every time.
 - Something not right? See [troubleshooting.md](troubleshooting.md#docker).
 
 Thanks to Chris Helming ([@chelming](https://github.com/chelming)), whose Docker work in his fork showed the way.

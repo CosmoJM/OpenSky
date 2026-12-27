@@ -5,7 +5,9 @@
  *  - OpenSky restarted (a new boot id) → reload once it answers again
  *  - the page never finished loading (it came while OpenSky was restarting) → reload once OpenSky answers
  *  - the family passcode was changed on another screen → back to the passcode page
- *  - no answer for a while → a small "Reconnecting…" note in a corner (the screen keeps showing what it had)
+ *  - no answer for a while → a small "Reconnecting…" note in a corner (the screen keeps showing what it had); once
+ *    OpenSky answers again, a reload: the live connection may not notice a dropped Wi-Fi for up to a minute, and
+ *    changes made meanwhile (a list, an event) are never sent again — a fresh page has them all
  * Plain script for every supported browser (iPadOS 16+ Safari, Chrome, Silk, Firefox).
  */
 (function () {
@@ -13,7 +15,7 @@
   var me = document.currentScript;
   var boot = (me && me.getAttribute("data-boot")) || "";
   var EVERY = 10000, LOAD_LIMIT = 45000;
-  var fails = 0, timer = null, busy = false, note = null;
+  var fails = 0, timer = null, busy = false, note = null, wasOut = false;
   var WORDS = { es: "Reconectando…", fr: "Reconnexion…", de: "Verbinde neu …", pt: "Reconectando…" };
 
   function lang() {
@@ -64,13 +66,14 @@
         clearTimeout(stop); busy = false;
         if (!x.ok || !x.d.ok) { fail(); return; }
         fails = 0; showNote(false);
+        if (wasOut) { wasOut = false; return reload(); }             // back after an outage: everything fresh
         if (x.d.signedIn === false) return reload();               // the gate sends it to the passcode page
         if (boot && x.d.boot && x.d.boot !== boot) return reload(); // OpenSky restarted: start fresh with it
         if (!loaded() && performance.now() > LOAD_LIMIT) return reload();
         try { sessionStorage.removeItem("opensky.wd.n"); } catch (e) { /* private mode */ }
       }, function () { clearTimeout(stop); busy = false; fail(); });
   }
-  function fail() { fails++; if (fails >= 2) showNote(true); }
+  function fail() { fails++; if (fails >= 2) { showNote(true); wasOut = true; } }
 
   // Keep the screen on (a wall screen shouldn't lock itself). Browsers allow this only on https:// pages; on plain
   // http:// the tablet's own setting (Auto-Lock: Never, Fully Kiosk's "Keep screen on") does it. A page that's hidden

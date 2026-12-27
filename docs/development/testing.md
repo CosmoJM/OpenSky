@@ -83,7 +83,45 @@ an upright iPad, Android and Fire tablets, two PCs and a phone, all at once:
 - every screen coming back after a restart;
 - a new passcode signing the other screens out.
 
-Screenshots go to `tools/out/docker/`. `tools/test-docker-gate.js` and `tools/test-docker-data.js` need no Docker
+Screenshots go to `tools/out/docker/`.
+
+The hard cases, after that (about 15 minutes; `OPENSKY_SKIP_BUILD=1` reuses the image `test.sh` built):
+```bash
+tools/docker/edge.sh
+```
+- `tools/docker/edge.js`, containers only, no browsers:
+  - starts that can't work stop with a plain message: a PUID that isn't a number, a user who can't write the folder, a
+    read-only folder;
+  - odd starts that still work: a TZ that isn't a zone, a read-only container (`--read-only`);
+  - files copied in as root are handed over;
+  - no password, key, private link or PIN from `secrets.json` in the page, `/config/`, the scripts or the logs;
+  - MagicMirror and the calendar service killed (once, and again and again: the waits grow, the gate stays);
+  - six restarts at once;
+  - damaged data files, and a broken or empty `opensky.json`;
+  - 100 live connections: all get a change, and the answer goes to the one that asked;
+  - `opensky passcode signout` closing live connections;
+  - `docker restart`, a new container, `OPENSKY_PASSCODE`, and `docker stop` while it's starting.
+- `tools/docker/edge-browsers.js`, real browsers:
+  - every page visited, with every answer and live message checked for those secrets;
+  - HTML in list items, event titles, places and notes stays text (nothing runs);
+  - a 307-item list, and a 1,200-letter word;
+  - the Wi-Fi dropping and coming back (the screen reloads, fresh);
+  - the server stopped and started;
+  - a browser that refuses cookies is told why;
+  - two tabs, and a phone;
+  - three restarts in a row with a screen open (no reload loop);
+  - a tablet set to another time zone (Settings says so).
+
+Screenshots go to `tools/out/docker-edge/`. `tools/test-docker-gate.js` also feeds the gate hostile requests:
+- a flood of guesses (other screens are still answered at once);
+- huge or broken bodies;
+- tampered cookies;
+- `next=` tricks and path tricks;
+- HTML in the family name;
+- five welcomes sent at the same moment;
+- live connections ended by a sign-out.
+
+`tools/test-docker-gate.js` and `tools/test-docker-data.js` need no Docker
 and run in `test-all.sh`. GitHub Actions (`.github/workflows/docker.yml`) runs all of this before publishing an image.
 
 ## Coverage notes

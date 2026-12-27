@@ -514,6 +514,17 @@ Module.register("MMM-OpenSky-Settings", {
       ["OpenSky", (s.version || "—") + (s.updates ? ` · ${s.updateTo || "an update"} available` : s.updates === 0 ? " · up to date" : "")]
     ];
     if (s.docker) rows.push(["Time zone", `${s.timezone || "UTC"}${{ settings: " (from your town)", compose: " (TZ in the container's settings)" }[s.timezoneFrom] || " — pick your town in phone setup"}`]);
+    // Docker: a tablet shows times by its own clock. One set to another time zone than the family's (a tablet still on
+    // the shop's setting) would show every time off by hours: say so, here where someone looks when times are wrong.
+    if (s.docker && s.timezone && s.timezoneFrom !== "default") {
+      let mine = "", same = true;
+      try {
+        mine = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+        const at = (tz) => new Date().toLocaleString("en-US", { timeZone: tz, hour12: false });
+        same = at(s.timezone) === at(mine || "UTC");
+      } catch (e) { /* an unknown zone name: say nothing */ }
+      if (!same) rows.push(["This screen's clock", `${mine} — not the family's: set this tablet's time zone to ${s.timezone}`]);
+    }
     box.innerHTML = rows.map(() => `<div class="ost-stat"><span></span><b></b></div>`).join("");
     box.querySelectorAll(".ost-stat").forEach((el, i) => { el.children[0].textContent = rows[i][0]; el.children[1].textContent = rows[i][1]; });
     const up = this.panel.querySelector(".ost-update");

@@ -42,15 +42,20 @@ function words(lang) {
 }
 
 /* ---------- tries: a wrong passcode slows that device down (and everyone, if many devices are guessing) ---------- */
+// Checking a passcode is slow on purpose (scrypt): one at a time per device and a few at once in all, so a flood of
+// guesses can't keep the gate busy for everyone else.
 class Tries {
-  constructor() { this.by = new Map(); this.recent = []; }
+  constructor() { this.by = new Map(); this.recent = []; this.busy = new Map(); this.checking = 0; }
   wait(key) {
     const now = Date.now();
     this.recent = this.recent.filter((t) => now - t < 60000);
     const globalWait = this.recent.length >= 30 ? 60 : 0;
     const e = this.by.get(key);
-    return Math.max(globalWait, e && e.until > now ? Math.ceil((e.until - now) / 1000) : 0);
+    const busy = this.busy.get(key) || this.checking >= 4 ? 2 : 0;
+    return Math.max(globalWait, busy, e && e.until > now ? Math.ceil((e.until - now) / 1000) : 0);
   }
+  begin(key) { this.busy.set(key, true); this.checking++; }
+  end(key) { this.busy.delete(key); this.checking = Math.max(0, this.checking - 1); }
   fail(key) {
     const now = Date.now();
     this.recent.push(now);
@@ -72,7 +77,7 @@ function create({ data, port, mmPort, setupPort, settingsFile, restart }) {
   // each time it comes up: the screens' watchdog reloads when it sees a new one.
   const mm = { state: "down", boot: "", checked: 0 };
 
-  const settings = () => { try { return JSON.parse(fs.readFileSync(settingsFile, "utf8")); } catch (e) { return null; } };
+  const settings = () => { try { const v = JSON.parse(fs.readFileSync(settingsFile, "utf8")); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch (e) { return null; } };
   const langFor = (req) => {
     const s = settings();
     const l = s && s.locale && s.locale.language;
@@ -139,7 +144,7 @@ ${body}
       title: "OpenSky",
       body: `<h1>${esc(fam || "OpenSky")}</h1>
 <p class="lead">${esc(t("Type the family passcode to use this screen. It's asked once on each device."))}</p>
-<form id="login" class="form" autocomplete="off" data-next="${esc(nextOf(req))}">
+<form id="login" class="form" autocomplete="off" data-next="${esc(nextOf(req))}" data-nocookie="${esc(t("This browser didn't keep the sign-in. Allow cookies for this address (and turn off Private Browsing), then try again."))}">
   <label class="field"><span>${esc(t("Family passcode"))}</span>
     <input id="passcode" name="passcode" type="password" inputmode="text" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required autofocus></label>
   <p class="error" id="error" role="alert"${error ? "" : " hidden"}>${esc(error)}</p>
@@ -219,7 +224,8 @@ ${has ? "" : `
   function body(req, limit = 16384) {
     return new Promise((resolve, reject) => {
       let size = 0; const chunks = [];
-      req.on("data", (c) => { size += c.length; if (size > limit) { reject(new Error("too big")); req.destroy(); } else chunks.push(c); });
+      // too big: answered (400) and the connection closed after it, rather than cut off with no answer
+      req.on("data", (c) => { size += c.length; if (size > limit) { req.removeAllListeners("data"); req.resume(); reject(new Error("too big")); } else chunks.push(c); });
       req.on("end", () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); } catch (e) { reject(new Error("bad json")); } });
       req.on("error", reject);
     });
@@ -262,7 +268,8 @@ ${has ? "" : `
       if (req.method === "GET") return json(res, 200, { mode: access.open ? "open" : "passcode", source: access.source });
       if (req.method !== "POST" || !fromOurPage(req)) return json(res, 403, { error: "Not allowed" });
       const t = words(langFor(req));
-      let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }); }
+      let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }, { Connection: "close" }); }
+      if (!b || typeof b !== "object") return json(res, 400, { error: "Bad request" });
       try {
         if (b.action === "set") {
           if (b.passcode !== b.passcode2) return json(res, 400, { error: t("The two passcodes aren't the same") });
@@ -271,6 +278,7 @@ ${has ? "" : `
         else if (b.action === "signout") access.signOutAll();
         else return json(res, 400, { error: "Bad request" });
       } catch (e) { return json(res, 400, { error: t(e.message) }); }
+      dropSignedOut();
       console.log(`[OpenSky] family passcode: ${b.action === "set" ? "changed" : b.action === "off" ? "turned off" : "other screens signed out"} (from screen ${me.id.slice(0, 6)})`);
       return json(res, 200, { ok: true }, { "Set-Cookie": cookieHeader(access.cookieFor(me.id).value, { secure: secure(req) }) });
     }
@@ -285,10 +293,16 @@ ${has ? "" : `
       const key = clientKey(req);
       const wait = tries.wait(key);
       if (wait) return json(res, 429, { error: t("Too many tries — wait {n} seconds", { n: wait }), wait });
-      let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }); }
+      let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }, { Connection: "close" }); }
       access.fresh();
       if (!access.needsPasscode()) return json(res, 200, { ok: true }, grant(req, res));
-      if (typeof b.passcode !== "string" || !b.passcode || !access.check(b.passcode)) {
+      let right = false;
+      if (b && typeof b.passcode === "string" && b.passcode && b.passcode.length <= 256) {
+        if (tries.wait(key)) return json(res, 429, { error: t("Too many tries — wait {n} seconds", { n: 2 }), wait: 2 });
+        tries.begin(key);
+        try { right = await access.checkAsync(b.passcode); } finally { tries.end(key); }
+      }
+      if (!right) {
         tries.fail(key);
         return json(res, 401, { error: t("That's not the family passcode") });
       }
@@ -310,7 +324,11 @@ ${has ? "" : `
       if (!fromOurPage(req)) return json(res, 403, { error: "Not allowed" });
       if (!access.fresh().needsChoice()) return json(res, 409, { error: "OpenSky is set up already — reload the page" });
       const t = words(langFor(req));
-      let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }); }
+      let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }, { Connection: "close" }); }
+      // (again, now that the form has arrived: two tablets sending the welcome at once — only the first one counts.
+      // From here to the answer nothing waits, so no other request can come in between.)
+      if (!access.fresh().needsChoice()) return json(res, 409, { error: "OpenSky is set up already — reload the page" });
+      if (!b || typeof b !== "object" || Array.isArray(b)) return json(res, 400, { error: "Bad request" });
       const open = b.open === true;
       if (!open) {
         if (b.passcode !== b.passcode2) return json(res, 400, { error: t("The two passcodes aren't the same") });
@@ -329,6 +347,11 @@ ${has ? "" : `
         created = true;   // (restart: the clock follows)
       }
       if (!existing) {
+        // a settings file that's there but can't be read (a typo made by hand) is kept beside the new one, not lost
+        if (fs.existsSync(settingsFile)) {
+          const keep = `${settingsFile}.broken-${new Date().toISOString().slice(0, 19).replace(/:/g, "")}`;
+          try { fs.renameSync(settingsFile, keep); console.log(`[OpenSky] welcome: opensky.json couldn't be read — kept as ${path.basename(keep)}`); } catch (e) { /* gone meanwhile */ }
+        }
         const s = firstRun.exampleSettings();
         const fam = String(b.family || "").replace(/\s+/g, " ").trim().slice(0, 40);
         if (fam) s.family.name = fam;
@@ -464,6 +487,18 @@ ${has ? "" : `
     }
   });
 
+  // Live connections and the cookie each came with: when the passcode changes or every screen is signed out, the
+  // ones no longer allowed are closed at once (their page then finds the passcode page), not left running.
+  const live = new Set();
+  function dropSignedOut() {
+    access.fresh();
+    for (const c of live) {
+      if (access.needsChoice() || (access.needsPasscode() && !access.read(c.cookie).valid)) { c.socket.destroy(); c.up.destroy(); live.delete(c); }
+    }
+  }
+  const sweep = setInterval(dropSignedOut, 5000);
+  sweep.unref();
+
   // the screen's live connection (socket.io over WebSocket): same rule as the page
   server.on("upgrade", (req, socket, head) => {
     socket.on("error", () => socket.destroy());
@@ -475,6 +510,7 @@ ${has ? "" : `
     if (access.needsChoice() || (access.needsPasscode() && !screenOf(req).valid)) return deny(401, "Unauthorized");
     if (mm.state !== "up") return deny(503, "Service Unavailable");
     const up = net.connect(mmPort, "127.0.0.1", () => {
+      live.add(conn);
       const h = forwardHeaders(req);
       h.connection = "Upgrade"; h.upgrade = req.headers.upgrade;
       let raw = `${req.method} ${req.url} HTTP/1.1\r\n`;
@@ -483,8 +519,15 @@ ${has ? "" : `
       if (head && head.length) up.write(head);
       socket.pipe(up).pipe(socket);
     });
+    const conn = { socket, up, cookie: parseCookies(req.headers.cookie)[COOKIE] };
+    // A WebSocket is never half-open: when either side ends, both close (else a connection a client closed could
+    // linger for good). TCP keep-alive notices a tablet that went away without a word (Wi-Fi off, battery out).
+    socket.setKeepAlive(true, 30000);
     up.on("error", () => socket.destroy());
-    socket.on("close", () => up.destroy());
+    up.on("end", () => socket.destroy());
+    up.on("close", () => socket.destroy());
+    socket.on("end", () => socket.destroy());
+    socket.on("close", () => { up.destroy(); live.delete(conn); });
   });
 
   server.keepAliveTimeout = 65000;   // longer than most proxies' idle timeout
@@ -498,7 +541,8 @@ ${has ? "" : `
       });
       server.listen(port, "0.0.0.0", cb);
     },
-    close() { server.close(); },
+    close() { clearInterval(sweep); server.close(); },
+    liveCount() { return live.size; },
     // the supervisor tells the gate what MagicMirror is doing
     mmStarting() { mm.state = "starting"; mm.checked = 0; },
     mmStopped() { mm.state = "down"; },

@@ -20,7 +20,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,12 +37,19 @@ jobs:
         env:
           DOCKER_CMD: docker
         run: bash tools/docker/test.sh
+      - name: The hard cases (crashes, damaged files, secrets, Wi-Fi drops, hostile input)
+        env:
+          DOCKER_CMD: docker
+          OPENSKY_SKIP_BUILD: "1"
+        run: bash tools/docker/edge.sh
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: docker-test-screens
-          path: tools/out/docker/
+          path: |
+            tools/out/docker/
+            tools/out/docker-edge/
 
   publish:
     needs: test

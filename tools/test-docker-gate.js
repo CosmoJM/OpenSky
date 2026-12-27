@@ -17,9 +17,9 @@ delete process.env.OPENSKY_PASSCODE;
 // the town lookup goes to a stand-in too (no internet in tests)
 const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
 
-function request(port, { method = "GET", path: p = "/", headers = {}, body } = {}) {
+function request(port, { method = "GET", path: p = "/", headers = {}, body, from } = {}) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: "127.0.0.1", port, method, path: p, headers }, (res) => {
+    const r = http.request({ host: "127.0.0.1", port, method, path: p, headers, ...(from ? { localAddress: from } : {}) }, (res) => {
       const chunks = []; res.on("data", (c) => chunks.push(c));
       res.on("end", () => { const text = Buffer.concat(chunks).toString(); let json = null; try { json = JSON.parse(text); } catch (e) { /* html */ } resolve({ status: res.statusCode, headers: res.headers, text, json }); });
     });
@@ -219,7 +219,164 @@ function upgrade(port, cookie, origin) {
   r = await G({ path: "/opensky-gate/login", headers: NAV });
   ok("45 the pages speak the family's language", /Familien-Code/.test(r.text) && /lang="de"/.test(r.text));
 
+  /* ---------- edge cases: odd and hostile requests ---------- */
+  // (each from its own loopback address: 127.0.0.1 is still waiting after test 19)
+  const E = (o, from) => request(gatePort, { ...o, from });
+  const L = (passcode, from, extra = {}) => E({ method: "POST", path: "/opensky-gate/login", headers: { ...POSTH, ...extra }, body: { passcode } }, from);
+  r = await L("fig-tree 7", "127.0.0.2");
+  const c3 = cookieOf(r);
+  ok("E1 the right passcode from another device signs in", r.status === 200 && /^opensky_screen=/.test(c3), r.status);
+  // a flood of guesses at once: the gate keeps answering everyone else
+  const t0 = Date.now();
+  const flood = Promise.all(Array.from({ length: 60 }, (_, i) => L(`guess-${i}`, "127.0.0.3").catch(() => ({ status: 0 }))));
+  await new Promise((x) => setTimeout(x, 30));
+  const h0 = Date.now(); r = await E({ path: "/opensky-gate/health", headers: { Cookie: c3 } }, "127.0.0.4"); const hMs = Date.now() - h0;
+  const fl = await flood;
+  const by = fl.reduce((m, x) => ((m[x.status] = (m[x.status] || 0) + 1), m), {});
+  ok("E2 60 guesses at once: only one checked at a time for that device, the rest wait (429)", (by[401] || 0) <= 2 && by[429] >= 58, by);
+  ok("E3 … and meanwhile other screens get answers quickly (under 300 ms)", r.status === 200 && hMs < 300, `${hMs} ms`);
+  ok("E3b … and the whole flood is turned away quickly (no queue of slow checks)", Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
+  r = await E({ method: "POST", path: "/opensky-gate/login", headers: POSTH, body: "x".repeat(100000) }, "127.0.0.5").catch((e) => ({ status: e.code }));
+  ok("E4 a huge body → 400, the gate goes on", r.status === 400, r.status);
+  r = await E({ method: "POST", path: "/opensky-gate/login", headers: POSTH, body: "{not json" }, "127.0.0.5");
+  ok("E5 broken JSON → 400", r.status === 400, r.status);
+  const odd = [];
+  for (const v of [12345678, ["fig-tree 7"], { a: 1 }, null, true, ""]) odd.push((await L(v, "127.0.0.6")).status);
+  r = await E({ method: "POST", path: "/opensky-gate/login", headers: POSTH, body: "null" }, "127.0.0.6");
+  odd.push(r.status);
+  ok("E6 a passcode that isn't text (number, list, object, null, empty, a body of null) → refused, never a crash", odd.every((x) => x === 401 || x === 429), odd);
+  const t1 = Date.now(); r = await L("x".repeat(10000), "127.0.0.7");
+  ok("E7 a 10,000-character passcode is refused without being checked", r.status === 401 && Date.now() - t1 < 500, [r.status, Date.now() - t1]);
+  r = await E({ path: "/opensky-gate/health", headers: { Cookie: c3 } }, "127.0.0.4");
+  ok("E8 the gate is still fine after all that", r.status === 200 && r.json.signedIn === true, r.json);
+
+  // passcodes with accents, emoji, spaces
+  const uni = new Access(DATA);
+  uni.choose("café 1");
+  ok("E9 an accented passcode matches however the keyboard writes 'é' (one character or e + accent)", uni.check("café 1") && uni.check("café 1") && !uni.check("cafe 1"));
+  uni.choose("🍎🍊🍋🍉");
+  ok("E10 emoji passcodes work (async check too)", uni.check("🍎🍊🍋🍉") && (await uni.checkAsync("🍎🍊🍋🍉")) && !(await uni.checkAsync("🍎🍊🍋🍋")));
+  let probs = ["    ", "   1", "x".repeat(65)].map((x) => { try { uni.choose(x); return "accepted"; } catch (e) { return "refused"; } });
+  ok("E11 only spaces, too short with spaces, or over 64 characters → refused", probs.every((x) => x === "refused"), probs);
+  uni.choose("fig-tree 7");
+  r = await L("fig-tree 7", "127.0.0.8");
+  const c4 = cookieOf(r);
+
+  // cookies
+  const [cid, cgen, csig] = c4.split("=")[1].split(".");
+  const cookieCases = {
+    "an older generation": `opensky_screen=${cid}.${Number(cgen) - 1}.${csig}`,
+    "another screen's id with this signature": `opensky_screen=${"Z".repeat(cid.length)}.${cgen}.${csig}`,
+    "an id that's too long": `opensky_screen=${"a".repeat(40)}.${cgen}.${csig}`,
+    "nothing after the =": "opensky_screen=",
+    "junk": "opensky_screen=%00%0d%0a<script>",
+    "a good cookie followed by a bad one": `${c4}; opensky_screen=${cid}.${cgen}.${"B".repeat(32)}`
+  };
+  const cookieRes = {};
+  for (const [k, v] of Object.entries(cookieCases)) cookieRes[k] = (await G({ path: "/config", headers: { Cookie: v } })).status;
+  ok("E12 tampered cookies are refused (older generation, swapped id, long id, empty, junk, a second bad one)", Object.values(cookieRes).every((x) => x === 401), cookieRes);
+  r = await G({ path: "/config", headers: { Cookie: `a=1; ${"x".repeat(3000)}=2; ${c4}; b=3` } });
+  ok("E13 the cookie among many other (long) cookies still works", r.status === 200, r.status);
+  r = await G({ path: "/config", headers: { Cookie: "x=" + "y".repeat(20000) } });
+  ok("E14 an enormous header → refused by the server (431), the gate goes on", r.status === 431 && (await G({ path: "/opensky-gate/health" })).status === 200, r.status);
+
+  // where the passcode page may send a browser afterwards
+  const nexts = ["/\\evil.example", "/%5Cevil.example", "%2F%2Fevil.example", "https://evil.example/", "javascript:alert(1)", "/%09/evil.example", "/opensky-gate/login", "\t//evil.example"];
+  const gotNext = [];
+  for (const n of nexts) { r = await G({ path: `/opensky-gate/login?next=${encodeURIComponent(n)}`, headers: NAV }); gotNext.push((r.text.match(/data-next="([^"]*)"/) || [])[1]); }
+  ok("E15 'next' never leads to another site or back to the gate (8 tricks)", gotNext.every((x) => x === "/" || (x && x.startsWith("/") && !x.startsWith("//") && !x.includes("\\") && !/^\/[\t]/.test(x))), gotNext);
+
+  // sneaking past the passcode by the path
+  const sneak = {};
+  for (const p of ["/setup/../config", "/setup/%2e%2e/config", "/opensky-gate/../config", "/opensky-gate/%2e%2e/config", "//config", "/./config", "/CONFIG", "/config%00", "/cors%3Furl=x"]) {
+    lastMM = null; r = await G({ path: p });
+    sneak[p] = r.status + (lastMM ? " (reached MagicMirror!)" : "");
+  }
+  ok("E16 no path trick reaches MagicMirror without the passcode", Object.values(sneak).every((x) => !/reached/.test(x) && x !== "200"), sneak);
+  r = await new Promise((resolve) => {
+    const s = net.connect(gatePort, "127.0.0.1", () => s.write("GET http://evil.example/config HTTP/1.1\r\nHost: evil.example\r\n\r\n"));
+    let got = ""; s.on("data", (d) => { got += d; }); s.on("end", () => resolve(got.split("\r\n")[0])); setTimeout(() => { s.destroy(); resolve(got.split("\r\n")[0]); }, 2000);
+  });
+  ok("E17 an absolute address in the request line doesn't skip the passcode", /401/.test(r), r);
+  r = await new Promise((resolve) => {
+    const s = net.connect(gatePort, "127.0.0.1", () => s.write("GET /%%%zz HTTP/1.1\r\nHost: x\r\nAccept: text/html\r\n\r\n"));
+    let got = ""; s.on("data", (d) => { got += d; }); setTimeout(() => { s.destroy(); resolve(got.split("\r\n")[0]); }, 800);
+  });
+  ok("E18 a broken address gets an answer, not a crash", /^HTTP\/1.1 (303|400|401)/.test(r), r);
+  ok("E18b WebSocket to the gate's own pages or phone setup → 404", (await new Promise((resolve) => {
+    const s = net.connect(gatePort, "127.0.0.1", () => s.write(`GET /opensky-gate/health HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nCookie: ${c4}\r\n\r\n`));
+    let got = ""; s.on("data", (d) => { got += d; }); setTimeout(() => { s.destroy(); resolve(got.split("\r\n")[0]); }, 800);
+  })) === "HTTP/1.1 404 Not Found");
+  r = await G({ method: "HEAD", path: "/", headers: { Cookie: c4 } });
+  ok("E19 HEAD and OPTIONS don't upset it", r.status === 200 && [200, 204, 404, 405].includes((await G({ method: "OPTIONS", path: "/config", headers: { Cookie: c4 } })).status), r.status);
+
+  // a family name that's really HTML
+  const evil = `<img src=x onerror=alert(1)>"'</title><script>alert(2)</script>`;
+  fs.writeFileSync(SETTINGS, JSON.stringify({ ...S, family: { name: evil } }));
+  r = await G({ path: "/opensky-gate/login", headers: NAV }, "127.0.0.9");
+  const loginHtml = r.text;
+  mmPage = true; r = await G({ headers: { ...NAV, Cookie: c4 } }); mmPage = false;
+  const man = await G({ path: "/opensky-gate/manifest.webmanifest" });
+  ok("E20 a family name with HTML in it is shown as text everywhere (passcode page, the screen's title, the app name)", !loginHtml.includes("<img src=x") && !loginHtml.includes("<script>alert") &&
+    !r.text.includes("<script>alert(2)") && /<title>&lt;img/.test(r.text) && man.json && man.json.name.includes(evil), [loginHtml.match(/<h1>.*<\/h1>/), (r.text.match(/<title>.*?<\/title>/) || [])[0]]);
+  fs.writeFileSync(SETTINGS, "{ broken json");
+  r = await G({ path: "/opensky-gate/login", headers: { ...NAV, "Accept-Language": "*;q=0.5, zz-ZZ, ,;;" } }, "127.0.0.9");
+  ok("E21 an unreadable settings file and an odd language header: the passcode page still comes, in English", r.status === 200 && /lang="en"/.test(r.text) && /Family passcode/.test(r.text), r.status);
+  fs.writeFileSync(SETTINGS, JSON.stringify(S));
+
+  // live connections end when the screen is signed out
+  function liveSocket(cookie) {
+    return new Promise((resolve) => {
+      const s = net.connect(gatePort, "127.0.0.1", () => s.write(`GET /socket.io/?EIO=4&transport=websocket HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nCookie: ${cookie}\r\n\r\n`));
+      const st = { open: false, closedAt: 0, s };
+      st.closed = new Promise((c) => s.on("close", () => { st.closedAt = Date.now(); c(); }));
+      s.on("error", () => {});
+      s.on("data", (d) => { if (/^HTTP\/1.1 101/.test(String(d))) { st.open = true; resolve(st); } });
+      setTimeout(() => resolve(st), 2000);
+    });
+  }
+  ok("E21b earlier live connections the clients closed are all gone from the gate (none half-open)", gate.liveCount() === 0, gate.liveCount());
+  const c5 = cookieOf(await L("fig-tree 7", "127.0.0.10"));
+  const keep = await liveSocket(c4), other = await liveSocket(c5);
+  ok("E22 two screens' live connections are open", keep.open && other.open && gate.liveCount() === 2, gate.liveCount());
+  // "sign out every other screen" from the screen of c4, through Settings (the gate's own address)
+  r = await G({ method: "POST", path: "/opensky-gate/access", headers: { ...POSTH, Cookie: c4 }, body: { action: "signout" } });
+  const c4b = cookieOf(r);
+  await Promise.race([other.closed, new Promise((x) => setTimeout(x, 1500))]);
+  ok("E23 'sign out every other screen': their live connection ends at once (not when they next reconnect)", r.status === 200 && other.closedAt > 0, [r.status, other.closedAt]);
+  const keep2 = await liveSocket(c4b);
+  ok("E24 the screen that asked carries on with its new cookie", keep2.open, keep2.open);
+  keep.s.destroy();
+  // a change made outside the gate (opensky passcode in the container): within a few seconds
+  const t2 = Date.now();
+  new Access(DATA).signOutAll();
+  await Promise.race([keep2.closed, new Promise((x) => setTimeout(x, 7000))]);
+  ok("E25 a sign-out made outside the gate (the opensky command) also ends live connections, within 6 s", keep2.closedAt > 0 && keep2.closedAt - t2 < 6500, keep2.closedAt ? `${keep2.closedAt - t2} ms` : "still open");
+  ok("E26 nothing left behind", gate.liveCount() === 0, gate.liveCount());
+
+  // a second, fresh OpenSky: five tablets send the welcome at the same moment
+  const DATA2 = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-gate2-"));
+  const SET2 = path.join(DATA2, "opensky.json");
+  fs.writeFileSync(SET2, "{ \"family\": { \"name\": \"typo\" ");   // a hand-made file with a typo
+  const restarts2 = [];
+  const g2port = await freePort();
+  const g2 = require("../docker/gate.js").create({ data: DATA2, port: g2port, mmPort, setupPort, settingsFile: SET2, restart: (why) => restarts2.push(why) });
+  await new Promise((x) => g2.listen(x));
+  const racers = await Promise.all(["one 111", "two 222", "three 333", "four 444", "five 555"].map((pc) =>
+    request(g2port, { method: "POST", path: "/opensky-gate/welcome", headers: POSTH, body: { family: pc, passcode: pc, passcode2: pc, timezone: "../../etc/passwd" } }).then((x) => ({ pc, status: x.status }))));
+  await new Promise((x) => setTimeout(x, 400));
+  const winners = racers.filter((x) => x.status === 200);
+  const A2 = new Access(DATA2);
+  const S2 = JSON.parse(fs.readFileSync(SET2, "utf8"));
+  ok("E27 five welcomes at once: exactly one wins, the others are told it's set up already (409)", winners.length === 1 && racers.filter((x) => x.status === 409).length === 4, racers);
+  ok("E28 … the winner's passcode is the one kept, with its family name, and one restart", winners[0] && A2.check(winners[0].pc) && S2.family.name === winners[0].pc && restarts2.length === 1, [S2.family, restarts2]);
+  ok("E29 the welcome's time zone must be a real zone name (../../etc/passwd ignored)", !S2.locale.timezone || !S2.locale.timezone.includes(".."), S2.locale);
+  ok("E30 the settings file with a typo was kept beside the new one, not lost", fs.readdirSync(DATA2).some((f) => /^opensky\.json\.broken-/.test(f)), fs.readdirSync(DATA2));
+  g2.server.close(); g2.server.closeAllConnections(); g2.close();
+  fs.rmSync(DATA2, { recursive: true, force: true });
+
   for (const sv of [gate.server, mm, setup, geo]) { sv.close(); sv.closeAllConnections(); }
+  gate.close();
   fs.rmSync(DATA, { recursive: true, force: true });
   console.log(`SUMMARY pass=${pass} fail=${fail}`);
   process.exit(fail ? 1 : 0);

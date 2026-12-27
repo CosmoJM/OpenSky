@@ -27,7 +27,14 @@
       if (!code) return;
       busy(login, true); showError("");
       post("/opensky-gate/login", { passcode: code }).then(function (r) {
-        if (r.ok) { location.replace(login.getAttribute("data-next") || "/"); return; }
+        if (r.ok) {
+          // a browser that refuses cookies (Private Browsing, "block all cookies") would just come back here: say why
+          fetch("/opensky-gate/screen", { cache: "no-store", credentials: "same-origin" }).then(function (x) {
+            if (x.status === 401) { busy(login, false); showError(login.getAttribute("data-nocookie")); return; }
+            location.replace(login.getAttribute("data-next") || "/");
+          }, function () { location.replace(login.getAttribute("data-next") || "/"); });
+          return;
+        }
         busy(login, false);
         showError(r.body.error || "Try again");
         $("passcode").value = ""; $("passcode").focus();
