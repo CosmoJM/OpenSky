@@ -54,6 +54,34 @@ docker compose up -d
 `PUID` and `PGID` are the user that owns your settings folder. On most computers the first user is 1000 / 1000; the
 `id` command shows yours. On a Synology it's usually `1026` / `100`.
 
+### On Unraid
+1. In the **Apps** tab (Community Applications), install the **Docker Compose Manager** plugin.
+2. In the **Docker** tab, under Compose, choose **Add New Stack** and name it `opensky`.
+3. Click the stack's gear → **Edit Stack** → **Compose File**, paste the file above, and change two things: keep the
+   settings in appdata, and use Unraid's usual owner (`nobody` / `users`):
+   ```yaml
+       volumes:
+         - /mnt/user/appdata/opensky:/config
+       environment:
+         PUID: "99"
+         PGID: "100"
+   ```
+4. **Save**, then **Compose Up**.
+
+### On TrueNAS SCALE
+1. Make a dataset for OpenSky's settings, such as `<pool>/apps/opensky`.
+2. Go to **Apps → Discover Apps**, open the **⋮** menu at the top right and choose **Install via YAML**.
+3. Name it `opensky` and paste the file above, with the settings on that dataset and TrueNAS's apps user
+   (`apps`, `568` / `568`):
+   ```yaml
+       volumes:
+         - /mnt/<pool>/apps/opensky:/config
+       environment:
+         PUID: "568"
+         PGID: "568"
+   ```
+4. **Save.** If the dataset belongs to another user, put that user's numbers in `PUID` / `PGID` instead.
+
 ## 2. The first visit
 On any tablet or computer, open **`http://<the computer's address>:8080`**. For example, `http://192.168.1.20:8080`
 or `http://nas.local:8080`.
