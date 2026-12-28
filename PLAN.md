@@ -149,7 +149,7 @@ Order (each builds on the ones before): 1 agenda → 2 photo frame → 3 profile
 
 Open questions for the maintainer are noted in session notes; work continues on the other items meanwhile.
 
-## Version 3.0 — OpenSky in Docker (started 2026-12-26)
+## Version 3.0 — OpenSky in Docker ✅ released 2026-12-28 (3.0.0)
 Goal: OpenSky for families without a Pi. A container on any computer (PC, NAS, Unraid, Synology, Proxmox, a Pi) and any
 number of tablets/PCs open the screen in a browser. **Quality over speed** — this is what opens OpenSky up to most people.
 Decisions (maintainer, 2026-12-26): build our own (chelming's fork / PR #3 is a reference only; credit him); a **family
@@ -203,7 +203,7 @@ speaker, which a browser can't be.
 8. **Docs** — docs/docker.md: compose file, Portainer, Unraid, Synology, TrueNAS, plain `docker run`; tablet setup guide
    (iPad, Android, Fire, PC); reverse proxy + HTTPS; troubleshooting; README + site front page; release 3.0.0.
 
-Later ideas (not in 3.0 unless the maintainer asks): Home Assistant add-on (same image), portrait layout, HTTPS inside the container.
+Later ideas (not in 3.0 unless the maintainer asks): Home Assistant add-on (same image), HTTPS inside the container.
 
 ## v2 ideas not in 2.0
 - Look: date format, more themes; more languages and keyboard layouts.

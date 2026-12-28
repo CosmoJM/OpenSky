@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (3.0)
+## 3.0.0 — 2026-12-28
 - **OpenSky in Docker.** Run OpenSky on a NAS, home server or PC and open it on any number of tablets and computers:
   iPads (Safari), Android and Fire tablets, Chrome / Edge / Firefox / Safari on PCs. Every feature, with its own
   installer: `docker compose up -d`, then open `http://<that computer>:8080`. Guide: docs/docker.md. One image for
