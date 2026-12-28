@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.0.1 — 2026-12-28
+- The Docker image is published (`ghcr.io/cosmojm/opensky:3.0.1`, `:3.0` and `:latest`). The docs and README cover Docker throughout, with fresh screenshots and an iPad held both ways.
+
 ## 3.0.0 — 2026-12-28
 - **OpenSky in Docker.** Run OpenSky on a NAS, home server or PC and open it on any number of tablets and computers:
   iPads (Safari), Android and Fire tablets, Chrome / Edge / Firefox / Safari on PCs. Every feature, with its own
