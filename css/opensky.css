@@ -48,6 +48,10 @@ html, body {
 /* CalendarExt3's own popover is replaced by the OpenSky event editor's popups */
 #CX3_POPOVER { display: none !important; }
 
+/* iOS Safari enlarges text by itself when a phone or tablet turns sideways: the sidebar labels then overflowed their
+   tiles and broke mid-word ("Calend|ar"). OpenSky sizes everything itself. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 /* MMM-Remote-Control's overlay must never swallow taps */
 #remote-control-overlay-temp,
 #remote-control-overlay,

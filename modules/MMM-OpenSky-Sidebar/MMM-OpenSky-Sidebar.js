@@ -48,7 +48,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     document.documentElement.style.setProperty("--os-side-width", `${this.config.ui.width}px`);
     this.applyAccent(this.config.accent);
     this.applyScale();
-    window.addEventListener("resize", () => this.applyScale());
+    window.addEventListener("resize", () => { this.applyScale(); clearTimeout(this.fitTimer); this.fitTimer = setTimeout(() => this.fitLabels && this.fitLabels(), 300); });
     // translate what every page shows (lib/client/i18n.js); the family's own words are left alone
     if (window.OpenSkyI18n) { document.documentElement.lang = window.OpenSkyI18n.lang; window.OpenSkyI18n.watch(document.body); }
     // a label too wide for its tile (after translation) wraps onto two lines

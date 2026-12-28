@@ -112,6 +112,24 @@ const SCREENS = [
     await shot(`03-home-${s.name}`, s.page);
   }
 
+  /* ---------- 3b. the word game fits every screen (upright tablets had the board and keyboard spill out of its card),
+     and no sidebar label breaks mid-word ---------- */
+  for (const s of Object.values(S)) {
+    await s.page.evaluate(() => [...document.querySelectorAll(".os-tile")].find((t) => t.textContent.trim() === "Word Game")?.click());
+    await until(() => s.page.evaluate(() => document.querySelectorAll(".wg-key").length > 20), 15);
+    await sleep(600);
+    const wg = await s.page.evaluate(() => {
+      const card = document.querySelector(".wg-play"); if (!card) return { card: false };
+      const c = card.getBoundingClientRect();
+      const out = [...document.querySelectorAll(".wg-tile, .wg-key")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < c.left - 1 || r.right > c.right + 1 || r.top < c.top - 1 || r.bottom > c.bottom + 1; }).length;
+      const tile = document.querySelector(".wg-tile").getBoundingClientRect().width;
+      return { card: true, out, tile: Math.round(tile), long: [...document.querySelectorAll(".os-label-long")].map((l) => l.textContent) };
+    });
+    ok(`5c ${s.name}: the word game's board and keyboard fit inside its card; no label breaks mid-word`, wg.card && wg.out === 0 && wg.tile >= 24 && !wg.long.length, wg);
+    await s.page.evaluate(() => document.querySelector(".os-tile.os-page-home")?.click());
+    await sleep(800);
+  }
+
   /* ---------- 4. lists are shared: added on one tablet, seen on the others ---------- */
   const android = S.android, fire = S.fire;
   await tap(android, ".lc-add-item");
