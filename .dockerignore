@@ -1,0 +1,26 @@
+# What goes into the image: OpenSky's code only. Never a family's settings, secrets or data
+# (a locally built image is easy to share by mistake).
+.git
+.github
+.claude
+**/node_modules
+**/__pycache__
+**/*.log
+**/*.bak
+**/.DS_Store
+**/*.swp
+tools/out
+docs
+
+# settings, secrets and data: in config/ only the config builder and the examples go in
+config/*
+!config/config.js
+!config/*.example.json
+**/secrets.json
+**/*.secrets.json
+**/.env
+**/*.env
+docker-config
+backups
+docker-compose.override.yml
+**/data/cache

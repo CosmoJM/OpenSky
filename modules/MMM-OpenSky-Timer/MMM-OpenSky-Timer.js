@@ -36,6 +36,10 @@ Module.register("MMM-OpenSky-Timer", {
     this.ringTimer = null;
     this.ringStartedAt = 0;
     if (this.timers.length) this.startTicking();
+    // A browser plays sound only after a touch on the page. Any touch unlocks the chime (not only the timer's buttons),
+    // so a timer that survived a reload, or a tablet nobody used the timer on, still rings.
+    const unlock = () => { this.unlockAudio(); if (this.audio && this.audio.state === "running") ["pointerdown", "keydown"].forEach((t) => document.removeEventListener(t, unlock, true)); };
+    ["pointerdown", "keydown"].forEach((t) => document.addEventListener(t, unlock, { capture: true, passive: true }));
 
     // If another window/instance changes the timers (e.g. Stop pressed there), follow it
     window.addEventListener("storage", (e) => {
@@ -159,9 +163,11 @@ Module.register("MMM-OpenSky-Timer", {
     }
   },
 
-  // Settings → Sound → "Test" plays the same chime
-  notificationReceived(notification) {
+  // Settings → Sound → "Test" plays the same chime. In Docker the chime plays on the tablet, at this screen's own
+  // volume (Settings → Timer chime; OPENSKY_VOLUME with local: true); on a Pi the system volume does it.
+  notificationReceived(notification, payload) {
     if (notification === "TIMER_TEST_CHIME") this.playChime();
+    else if (notification === "OPENSKY_VOLUME") this.chimeScale = payload && payload.local ? Math.max(0, Math.min(1, Number(payload.volume) / 100)) : 1;
   },
 
   // Three soft bell tones, rising
@@ -169,6 +175,9 @@ Module.register("MMM-OpenSky-Timer", {
     this.unlockAudio();
     const ctx = this.audio;
     if (!ctx) return;
+    const scale = this.chimeScale == null ? 1 : this.chimeScale;
+    if (scale <= 0) return;   // (this screen's chime is off)
+    const peak = Math.max(0.0002, this.config.alarm.volume * scale);
     const now = ctx.currentTime;
     [880, 1109, 1319].forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -177,7 +186,7 @@ Module.register("MMM-OpenSky-Timer", {
       osc.frequency.value = freq;
       const t0 = now + i * 0.22;
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.exponentialRampToValueAtTime(this.config.alarm.volume, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
       osc.connect(gain).connect(ctx.destination);
       osc.start(t0);

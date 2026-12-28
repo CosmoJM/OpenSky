@@ -160,7 +160,7 @@
     const submit = async () => {
       if (input.value.length !== 6 || busy) return;
       busy = true; go.textContent = "Connecting…"; go.disabled = true;
-      try { await api("POST", "/api/pair", { code: input.value }); busy = false; load(); }
+      try { await api("POST", "api/pair", { code: input.value }); busy = false; load(); }
       catch (e) { busy = false; msg.textContent = e.message; msg.className = "pair-msg bad"; input.value = ""; draw(); go.textContent = "Connect"; boxes.classList.remove("shake"); void boxes.offsetWidth; boxes.classList.add("shake"); }
     };
     input.addEventListener("input", () => { input.value = input.value.replace(/\D/g, "").slice(0, 6); draw(); go.disabled = input.value.length !== 6; msg.textContent = ""; if (input.value.length === 6) submit(); });
@@ -175,10 +175,14 @@
     setTimeout(() => input.focus(), 300);
   }
 
+  // The Pi's words or Docker's: OpenSky in a container has no Pi (info.docker), so its sentences say where things are
+  // kept there. Always whole phrases, so each one is in the translation table as it is.
+  const D = (pi, docker) => (info && info.docker ? docker : pi);
+
   /* ---------------- main ---------------- */
   async function load() {   // (returns a promise; the backup restore waits on it)
     try {
-      const d = await api("GET", "/api/state");
+      const d = await api("GET", "api/state");
       S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; info = d; dirty = false; saved = false;
       CH = d.chores && Array.isArray(d.chores.chores) ? d.chores : { chores: [], rewards: {}, icons: {} }; chDirty = false; renames = [];
       ML = d.meals && Array.isArray(d.meals.saved) ? d.meals : { saved: [] }; mlDirty = false;
@@ -219,7 +223,7 @@
     busy = true;
     const btn = document.querySelector(".bar .btn"); if (btn) { btn.textContent = "Saving…"; btn.disabled = true; }
     try {
-      const r = await api("POST", "/api/save", { settings: S, secrets: pending, ...(chDirty ? { chores: { chores: CH.chores, rewards: CH.rewards } } : {}), ...(renames.length ? { renames } : {}), ...(mlDirty ? { meals: { saved: ML.saved } } : {}) });
+      const r = await api("POST", "api/save", { settings: S, secrets: pending, ...(chDirty ? { chores: { chores: CH.chores, rewards: CH.rewards } } : {}), ...(renames.length ? { renames } : {}), ...(mlDirty ? { meals: { saved: ML.saved } } : {}) });
       secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; dirty = false; saved = true; busy = false; chDirty = false; renames = [];
       if (r.chores && Array.isArray(r.chores.chores)) CH = r.chores;
       if (r.meals && Array.isArray(r.meals.saved)) ML = r.meals;
@@ -232,11 +236,11 @@
     if (busy) return;
     busy = true;
     try {
-      const r = await api("POST", "/api/done");
+      const r = await api("POST", "api/done");
       $app.innerHTML = "";
       $app.append(el("div", { class: "pair done" }, el("div", { class: "logo good" }, icon("check")),
         el("h1", {}, "All set!"),
-        el("p", { class: "lead" }, r.restarting ? "Your screen is restarting with the new settings — give it about half a minute." : "Saved. Restart OpenSky on the Pi to see the changes (opensky restart)."),
+        el("p", { class: "lead" }, r.restarting ? D("Your screen is restarting with the new settings — give it about half a minute.", "OpenSky is restarting with the new settings — every screen comes back by itself in about half a minute.") : "Saved. Restart OpenSky on the Pi to see the changes (opensky restart)."),
         el("p", { class: "fine" }, "To change things later: Settings → Set up from your phone.")));
     } catch (e) { busy = false; toast(e.message, "bad"); }
   }
@@ -255,7 +259,7 @@
       const search = async () => {
         results.replaceChildren(el("p", { class: "hint" }, "Looking…"));
         try {
-          const d = await api("GET", `/api/geocode?q=${encodeURIComponent(q.value)}`);
+          const d = await api("GET", `api/geocode?q=${encodeURIComponent(q.value)}`);
           results.replaceChildren(...(d.results.length ? d.results.map((r) => el("button", { type: "button", class: "row", onclick: () => { applyPlace(r); close(); } },
             el("span", { class: "row-main" }, el("b", {}, r.name), el("small", {}, [r.admin1, r.country].filter(Boolean).join(", "))), icon("chevron", "row-go"))) : [el("p", { class: "hint" }, "Nothing found — try a nearby bigger town.")]));
         } catch (e) { results.replaceChildren(el("p", { class: "hint bad" }, e.message)); }
@@ -270,7 +274,8 @@
       S.locale.units = ["US", "LR", "MM"].includes(r.country_code) ? "imperial" : "metric";
       if (r.country_code) { S.locale.country = r.country_code; if (S.calendar.holidays !== "none" && !/^(https?|webcal):/i.test(String(S.calendar.holidays || ""))) S.calendar.holidays = r.country_code; }
       S.locale.timeFormat = ["US", "CA", "AU", "NZ", "PH", "IN", "MX"].includes(r.country_code) ? 12 : 24;
-      if (r.timezone && info.timezone && r.timezone !== info.timezone) toast(`Heads-up: the Pi's clock is set to ${info.timezone}`, "");
+      if (r.timezone) S.locale.timezone = r.timezone;   // (Docker's clock follows the town's time zone)
+      if (!info.docker && r.timezone && info.timezone && r.timezone !== info.timezone) toast(`Heads-up: the Pi's clock is set to ${info.timezone}`, "");
       change(); render();
     };
     drawPlace();
@@ -462,7 +467,7 @@
             field("Name", text(d.name, (v) => { d.name = v.trim(); d.named = true; }, { placeholder: d.kind === "local" ? "e.g. Family" : "e.g. Mom, School, Soccer" })),
             whoColor(d.st)] : []),
           ...(d.kind === "link" ? [
-            field("Calendar link", el("textarea", { class: "input", rows: "3", placeholder: "https://… or webcal://…", oninput: (e) => { d.link = e.target.value.trim(); } }), "Kept private on the Pi."),
+            field("Calendar link", el("textarea", { class: "input", rows: "3", placeholder: "https://… or webcal://…", oninput: (e) => { d.link = e.target.value.trim(); } }), D("Kept private on the Pi.", "Kept private on OpenSky's computer.")),
             el("details", { class: "help" }, el("summary", {}, "Where do I find the link?"),
               el("p", {}, el("b", {}, "Google: "), "on a computer, Settings → your calendar → Integrate calendar → Secret address in iCal format."),
               el("p", {}, el("b", {}, "Outlook: "), "Settings → Calendar → Shared calendars → Publish a calendar → the ICS link."),
@@ -477,16 +482,16 @@
               d.server === "icloud" ? "Not your Apple ID password: make one at appleid.apple.com → Sign-In and Security → App-Specific Passwords." : null),
             field("Calendar's name in your calendar app", text(d.remote, (v) => { d.remote = v.trim(); }, { placeholder: "Same as the name above if empty" }))
           ] : []),
-          ...(d.kind === "local" ? [el("p", { class: "hint" }, "Events are kept on the Pi — no account needed. Add and edit them right on the screen.")] : []),
+          ...(d.kind === "local" ? [el("p", { class: "hint" }, D("Events are kept on the Pi — no account needed. Add and edit them right on the screen.", "Events are kept on OpenSky's computer — no account needed. Add and edit them right on the screen."))] : []),
           err);
       };
       // Google: sign in once (guided), then pick one of the account's calendars
       const googleBox = () => {
         const box = el("div", { class: "gbox" });
         const run = async (fn) => { d.gbusy = true; d.gerr = ""; draw(); try { await fn(); } catch (e) { d.gerr = e.message; } d.gbusy = false; draw(); };
-        if (!d.g) { box.append(el("p", { class: "hint" }, "Checking Google…")); api("GET", "/api/google").then((g) => { d.g = g; draw(); }, (e) => { d.gerr = e.message; d.g = { clientSet: false, signedIn: false }; draw(); }); return box; }
+        if (!d.g) { box.append(el("p", { class: "hint" }, "Checking Google…")); api("GET", "api/google").then((g) => { d.g = g; draw(); }, (e) => { d.gerr = e.message; d.g = { clientSet: false, signedIn: false }; draw(); }); return box; }
         if (d.g.signedIn) {
-          if (!d.gcals && !d.gbusy && !d.gerr) run(async () => { d.gcals = (await api("GET", "/api/google/calendars")).calendars; });
+          if (!d.gcals && !d.gbusy && !d.gerr) run(async () => { d.gcals = (await api("GET", "api/google/calendars")).calendars; });
           if (d.gcals) {
             const taken = (n) => S.calendar.sources.some((x) => x.name.toLowerCase() === n.toLowerCase());
             const pick = (id) => { d.gcal = id; const c = d.gcals.find((x) => x.id === id); if (c && !d.named) d.name = c.primary ? (taken("Family") ? "Google" : "Family") : c.name.slice(0, 30); };
@@ -509,12 +514,12 @@
           if (!d.g.clientSet) box.append(
             field("Client ID", text(d.cid, (v) => { d.cid = v.trim(); }, { placeholder: "….apps.googleusercontent.com", autocapitalize: "off" })),
             field("Client secret", el("input", { type: "password", class: "input", autocomplete: "off", value: d.csec, oninput: (e) => { d.csec = e.target.value.trim(); } })));
-          if (!d.gurl) box.append(el("button", { type: "button", class: "btn primary block", disabled: d.gbusy, onclick: () => run(async () => { d.gurl = (await api("POST", "/api/google/start", d.g.clientSet ? {} : { clientId: d.cid, clientSecret: d.csec })).url; d.g.clientSet = true; }) }, d.gbusy ? "One moment…" : "Get the Google sign-in"));
+          if (!d.gurl) box.append(el("button", { type: "button", class: "btn primary block", disabled: d.gbusy, onclick: () => run(async () => { d.gurl = (await api("POST", "api/google/start", d.g.clientSet ? {} : { clientId: d.cid, clientSecret: d.csec })).url; d.g.clientSet = true; }) }, d.gbusy ? "One moment…" : "Get the Google sign-in"));
           else box.append(
             el("a", { class: "btn primary block", href: d.gurl, target: "_blank", rel: "noopener" }, "Sign in with Google"),
             el("p", { class: "hint" }, "Google may say it hasn't verified the app — it's your own key: tap Advanced → Go to OpenSky, then allow both permissions. At the end your browser shows a page that can't be reached (http://127.0.0.1…). That's expected: copy that whole address and paste it here."),
             el("textarea", { class: "input", rows: "3", placeholder: "http://127.0.0.1:53682/?code=…", oninput: (e) => { d.gaddr = e.target.value.trim(); } }, d.gaddr),
-            el("button", { type: "button", class: "btn primary block", disabled: d.gbusy, onclick: () => run(async () => { const r = await api("POST", "/api/google/finish", { address: d.gaddr }); d.gcals = r.calendars; d.g.signedIn = true; }) }, d.gbusy ? "Signing in…" : "Finish sign-in"));
+            el("button", { type: "button", class: "btn primary block", disabled: d.gbusy, onclick: () => run(async () => { const r = await api("POST", "api/google/finish", { address: d.gaddr }); d.gcals = r.calendars; d.g.signedIn = true; }) }, d.gbusy ? "Signing in…" : "Finish sign-in"));
         }
         if (d.gerr) box.append(el("p", { class: "err" }, d.gerr));
         return box;
@@ -523,8 +528,8 @@
       const outlookBox = () => {
         const box = el("div", { class: "gbox" });
         const run = async (fn) => { d.obusy = true; d.oerr = ""; draw(); try { await fn(); } catch (e) { d.oerr = e.message; d.ocode = null; } d.obusy = false; draw(); };
-        if (!d.o) { box.append(el("p", { class: "hint" }, "Checking Outlook…")); api("GET", "/api/outlook").then((o) => { d.o = o; d.ocid = o.clientId || ""; draw(); }, (e) => { d.oerr = e.message; d.o = { signedIn: false }; draw(); }); return box; }
-        if (d.o.signedIn && !d.ocals && !d.obusy && !d.oerr) run(async () => { d.ocals = (await api("GET", "/api/outlook/calendars")).calendars; });
+        if (!d.o) { box.append(el("p", { class: "hint" }, "Checking Outlook…")); api("GET", "api/outlook").then((o) => { d.o = o; d.ocid = o.clientId || ""; draw(); }, (e) => { d.oerr = e.message; d.o = { signedIn: false }; draw(); }); return box; }
+        if (d.o.signedIn && !d.ocals && !d.obusy && !d.oerr) run(async () => { d.ocals = (await api("GET", "api/outlook/calendars")).calendars; });
         if (d.ocals) {
           const taken = (n) => S.calendar.sources.some((x) => x.name.toLowerCase() === n.toLowerCase());
           const pick = (id) => { d.ocal = id; const c = d.ocals.find((x) => x.id === id); if (c && !d.named) d.name = (c.primary ? (taken("Family") ? "Outlook" : "Family") : c.name).slice(0, 30); };
@@ -545,14 +550,14 @@
           if (!d.ocode) box.append(
             field("Application (client) ID", text(d.ocid, (v) => { d.ocid = v.trim(); }, { placeholder: "1a2b3c4d-…", autocapitalize: "off" })),
             el("button", { type: "button", class: "btn primary block", disabled: d.obusy, onclick: () => run(async () => {
-              d.ocode = await api("POST", "/api/outlook/start", { clientId: d.ocid });
+              d.ocode = await api("POST", "api/outlook/start", { clientId: d.ocid });
               // wait for the sign-in, asking the Pi every few seconds (stops when this sheet is gone)
               const every = Math.max(3, d.ocode.interval || 5) * 1000, until = Date.now() + (d.ocode.expiresIn || 900) * 1000;
               const tick = async () => {
                 if (!document.body.contains(box) && !document.querySelector(".gbox .ocode")) return;
                 if (!d.ocode || d.ocals) return;
                 if (Date.now() > until) { d.oerr = "The code has expired — get a new one"; d.ocode = null; draw(); return; }
-                try { const r = await api("POST", "/api/outlook/poll"); if (r.calendars) { d.ocals = r.calendars; d.o.signedIn = true; d.ocode = null; draw(); return; } }
+                try { const r = await api("POST", "api/outlook/poll"); if (r.calendars) { d.ocals = r.calendars; d.o.signedIn = true; d.ocode = null; draw(); return; } }
                 catch (e) { d.oerr = e.message; d.ocode = null; draw(); return; }
                 setTimeout(tick, every);
               };
@@ -600,7 +605,7 @@
       b.append(whoColor(st));
       if (c.type !== "local" && c.type !== "caldav" && c.type !== "google" && c.type !== "outlook") b.append(field("Replace the link", el("textarea", { class: "input", rows: "2", placeholder: isSet(`calendar.sources.${c.name}`) ? "Saved ✓ — paste a new link to replace it" : "https://… or webcal://…", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.sources.${c.name}`] = e.target.value.trim(); } })));
       if (c.type === "caldav") b.append(field("New password", el("input", { type: "password", class: "input", placeholder: "Saved ✓ — type to replace", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.caldav.${c.name}`] = { password: e.target.value.trim() }; } })));
-      if (c.type === "local") b.append(el("p", { class: "hint" }, "Removing it here takes it off the screen. Its events stay saved on the Pi."));
+      if (c.type === "local") b.append(el("p", { class: "hint" }, D("Removing it here takes it off the screen. Its events stay saved on the Pi.", "Removing it here takes it off the screen. Its events stay saved on OpenSky's computer.")));
     }, [["Remove", "danger", () => {
       S.calendar.sources.splice(i, 1);
       if (isSet(`calendar.sources.${c.name}`)) pending[`calendar.sources.${c.name}`] = null;
@@ -630,7 +635,7 @@
       const extra = el("div");
       const draw = () => extra.replaceChildren(...(d.provider === "todoist" ? [field("Todoist project", text(d.project, (v) => { d.project = v.trim(); }, { placeholder: "Same as the list's name if empty" }))]
         : d.provider === "homeassistant" ? [field("Home Assistant to-do list", text(d.entity, (v) => { d.entity = v.trim().toLowerCase(); }, { placeholder: "todo.shopping_list", autocapitalize: "off" }), "Its entity ID (Settings → Entities in Home Assistant). Address and token go below the lists.")]
-        : [el("p", { class: "hint" }, "Kept on the Pi — no account needed.")]));
+        : [el("p", { class: "hint" }, D("Kept on the Pi — no account needed.", "Kept on OpenSky's computer — no account needed."))]));
       b.append(field("Name", text("", (v) => { d.name = v.trim(); }, { placeholder: "e.g. Groceries" })),
         colorField(d.color, (c) => { d.color = c; }), whoField(d.who, (n) => { d.who = n; }),
         field("Kept in", seg([["local", "This screen"], ["todoist", "Todoist"], ["homeassistant", "Home Assistant"]], d.provider, (v) => { d.provider = v; draw(); })), extra, err);
@@ -653,7 +658,7 @@
     let color = l.color || "blue", who = linked(l);
     sheet(l.name, (b) => {
       b.append(colorField(color, (v) => { color = v; }), whoField(who, (n) => { who = n; }));
-      if (l.provider !== "todoist") b.append(el("p", { class: "hint" }, "Removing the list takes it off the screen; its items stay saved on the Pi."));
+      if (l.provider !== "todoist") b.append(el("p", { class: "hint" }, D("Removing the list takes it off the screen; its items stay saved on the Pi.", "Removing the list takes it off the screen; its items stay saved on OpenSky's computer.")));
     }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; setLinks(l, who); change(); render(); }]]);
   }
 
@@ -669,7 +674,7 @@
         msg.className = "hint"; msg.textContent = `Adding ${done + failed + 1} of ${files.length}…`;
         try {
           let r;
-          try { r = await fetch(`/api/photos?name=${encodeURIComponent(f.name)}`, { method: "POST", credentials: "same-origin", headers: { "X-OpenSky": "1", "Content-Type": "application/octet-stream" }, body: f }); }
+          try { r = await fetch(`api/photos?name=${encodeURIComponent(f.name)}`, { method: "POST", credentials: "same-origin", headers: { "X-OpenSky": "1", "Content-Type": "application/octet-stream" }, body: f }); }
           catch (x) { throw new Error(OFFLINE); }
           if (r.status === 401) { showPair(); return; }
           if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || `Error ${r.status}`);
@@ -682,9 +687,9 @@
       add.disabled = false;
       load();
     } });
-    const ask = (p) => sheet("Delete this photo?", (b) => b.append(el("img", { class: "pm-big", src: `/api/photos/${p.id}`, alt: "" }), el("p", { class: "hint" }, `${p.name} will be deleted from the Pi. It can't be brought back.`)), [
+    const ask = (p) => sheet("Delete this photo?", (b) => b.append(el("img", { class: "pm-big", src: `api/photos/${p.id}`, alt: "" }), el("p", { class: "hint" }, `${p.name} ${D("will be deleted from the Pi.", "will be deleted from OpenSky's photo folder.")} It can't be brought back.`)), [
       ["Keep it", "", () => {}],
-      ["Delete", "danger", () => { api("POST", "/api/photos/delete", { id: p.id }).then(load).catch((x) => { msg.className = "hint bad"; msg.textContent = x.message; }); }]]);
+      ["Delete", "danger", () => { api("POST", "api/photos/delete", { id: p.id }).then(load).catch((x) => { msg.className = "hint bad"; msg.textContent = x.message; }); }]]);
     // Thumbnails are the photos themselves (full size), so only a few at a time: hundreds would choke the phone
     const PAGE = 24;
     let showing = PAGE;
@@ -692,10 +697,10 @@
     const more = el("button", { type: "button", class: "btn block", hidden: true, onclick: () => { showing += PAGE; load(); } }, "Show more");
     async function load() {
       try {
-        const d = await api("GET", "/api/photos");
+        const d = await api("GET", "api/photos");
         more.hidden = d.photos.length <= showing;
         grid.replaceChildren(...d.photos.slice(0, showing).map((p) => el("button", { type: "button", class: "pm-item", "aria-label": `Delete ${p.name}`, onclick: () => ask(p) },
-          el("img", { src: `/api/photos/${p.id}`, loading: "lazy", alt: "" }), icon("trash", "pm-x"))));
+          el("img", { src: `api/photos/${p.id}`, loading: "lazy", alt: "" }), icon("trash", "pm-x"))));
         const where = d.folder ? ` in ${d.folder}` : "";
         count.textContent = d.photos.length ? `${d.photos.length} photo${d.photos.length === 1 ? "" : "s"}${where} — tap one to delete it` : `No photos${where} yet`;
       } catch (x) { count.textContent = x.message; }
@@ -709,8 +714,12 @@
     const P = S.photos, body = el("div");
     const mode = P.enabled === false ? "off" : P.provider === "immich" ? "immich" : "folder";
     const draw = (m) => body.replaceChildren(...(m === "folder" ? [
-      field("Folder on the Pi", text(P.folder || "~/Pictures", (v) => { P.folder = v.trim(); change(); }), "Add photos below, copy them over the network — or use a USB stick:"),
-      el("div", { class: "line" }, el("span", {}, el("b", {}, "USB stick"), el("small", {}, "Photos in a folder named “OpenSky” on a stick")), toggle(P.usb !== false, (v) => { P.usb = v; change(); }, "USB stick")),
+      ...(info.docker ? [
+        el("p", { class: "hint" }, "Add photos below. They're kept in the photos folder next to OpenSky's settings. A folder of your own (a NAS share, say) can be added to the container as /photos — see the Docker guide.")
+      ] : [
+        field("Folder on the Pi", text(P.folder || "~/Pictures", (v) => { P.folder = v.trim(); change(); }), "Add photos below, copy them over the network — or use a USB stick:"),
+        el("div", { class: "line" }, el("span", {}, el("b", {}, "USB stick"), el("small", {}, "Photos in a folder named “OpenSky” on a stick")), toggle(P.usb !== false, (v) => { P.usb = v; change(); }, "USB stick"))
+      ]),
       photoManager()
     ] : m === "immich" ? [
       field("Immich address", text(P.url, (v) => { P.url = v.trim(); change(); }, { placeholder: "http://192.168.1.20:2283", inputmode: "url", autocapitalize: "off" })),
@@ -718,7 +727,7 @@
     ] : [el("p", { class: "hint" }, "No photo card — the lists get more room.")]));
     draw(mode);
     return section("photos", "photos", "Photos", "A slideshow on the Home page",
-      seg([["folder", "On the Pi"], ["immich", "Immich"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
+      seg([["folder", D("On the Pi", "On this screen")], ["immich", "Immich"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
       body,
       field("Change photo every", select([[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]], Number(P.intervalSeconds) || 30, (v) => { P.intervalSeconds = Number(v); change(); })),
       field("Photo frame after", select([[0, "Never"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]], "frameMinutes" in P ? Number(P.frameMinutes) : 10, (v) => { P.frameMinutes = Number(v); change(); }),
@@ -879,6 +888,7 @@
 
   function pagesCard() {
     const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    if (info.docker) delete names.music;   // (the Pi's Music page isn't part of the Docker version)
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -1018,7 +1028,7 @@
         field("Sports league", select([["nfl", "NFL"], ["college-football", "College football"], ["nba", "NBA"], ["wnba", "WNBA"], ["mens-college-basketball", "College basketball"], ["mlb", "MLB"], ["nhl", "NHL"], ["mls", "MLS"], ["nwsl", "NWSL"], ["epl", "Premier League"]], hd.sports.league || "nfl", (v) => { hd.sports.league = v; change(); })),
         field("Team code", text(hd.sports.team, (v) => { hd.sports.team = v.trim().toUpperCase(); change(); }, { placeholder: "e.g. NE", maxlength: "5", autocapitalize: "characters" }), "Game-day pill. Empty = off.")),
       field("Word game", seg([["nyt", "NYT's daily word"], ["opensky", "OpenSky's words"]], wg.source === "opensky" ? "opensky" : "nyt", (v) => { wg.source = v; change(); })),
-      ...musicFields(),
+      ...(info.docker ? [] : musicFields()),
       field("Weather from", seg([["open-meteo", "Open-Meteo (free)"], ["openweathermap", "OpenWeatherMap"]], w.provider || "open-meteo", (v) => { w.provider = v; change(); drawWeather(v); })),
       weatherKey,
       field("Forecast on Home", seg([["high", "High"], ["both", "High and low"]], w.showLow ? "both" : "high", (v) => { w.showLow = v === "both"; change(); })),
@@ -1067,13 +1077,13 @@
     const find = el("button", { type: "button", class: "btn block", onclick: async (e) => {
       if (Object.keys(pending).some((k) => k.startsWith("homeassistant."))) return toast("Save first, then look for speakers", "bad");
       const b = e.currentTarget; b.disabled = true; b.textContent = "Looking…";
-      try { found = (await api("GET", "/api/music/speakers")).speakers; drawOthers(); }
+      try { found = (await api("GET", "api/music/speakers")).speakers; drawOthers(); }
       catch (x) { toast(x.message, "bad"); }
       b.disabled = false; b.textContent = "Find my speakers";
     } }, "Find my speakers");
     return [
       el("h4", { class: "sub-title" }, "Music"),
-      !inst.spotify && !inst.airplay ? el("p", { class: "hint" }, "To use this screen as a speaker, on the Pi open Terminal and type  opensky addon music. Other speakers (below) work without it.") : null,
+      !inst.spotify && !inst.airplay && !info.docker ? el("p", { class: "hint" }, "To use this screen as a speaker, on the Pi open Terminal and type  opensky addon music. Other speakers (below) work without it.") : null,
       field("Speaker name", text(M.name || "", (v) => { M.name = v.trim(); if (!M.name) delete M.name; change(); }, { placeholder: S.family.name || "OpenSky", maxlength: "40" }), "What phones show in the AirPlay and Spotify speaker lists."),
       el("div", { class: "line" }, el("span", {}, el("b", {}, "AirPlay"), el("small", {}, "iPhone, iPad, Mac")), toggle(M.airplay !== false, (v) => { M.airplay = v; change(); }, "AirPlay")),
       el("div", { class: "line" }, el("span", {}, el("b", {}, "Spotify Connect"), el("small", {}, "Needs Spotify Premium")), toggle(M.spotify !== false, (v) => { M.spotify = v; change(); }, "Spotify Connect")),
@@ -1086,7 +1096,7 @@
   }
 
   function backupCard() {
-    const link = el("a", { class: "btn primary block", href: "/api/backup", download: "" }, "Download a backup");
+    const link = el("a", { class: "btn primary block", href: "api/backup", download: "" }, "Download a backup");
     const file = el("input", { type: "file", accept: "application/json,.json", class: "hidden-file", onchange: async (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = "";
@@ -1097,9 +1107,9 @@
       const when = backup.created ? new Date(backup.created).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "an earlier day";
       sheet("Restore this backup?", (b) => b.append(
         el("p", { class: "hint" }, `From ${when}. It replaces this screen's settings${backup.data && Object.keys(backup.data).length ? ", calendar events on the screen, lists and word-game stats" : ""}${backup.secrets ? ", and its passwords and keys" : ""}.`),
-        el("p", { class: "hint" }, "The current files are kept as .bak copies on the Pi.")),
+        el("p", { class: "hint" }, D("The current files are kept as .bak copies on the Pi.", "The current files are kept as .bak copies in OpenSky's settings folder."))),
       [["Cancel", "", () => {}], ["Restore", "primary", () => {
-        api("POST", "/api/restore", { backup }).then(() => { toast("Restored — tap Finish to restart the screen", "good"); load().then(() => { saved = true; renderBar(); }); }, (x) => toast(x.message, "bad"));
+        api("POST", "api/restore", { backup }).then(() => { toast("Restored — tap Finish to restart the screen", "good"); load().then(() => { saved = true; renderBar(); }); }, (x) => toast(x.message, "bad"));
       }]]);
     } });
     // automatic nightly backups to a place this Pi can reach (USB stick, network folder…)
@@ -1112,7 +1122,8 @@
       auto.replaceChildren(
         el("h4", { class: "sub-title" }, "Automatic backups"),
         field("Back up every night to", select(opts, S.backup.destination || "", (v) => { if (v) S.backup.destination = v; else delete S.backup.destination; change(); }),
-          "USB sticks and network folders the Pi can see right now. Plug in a stick (or open a network folder on the Pi) and reload to see it here."),
+          D("USB sticks and network folders the Pi can see right now. Plug in a stick (or open a network folder on the Pi) and reload to see it here.",
+            "A folder added to the container as /backups (a NAS share or USB folder on the computer is best), or the settings folder itself.")),
         el("div", { class: "two" },
           field("Time", select([["01:00", "1 AM"], ["02:00", "2 AM"], ["03:00", "3 AM"], ["04:00", "4 AM"], ["05:00", "5 AM"]], S.backup.time || "03:00", (v) => { S.backup.time = v; change(); })),
           field("Keep", select([[7, "7 backups"], [14, "14 backups"], [30, "30 backups"], [90, "90 backups"]], Number(S.backup.keep) || 14, (v) => { S.backup.keep = Number(v); change(); }))),
@@ -1122,17 +1133,17 @@
         el("button", { type: "button", class: "btn block", onclick: async (e) => {
           if (dirty) return toast("Save first, then back up", "bad");
           e.currentTarget.disabled = true;
-          try { const r = await api("POST", "/api/backup/run"); toast("Backed up ✓", "good"); drawAuto(places, r.status); }
-          catch (x) { toast(x.message, "bad"); api("GET", "/api/backup/places").then((d) => drawAuto(d.places, d.status), () => {}); }
+          try { const r = await api("POST", "api/backup/run"); toast("Backed up ✓", "good"); drawAuto(places, r.status); }
+          catch (x) { toast(x.message, "bad"); api("GET", "api/backup/places").then((d) => drawAuto(d.places, d.status), () => {}); }
         } }, "Back up now"));
     };
     auto.append(el("p", { class: "hint" }, "Looking for places to back up to…"));
-    api("GET", "/api/backup/places").then((d) => drawAuto(d.places, d.status), (e) => auto.replaceChildren(el("p", { class: "hint bad" }, e.message)));
+    api("GET", "api/backup/places").then((d) => drawAuto(d.places, d.status), (e) => auto.replaceChildren(el("p", { class: "hint bad" }, e.message)));
 
-    return section("backup", "backup", "Backup", "Keep a copy of this screen's setup — handy for a new SD card or a new Pi",
+    return section("backup", "backup", "Backup", D("Keep a copy of this screen's setup — handy for a new SD card or a new Pi", "Keep a copy of OpenSky's setup — or bring a Pi's setup over to Docker"),
       el("h4", { class: "sub-title" }, "Download a copy"),
       el("div", { class: "line top" }, el("span", {}, el("b", {}, "Include passwords & keys"), el("small", {}, "Keep that file somewhere private")),
-        toggle(false, (v) => { link.setAttribute("href", v ? "/api/backup?secrets=1" : "/api/backup"); }, "Include passwords")),
+        toggle(false, (v) => { link.setAttribute("href", v ? "api/backup?secrets=1" : "api/backup"); }, "Include passwords")),
       link,
       el("button", { type: "button", class: "btn block", onclick: () => file.click() }, "Restore from a backup"), file, auto);
   }
@@ -1140,6 +1151,6 @@
   /* ---------------- start ---------------- */
   window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   // the screen's language, before pairing (the pairing page itself): not private, so asked without the pairing
-  fetch("/api/lang").then((r) => r.json()).then((d) => { if (!S && d && d.language) { S = null; const I = window.OpenSkyI18n; if (I) { I.set(d.language); document.documentElement.lang = I.lang; if (I.lang !== "en" && !speak.watching) { speak.watching = true; I.watch(document.body, ".row-main > b, .person, .brand small, .place-now b"); } } } }).catch(() => {}).finally(() => load());
+  fetch("api/lang").then((r) => r.json()).then((d) => { if (!S && d && d.language) { S = null; const I = window.OpenSkyI18n; if (I) { I.set(d.language); document.documentElement.lang = I.lang; if (I.lang !== "en" && !speak.watching) { speak.watching = true; I.watch(document.body, ".row-main > b, .person, .brand small, .place-now b"); } } } }).catch(() => {}).finally(() => load());
 
 })();

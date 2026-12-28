@@ -1,0 +1,30 @@
+# OpenSky in Docker — the family calendar on any computer, shown on your tablets and PCs.
+# Guide: docs/docker.md  (https://cosmojm.github.io/OpenSky/docker.html)
+#
+#   docker compose up -d
+#   then open  http://<this computer's address>:8080  on each tablet or computer
+#
+# The first visit asks for your family name, your town and a family passcode. Your settings and data are kept in
+# ./opensky-data next to this file: back that folder up.
+services:
+  opensky:
+    image: ghcr.io/cosmojm/opensky:latest
+    # build: .                         # (instead of the image: build it from this folder)
+    container_name: opensky
+    restart: unless-stopped
+    ports:
+      - "8080:8080"                    # the screen and phone setup. Another port? Change the left number: "9000:8080"
+    volumes:
+      - ./opensky-data:/config         # your settings and data
+      # - /path/to/photos:/photos:ro   # optional: a photo folder of your own (a NAS share works)
+      # - /path/to/backups:/backups    # optional: where nightly backups go (best on another disk or a NAS)
+    environment:
+      PUID: "1000"                     # the user and group that own ./opensky-data (the `id` command shows yours)
+      PGID: "1000"
+      # TZ: "America/New_York"         # optional: the town you pick sets the time zone
+      # OPENSKY_PASSCODE: "1234"       # optional: set the family passcode here ("off" = no passcode)
+      # OPENSKY_PUBLIC_URL: "https://calendar.example.com"   # optional: the address phones use, if not this one
+    logging:
+      options:
+        max-size: "10m"                # keep `docker logs` from filling the disk
+        max-file: "3"

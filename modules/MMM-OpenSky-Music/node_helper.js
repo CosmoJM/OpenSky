@@ -6,12 +6,15 @@
  *                   OS_MUSIC_ART {id, url}   — a cover picture, sent once; the states name it "art:<id>"
  *                   OS_MUSIC_ART_GET id      — the page lost a picture (it keeps the last few): send it again
  * now = what plays on this screen (AirPlay / Spotify); speakers = the other speakers (Home Assistant media players).
+ * Several screens (lib/screens.js): what's playing goes to all of them; it's asked every second while ANY screen shows
+ * the Music page; a button's error goes back to the screen where it was pressed.
  */
 const NodeHelper = require("node_helper");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const music = require(path.join(global.root_path, "modules", "opensky-lib", "music.js"));
+const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
 
 // installed by `opensky addon music` (tests: OPENSKY_MUSIC_INSTALLED=spotify,airplay)
 function installed() {
@@ -23,11 +26,12 @@ function installed() {
   return { spotify: fs.existsSync(path.join(units, "opensky-spotify.service")), airplay: fs.existsSync(path.join(units, "opensky-airplay.service")) };
 }
 
-module.exports = NodeHelper.create({
+module.exports = NodeHelper.create(withScreens({
   start() {
     this.enabled = { spotify: true, airplay: true };
     this.entities = [];
-    this.visible = false;
+    this.visible = false;       // any screen shows the page
+    this.showing = new Set();   // …which ones (their sockets)
     this.last = "";
     this.timer = null;
     this.artSent = new Set();   // cover pictures the page already has
@@ -43,7 +47,9 @@ module.exports = NodeHelper.create({
     return { ...n, art: `art:${id}` };
   },
 
-  socketNotificationReceived(n, p) {
+  screenGone(screen) { if (this.showing.delete(screen.socket)) this.visible = this.showing.size > 0; },
+
+  socketNotificationReceived(n, p, screen) {
     if (n === "OS_MUSIC_INIT") {
       this.enabled = { spotify: !(p && p.spotify === false), airplay: !(p && p.airplay === false) };
       this.entities = Array.isArray(p && p.speakers) ? p.speakers : [];
@@ -52,14 +58,15 @@ module.exports = NodeHelper.create({
       this.last = "";
       this.poll();
     } else if (n === "OS_MUSIC_VISIBLE") {
-      this.visible = !!p;
-      if (this.visible) { this.last = ""; this.poll(); }
+      if (p) this.showing.add(screen.socket); else this.showing.delete(screen.socket);
+      this.visible = this.showing.size > 0;
+      if (p) { this.last = ""; this.poll(); }
     } else if (n === "OS_MUSIC_ART_GET" && p) {
       this.artSent.delete(String(p));
       this.last = ""; this.poll();
     } else if (n === "OS_MUSIC_CONTROL" && p) {
       music.control(p.source, p.action, p.entity, p.value)
-        .catch((e) => { console.error(`[OpenSky] music: ${e.message}`); this.sendSocketNotification("OS_MUSIC_ERROR", { message: e.message }); })
+        .catch((e) => { console.error(`[OpenSky] music: ${e.message}`); this.reply(screen, "OS_MUSIC_ERROR", { message: e.message }); })
         .finally(() => setTimeout(() => { this.last = ""; this.poll(); }, 400));
     }
   },
@@ -81,4 +88,4 @@ module.exports = NodeHelper.create({
   },
 
   stop() { clearTimeout(this.timer); }
-});
+}));

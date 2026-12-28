@@ -121,3 +121,9 @@
 
 /* …unless it's too long for the tile (some languages): two lines, a little smaller */
 .os-label.os-label-long { white-space: normal; line-height: 1.05; font-size: calc(var(--label-size, 12px) * .92); max-width: calc(var(--tile-size, 76px) + 6px); overflow-wrap: anywhere; }
+
+/* A short screen (a small tablet sideways, many pages): the tiles share the height instead of pushing Settings off the
+   bottom. Where there's room (a Pi's 1080, a big tablet) they keep their full size. */
+.os-side-col { overflow: hidden; }
+.os-tile { flex: 0 1 var(--tile-size, 76px); min-height: 50px; }
+.os-side-col:has(> .os-tile:nth-child(10)) { gap: min(var(--tile-gap, 8px), 4px); }

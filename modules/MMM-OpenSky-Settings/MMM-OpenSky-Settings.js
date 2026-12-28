@@ -5,6 +5,10 @@
  *
  * Sleep schedule: at the "off" time the screen sleeps (unless a timer is running). A touch wakes it; after a few
  * idle minutes in the night it sleeps again. At the "on" time it wakes. While asleep the hardware brightness goes to 0.
+ *
+ * Docker (state.docker): the same panel for each tablet or PC on its own — its brightness, evening dim, sleep schedule
+ * and chime volume, plus its name, the family passcode (the gate's /opensky-gate/access), the address other screens
+ * use, and how a new version comes (Docker pulls it; there's no Pi to restart or turn off).
  */
 Module.register("MMM-OpenSky-Settings", {
   defaults: {
@@ -27,10 +31,10 @@ Module.register("MMM-OpenSky-Settings", {
   notificationReceived(n, p) {
     if (n === "OPENSKY_SETTINGS_OPEN") this.open();
     else if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.isOpen()) this.close();
-    else if (n === "OPENSKY_SCREEN_SLEEP") this.sendSocketNotification("OS_SET_ASLEEP", !!p);
+    else if (n === "OPENSKY_SCREEN_SLEEP") { this.asleepHere = !!p; if (this.fully() && this.lastLevel != null) this.softDim(this.lastLevel); this.sendSocketNotification("OS_SET_ASLEEP", !!p); }
     // another page's volume slider (Music): the volume lives here, so both always agree
     else if (n === "OPENSKY_VOLUME_GET" && this.state) this.sendNotification("OPENSKY_VOLUME", this.state.audio ? { volume: this.state.audio.volume, name: this.state.audio.name } : null);
-    else if (n === "OPENSKY_VOLUME_SET" && typeof p === "number" && this.state && this.state.audio) {
+    else if (n === "OPENSKY_VOLUME_SET" && typeof p === "number" && this.state && this.state.audio && !this.state.audio.local) {   // (Docker: the chime volume is set in Settings only)
       this.inflight++;
       this.sendSocketNotification("OS_SET_CHANGE", { volume: p });
     }
@@ -39,7 +43,8 @@ Module.register("MMM-OpenSky-Settings", {
   socketNotificationReceived(n, p) {
     if (n === "OS_SET_STATE") {
       this.state = p;
-      this.sendNotification("OPENSKY_VOLUME", p.audio ? { volume: p.audio.volume, name: p.audio.name } : null);
+      // (local: the chime's own volume on this tablet — the Timer follows it; the Music page has no "this screen" speaker)
+      this.sendNotification("OPENSKY_VOLUME", p.audio ? { volume: p.audio.volume, name: p.audio.name, local: !!p.audio.local } : null);
       // Every change gets one reply. While some are still on their way, the controls already show what was picked;
       // once all are back the state includes every tap: redraw if the layout changed (a switch), else sync values.
       if (this.inflight > 0) this.inflight--;
@@ -94,8 +99,15 @@ Module.register("MMM-OpenSky-Settings", {
     else if (night && !sb.isAsleep() && !this.isOpen() && !this.timerBusy() && sb.idleSeconds() >= this.config.resleepMinutes * 60) this.sendNotification("OPENSKY_SLEEP");
   },
 
-  // Software brightness (no hardware control): a see-through black layer over everything, ignoring touches
+  // Fully Kiosk Browser (Android / Fire tablets, its JavaScript interface on): the tablet's real backlight
+  fully() { const f = window.fully; return f && typeof f.setScreenBrightness === "function" ? f : null; },
+
+  // Software brightness (no hardware control): a see-through black layer over everything, ignoring touches.
+  // In Fully Kiosk the tablet's own backlight does it instead (and goes to its lowest while the screen sleeps).
   softDim(level) {
+    this.lastLevel = level;
+    const f = this.fully();
+    if (f) { try { f.setScreenBrightness(Math.max(1, Math.round((this.asleepHere ? 0 : level) * 2.55))); level = 100; } catch (e) { /* fall back to the layer */ } }
     if (!this.dim) {
       this.dim = document.createElement("div");
       this.dim.className = "ost-dim";
@@ -105,7 +117,7 @@ Module.register("MMM-OpenSky-Settings", {
   },
 
   shape(st) {
-    return st ? JSON.stringify([st.settings.eveningDim.enabled, st.settings.sleep.enabled, st.brightness.method, !!st.audio, st.canRestart, st.screen && st.screen.method]) : "";
+    return st ? JSON.stringify([st.settings.eveningDim.enabled, st.settings.sleep.enabled, st.brightness.method, !!st.audio, st.canRestart, st.screen && st.screen.method, !!st.docker]) : "";
   },
 
   /* ---------------- panel ---------------- */
@@ -155,7 +167,8 @@ Module.register("MMM-OpenSky-Settings", {
     if (!st) { this.panel.innerHTML = `<div class="ost-panel"><div class="ost-loading">Loading…</div></div>`; return; }
     const s = st.settings;
     this.drawnShape = this.shape(st);
-    const methodNote = { backlight: "The display's own backlight", ddc: "The monitor's brightness (over HDMI)", software: "Dims the picture (this screen doesn't take brightness commands)" }[st.brightness.method] || "";
+    const methodNote = st.docker ? "Dims this screen's picture. Each tablet and computer has its own brightness, evening dim and sleep schedule."
+      : { backlight: "The display's own backlight", ddc: "The monitor's brightness (over HDMI)", software: "Dims the picture (this screen doesn't take brightness commands)" }[st.brightness.method] || "";
     this.panel.innerHTML = `
       <div class="ost-panel" role="dialog" aria-label="Settings">
         <div class="ost-head"><span class="ost-title">Settings</span><button class="ost-x" aria-label="Close">×</button></div>
@@ -164,8 +177,8 @@ Module.register("MMM-OpenSky-Settings", {
             <h3>Screen</h3>
             <div class="ost-row"><span class="ost-label">Brightness</span>${this.slider("brightness", s.brightness, 10, 100)}</div>
             <div class="ost-note">${methodNote}</div>
-            <div class="ost-row"><span class="ost-label">Sleep turns off by</span><select class="ost-select ost-wide" data-screenoff>${Object.entries(st.screen.labels).map(([m, l]) => `<option value="${m}" ${m === st.screen.method ? "selected" : ""} ${st.screen.available[m] ? "" : "disabled"}>${l}${st.screen.available[m] ? "" : " — not found on this Pi"}</option>`).join("")}</select><button class="ost-btn ost-test-screen">Test</button></div>
-            <div class="ost-note">Every screen is different: try the options with Test (it comes back after 10 seconds, or at a touch). If one doesn't suit your screen, use Black screen + dim.${st.screen.method === "auto" ? ` Now: ${st.screen.labels[st.screen.resolved].replace(/ \(.*/, "")}.` : ""}</div>
+            ${st.docker ? "" : `<div class="ost-row"><span class="ost-label">Sleep turns off by</span><select class="ost-select ost-wide" data-screenoff>${Object.entries(st.screen.labels).map(([m, l]) => `<option value="${m}" ${m === st.screen.method ? "selected" : ""} ${st.screen.available[m] ? "" : "disabled"}>${l}${st.screen.available[m] ? "" : " — not found on this Pi"}</option>`).join("")}</select><button class="ost-btn ost-test-screen">Test</button></div>
+            <div class="ost-note">Every screen is different: try the options with Test (it comes back after 10 seconds, or at a touch). If one doesn't suit your screen, use Black screen + dim.${st.screen.method === "auto" ? ` Now: ${st.screen.labels[st.screen.resolved].replace(/ \(.*/, "")}.` : ""}</div>`}
             <div class="ost-row">${this.toggle("dim", s.eveningDim.enabled)}<span class="ost-label">Dim in the evening</span></div>
             <div class="ost-sub" ${s.eveningDim.enabled ? "" : "hidden"}>
               <div class="ost-row"><span class="ost-label">From</span>${this.stepper("dimFrom", s.eveningDim.from)}</div>
@@ -184,26 +197,33 @@ Module.register("MMM-OpenSky-Settings", {
           <section class="ost-section">
             <h3>Sound</h3>
             ${st.audio ? `
-              <div class="ost-row"><span class="ost-label">Volume</span>${this.slider("volume", st.audio.volume, 0, 100)}<button class="ost-btn ost-test">Test</button></div>
+              <div class="ost-row"><span class="ost-label">${st.docker ? "Timer chime" : "Volume"}</span>${this.slider("volume", st.audio.volume, 0, 100)}<button class="ost-btn ost-test">Test</button></div>
               <div class="ost-note"></div>` : `<div class="ost-note">No speaker found. Plug one in (USB, HDMI or the headphone socket) and restart OpenSky.</div>`}
           </section>
           <div class="ost-prefs"></div>
+          ${st.docker ? `<section class="ost-section ost-access"></section>` : ""}
           <section class="ost-section">
             <h3>System</h3>
+            ${st.docker ? `<div class="ost-row"><span class="ost-label">This screen's name</span><input class="ost-input ost-screen-name" maxlength="30" placeholder="e.g. Kitchen" value=""><button class="ost-btn ost-name-save">Save</button></div>
+            <div class="ost-note">So you can tell your screens apart (each has its own brightness and sleep).</div>
+            <div class="ost-row"><span class="ost-label">Screen size</span><span class="ost-seg" data-seg="size">${[["auto", "Automatic"], ["bigger", "Bigger"], ["more", "Fit more"]].map(([v, l]) => `<button data-v="${v}" class="${this.localPick("opensky.size") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+            <div class="ost-note">Automatic: bigger on tablets, so it reads across the room; computers fit more.</div>
+            <div class="ost-row"><span class="ost-label">On-screen keyboard</span><span class="ost-seg" data-seg="keyboard">${[["auto", "Automatic"], ["on", "Always"], ["off", "Never"]].map(([v, l]) => `<button data-v="${v}" class="${this.keyboardPick() === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+            <div class="ost-note">Automatic: tablets and computers with a keyboard of their own use theirs; touchscreens without one get OpenSky's.</div>` : ""}
             <div class="ost-status"></div>
             <div class="ost-buttons">
               <button class="ost-btn ost-phone" data-act="phone">Set up from your phone</button>
               <button class="ost-btn" data-act="reload">Reload screen</button>
               ${st.canRestart ? `<button class="ost-btn" data-act="restart-app">Restart OpenSky</button>` : ""}
               <button class="ost-btn ost-update" data-act="update" hidden>Update</button>
-              <button class="ost-btn" data-act="reboot">Restart Pi</button>
-              <button class="ost-btn ost-danger" data-act="shutdown">Shut down</button>
+              ${st.docker ? "" : `<button class="ost-btn" data-act="reboot">Restart Pi</button>
+              <button class="ost-btn ost-danger" data-act="shutdown">Shut down</button>`}
             </div>
           </section>
         </div>
       </div>`;
     const q = (sel) => this.panel.querySelector(sel);
-    if (st.audio) q(".ost-section:nth-of-type(3) .ost-note").textContent = st.audio.name;
+    if (st.audio) q(".ost-section:nth-of-type(3) .ost-note").textContent = st.docker ? "The timer's chime plays on this screen once it has been touched (browsers allow sound only after a touch)." : st.audio.name;
     q(".ost-x").onclick = () => this.close();
     this.bindSlider("brightness", (v) => this.change({ brightness: v }));
     this.bindSlider("dimLevel", (v) => this.change({ eveningDim: { level: v } }));
@@ -214,8 +234,28 @@ Module.register("MMM-OpenSky-Settings", {
     this.bindStepper("sleepOff", (t) => this.change({ sleep: { off: t } }));
     this.bindStepper("sleepOn", (t) => this.change({ sleep: { on: t } }));
     const sel = q("[data-screenoff]");
-    sel.onchange = () => this.change({ screenOff: sel.value });
-    q(".ost-test-screen").onclick = () => this.sendSocketNotification("OS_SET_SCREEN_TEST", { method: sel.value });
+    if (sel) {
+      sel.onchange = () => this.change({ screenOff: sel.value });
+      q(".ost-test-screen").onclick = () => this.sendSocketNotification("OS_SET_SCREEN_TEST", { method: sel.value });
+    }
+    const nameIn = q(".ost-screen-name");
+    if (nameIn) {
+      nameIn.value = st.screenName || "";
+      const saveName = () => { this.change({ name: nameIn.value }); this.sendNotification("HIDE_KEYBOARD"); window.OpenSkyToast("Saved ✓", "success"); };
+      q(".ost-name-save").onclick = saveName;
+      nameIn.onkeydown = (e) => { if (e.key === "Enter") saveName(); };
+    }
+    if (st.docker) this.renderAccess();
+    // this screen's own choices, kept by its browser: the on-screen keyboard and the screen size
+    [["keyboard", "opensky.keyboard"], ["size", "opensky.size"]].forEach(([seg, key]) => {
+      this.panel.querySelectorAll(`[data-seg="${seg}"] button`).forEach((b) => {
+        b.onclick = () => {
+          try { if (b.dataset.v === "auto") localStorage.removeItem(key); else localStorage.setItem(key, b.dataset.v); } catch (e) { /* private mode */ }
+          this.panel.querySelectorAll(`[data-seg="${seg}"] button`).forEach((x) => x.classList.toggle("on", x === b));
+          if (seg === "size") { const sb = this.sidebar(); if (sb) sb.applyScale(); window.dispatchEvent(new Event("resize")); }
+        };
+      });
+    });
     const test = q(".ost-test");
     if (test) test.onclick = () => this.sendNotification("TIMER_TEST_CHIME");
     this.panel.querySelectorAll("[data-act]").forEach((b) => { b.onclick = () => this.system(b); });
@@ -290,7 +330,7 @@ Module.register("MMM-OpenSky-Settings", {
           <span class="ost-label ost-gap">Keep</span><select class="ost-select" data-backup="keep">${[7, 14, 30, 90].map((n) => `<option value="${n}" ${n === P.backup.keep ? "selected" : ""}>${n}</option>`).join("")}</select></div>
         <div class="ost-row">${this.toggle("secrets", P.backup.includeSecrets)}<span class="ost-label">Include passwords &amp; keys</span></div>
         <div class="ost-note${st.ok === false ? " ost-bad" : ""}">${last}</div>
-        <div class="ost-note">Plug in a USB stick, or open a network folder on the Pi, and it shows up in the list.</div>
+        <div class="ost-note">${this.state && this.state.docker ? "Add a folder to the container as /backups (a NAS or USB folder on the computer is best) and it shows up in the list." : "Plug in a USB stick, or open a network folder on the Pi, and it shows up in the list."}</div>
         <div class="ost-buttons"><button class="ost-btn ost-backup-now">Back up now</button></div>
       </section>`;
     // pages
@@ -359,6 +399,53 @@ Module.register("MMM-OpenSky-Settings", {
     if (window.OpenSkyPicker) window.OpenSkyPicker.enhance(box);
   },
 
+  keyboardPick() { return this.localPick("opensky.keyboard"); },
+  localPick(key) { try { return localStorage.getItem(key) || "auto"; } catch (e) { return "auto"; } },
+
+  /* ---------------- the family passcode (Docker: the gate keeps it, docker/gate.js → /opensky-gate/access) ---------------- */
+  async renderAccess() {
+    const box = this.panel && this.panel.querySelector(".ost-access");
+    if (!box) return;
+    let a;
+    try { const r = await fetch("/opensky-gate/access", { credentials: "same-origin", cache: "no-store" }); a = await r.json(); if (!r.ok) throw new Error(a.error); }
+    catch (e) { box.hidden = true; return; }
+    box.hidden = false;
+    const on = a.mode === "passcode";
+    box.innerHTML = `
+      <h3>Family passcode</h3>
+      <div class="ost-note">${on ? "On: every tablet and computer types it once." : "Off: anyone on your network can open OpenSky."}</div>
+      ${a.source === "compose" ? `<div class="ost-note">It's set in the container's settings (OPENSKY_PASSCODE), so it's changed there.</div>` : `
+      <div class="ost-row"><span class="ost-label">${on ? "New passcode" : "Passcode"}</span><input class="ost-input ost-pc" type="password" autocomplete="new-password" data-okb-caps="off" maxlength="64" placeholder="At least 4 characters"></div>
+      <div class="ost-row"><span class="ost-label">Again</span><input class="ost-input ost-pc2" type="password" autocomplete="new-password" data-okb-caps="off" maxlength="64"></div>
+      <div class="ost-buttons">
+        <button class="ost-btn ost-primary ost-pc-set">${on ? "Change passcode" : "Turn the passcode on"}</button>
+        ${on ? `<button class="ost-btn ost-pc-off">Turn it off</button><button class="ost-btn ost-pc-out">Sign out the other screens</button>` : ""}
+      </div>
+      <div class="ost-note">${on ? "A new passcode, or signing out, makes every other screen ask for it again. This one stays signed in." : "Anyone who can reach OpenSky's address could see your calendar and change things."}</div>`}`;
+    const q = (sel) => box.querySelector(sel);
+    const send = async (body, done) => {
+      try {
+        const r = await fetch("/opensky-gate/access", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-OpenSky": "1" }, body: JSON.stringify(body) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return window.OpenSkyToast(d.error || "That didn't work — try again", "error");
+        this.sendNotification("HIDE_KEYBOARD");
+        window.OpenSkyToast(done, "success");
+        this.renderAccess();
+      } catch (e) { window.OpenSkyToast("Couldn't reach OpenSky — try again", "error"); }
+    };
+    const set = q(".ost-pc-set");
+    if (set) set.onclick = () => send({ action: "set", passcode: q(".ost-pc").value, passcode2: q(".ost-pc2").value }, on ? "Passcode changed ✓" : "Passcode on ✓");
+    const confirmTwice = (btn, text, go) => {
+      btn.onclick = () => {
+        if (!btn.classList.contains("ost-confirm")) { const label = btn.textContent; btn.classList.add("ost-confirm"); btn.textContent = text; setTimeout(() => { btn.classList.remove("ost-confirm"); btn.textContent = label; }, 4000); return; }
+        go();
+      };
+    };
+    const off = q(".ost-pc-off"), out = q(".ost-pc-out");
+    if (off) confirmTwice(off, "Tap again to turn it off", () => send({ action: "off" }, "Passcode off"));
+    if (out) confirmTwice(out, "Tap again to sign them out", () => send({ action: "signout" }, "The other screens are signed out ✓"));
+  },
+
   /* ---------------- add / edit a web page ---------------- */
   webFormHtml(P, esc) {
     const f = this.webForm;
@@ -422,9 +509,22 @@ Module.register("MMM-OpenSky-Settings", {
     if (!s) { box.textContent = "Checking…"; return; }
     const rows = [
       ["Internet", s.internet ? "Connected" : "Not connected"],
-      ["Address", s.ip ? `${s.ip}` : "—"],
+      // Docker: the container's own address means nothing to people — the one this screen uses is what others type
+      ["Address", s.docker ? `${location.protocol}//${location.host}` : s.ip ? `${s.ip}` : "—"],
       ["OpenSky", (s.version || "—") + (s.updates ? ` · ${s.updateTo || "an update"} available` : s.updates === 0 ? " · up to date" : "")]
     ];
+    if (s.docker) rows.push(["Time zone", `${s.timezone || "UTC"}${{ settings: " (from your town)", compose: " (TZ in the container's settings)" }[s.timezoneFrom] || " — pick your town in phone setup"}`]);
+    // Docker: a tablet shows times by its own clock. One set to another time zone than the family's (a tablet still on
+    // the shop's setting) would show every time off by hours: say so, here where someone looks when times are wrong.
+    if (s.docker && s.timezone && s.timezoneFrom !== "default") {
+      let mine = "", same = true;
+      try {
+        mine = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+        const at = (tz) => new Date().toLocaleString("en-US", { timeZone: tz, hour12: false });
+        same = at(s.timezone) === at(mine || "UTC");
+      } catch (e) { /* an unknown zone name: say nothing */ }
+      if (!same) rows.push(["This screen's clock", `${mine} — not the family's: set this tablet's time zone to ${s.timezone}`]);
+    }
     box.innerHTML = rows.map(() => `<div class="ost-stat"><span></span><b></b></div>`).join("");
     box.querySelectorAll(".ost-stat").forEach((el, i) => { el.children[0].textContent = rows[i][0]; el.children[1].textContent = rows[i][1]; });
     const up = this.panel.querySelector(".ost-update");

@@ -9,14 +9,15 @@ const path = require("path");
 const local = require(path.join(global.root_path, "modules", "opensky-lib", "local-calendar.js"));
 const google = require(path.join(global.root_path, "modules", "opensky-lib", "google-calendar.js"));
 const outlook = require(path.join(global.root_path, "modules", "opensky-lib", "outlook-calendar.js"));
+const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
 
-module.exports = NodeHelper.create({
-  socketNotificationReceived(n, p) {
+module.exports = NodeHelper.create(withScreens({
+  socketNotificationReceived(n, p, screen) {
     if (n === "OS_EV_INIT") { this.editable = (p && p.editable) || []; this.servicePort = (p && p.servicePort) || 5747; return; }
     if (n !== "OS_EV" || !p || !p.id) return;
     this.handle(p).then(
-      () => this.sendSocketNotification("OS_EV_RESULT", { id: p.id, ok: true }),
-      (e) => this.sendSocketNotification("OS_EV_RESULT", { id: p.id, ok: false, error: e.message })
+      () => this.reply(screen, "OS_EV_RESULT", { id: p.id, ok: true }),
+      (e) => this.reply(screen, "OS_EV_RESULT", { id: p.id, ok: false, error: e.message })
     );
   },
 
@@ -48,4 +49,4 @@ module.exports = NodeHelper.create({
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error || `Calendar service error (HTTP ${res.status})`);
   }
-});
+}));

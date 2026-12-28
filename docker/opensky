@@ -1,0 +1,66 @@
+#!/bin/bash
+# The `opensky` command inside the container:   docker exec -it opensky opensky <command>
+# (On a Pi the same name is tools/opensky; Docker does starting, stopping, logs and updates itself.)
+set -uo pipefail
+DATA="${OPENSKY_DATA:-/config}"
+REPO=/opt/opensky
+PIDFILE=/tmp/opensky-supervisor.pid
+export OPENSKY_SETTINGS="$DATA/opensky.json" OPENSKY_SECRETS="$DATA/secrets.json" \
+       OPENSKY_LOCAL_CALENDAR="$DATA/local-calendar.json" OPENSKY_LOCAL_LISTS="$DATA/lists.json" OPENSKY_RUNTIME=docker
+
+# as the user OpenSky runs as (docker exec starts as root): files it writes stay that user's
+as_owner() {
+  if [ "$(id -u)" = 0 ]; then
+    local u g; u=$(stat -c %u "$DATA" 2>/dev/null || echo 1000); g=$(stat -c %g "$DATA" 2>/dev/null || echo 1000)
+    if [ "$u" != 0 ]; then HOME=/tmp setpriv --reuid "$u" --regid "$g" --clear-groups "$@"; return; fi
+  fi
+  "$@"
+}
+
+case "${1:-help}" in
+  check)
+    for f in opensky.json secrets.json; do
+      if [ -f "$DATA/$f" ]; then
+        if out=$(python3 -m json.tool "$DATA/$f" 2>&1 >/dev/null); then echo "✓ $f is valid"; else echo "✗ $f has a mistake: $(echo "$out" | tail -1)"; fi
+      else echo "– $f isn't there yet (the first visit in a browser makes opensky.json)"; fi
+    done ;;
+  restart)
+    if [ -f "$PIDFILE" ] && kill -HUP "$(cat "$PIDFILE")" 2>/dev/null; then echo "Restarting OpenSky — the screens come back by themselves in a few seconds."
+    else echo "OpenSky isn't running here."; exit 1; fi ;;
+  backup)
+    as_owner node -e 'global.root_path = "/opt/MagicMirror"; const s = require(process.argv[1]).run();
+      if (s.ok) console.log("Backed up ✓ " + s.file); else { console.log("Backup failed: " + s.error); process.exit(1); }' "$REPO/lib/backup.js" ;;
+  passcode)
+    # forgot it? set a new one, or turn it off — every screen then asks again (or not at all)
+    case "${2:-}" in
+      off)  as_owner node -e 'const { Access } = require(process.argv[1]); new Access(process.argv[2]).choose(null); console.log("The family passcode is off: any device on your network can open OpenSky.");' "$REPO/lib/access.js" "$DATA" ;;
+      set)  if [ -z "${3:-}" ]; then read -r -s -p "New family passcode: " p; echo; else p="$3"; fi
+            as_owner env P="$p" node -e 'const { Access } = require(process.argv[1]); try { new Access(process.argv[2]).choose(process.env.P); console.log("New family passcode set ✓ — every screen asks for it once."); } catch (e) { console.log(e.message); process.exit(1); }' "$REPO/lib/access.js" "$DATA" ;;
+      signout) as_owner node -e 'const { Access } = require(process.argv[1]); new Access(process.argv[2]).signOutAll(); console.log("Every screen is signed out ✓");' "$REPO/lib/access.js" "$DATA" ;;
+      *) node -e 'const { Access } = require(process.argv[1]); const a = new Access(process.argv[2]);
+           console.log(a.open ? "The family passcode is off." : a.needsChoice() ? "No passcode chosen yet (the first visit in a browser asks)." : "The family passcode is on" + (a.source === "compose" ? " (set by OPENSKY_PASSCODE in the compose file)." : "."));' "$REPO/lib/access.js" "$DATA"
+         echo "  opensky passcode set [new]   choose a new one (if it was forgotten)"
+         echo "  opensky passcode off         no passcode"
+         echo "  opensky passcode signout     every screen asks again" ;;
+    esac ;;
+  version) echo "OpenSky ${OPENSKY_VERSION:-dev} (Docker)" ;;
+  logs|status|update|start|stop)
+    cat <<EOF
+In Docker that's done from the computer running it:
+  docker logs opensky                  what OpenSky says (add -f to follow)
+  docker ps                            is it running (and healthy)?
+  docker compose pull && docker compose up -d     the newest version
+  docker restart opensky               start it again
+EOF
+    ;;
+  *) cat <<EOF
+opensky — your family screen, in Docker   (docker exec -it opensky opensky <command>)
+  opensky check              are the settings files valid?
+  opensky restart            apply changed settings (every screen comes back by itself)
+  opensky backup             a backup now, to the place chosen in Settings
+  opensky passcode           the family passcode: set a new one, turn it off, sign every screen out
+  opensky version            which OpenSky this is
+Settings and data: the folder mounted on $DATA (opensky.json, secrets.json…). Guide: docs/docker.md
+EOF
+    ;;
+esac

@@ -9,7 +9,23 @@
  * Other modules may call showKeyboard() / hideKeyboard() (never show()/hide(): those are MagicMirror's own).
  * - A "remote" target types somewhere this page can't reach itself (a web page on an embed page, MMM-OpenSky-Embed):
  *   { remote: true, view, isConnected, empty, type, multi, insert(text), key("Backspace" | "Enter"), blur() }.
+ * - In a browser (Docker) it's only needed where nothing else types: OpenSkyKeyboardWanted() — always on the Pi's own
+ *   screen (Electron); never on a tablet (iPad, Android, Fire: their own keyboard comes up) or on Windows (it has one);
+ *   on other computers only with a touchscreen. Each screen can choose: localStorage "opensky.keyboard" = auto|on|off
+ *   (Settings → This screen → On-screen keyboard).
  */
+(function () {
+  const ua = navigator.userAgent || "";
+  window.OpenSkyKeyboardWanted = function () {
+    if (/Electron\//.test(ua)) return true;   // the Pi's screen: its only keyboard
+    let pick = "auto";
+    try { pick = localStorage.getItem("opensky.keyboard") || "auto"; } catch (e) { /* private mode */ }
+    if (pick === "on") return true;
+    if (pick === "off") return false;
+    const tablet = /Android|iPhone|iPad|iPod|Silk|Kindle|KF[A-Z]{2,4}\b/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    return !tablet && !/Windows/.test(ua) && navigator.maxTouchPoints > 0;
+  };
+})();
 Module.register("MMM-OpenSky-Keyboard", {
   defaults: {
     layout: "en"
@@ -31,7 +47,7 @@ Module.register("MMM-OpenSky-Keyboard", {
     this.shift = false;
     this.layer = "letters";
     this.target = null;
-    document.addEventListener("focusin", (e) => { if (this.typeable(e.target)) this.showKeyboard(e.target); }, true);
+    document.addEventListener("focusin", (e) => { if (this.typeable(e.target) && window.OpenSkyKeyboardWanted()) this.showKeyboard(e.target); }, true);
     // nothing typeable focused any more → hide (checked after the focus settles)
     // (typing into a web page: the focus is on its <webview>, which says itself when its box is done)
     document.addEventListener("focusout", () => setTimeout(() => {

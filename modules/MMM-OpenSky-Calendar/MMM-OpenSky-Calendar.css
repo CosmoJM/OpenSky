@@ -404,3 +404,14 @@ body.os-holiday-days .CX3 .cell.os-holiday:not(.today) { background-color: #fbf3
   background: #fbf3e4; color: #9a6b22; font-size: 16px; font-weight: 700; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; max-width: 50%;
 }
+
+/* Held upright (body.os-portrait, a browser): the toolbar would cover the month's name — "+ Add Event" becomes "+",
+   the name a little smaller; the agenda's day lines start below the toolbar. Event names break between words (with a
+   hyphen inside a word too long for its day). */
+body.os-portrait .os-nav-add { width: 48px; padding: 0; }
+body.os-portrait .os-nav-add .os-nav-text { display: none; }
+body.os-portrait .os-cal-nav { gap: 8px; }
+body.os-portrait .CX3 .headerTitle { font-size: 26px; white-space: nowrap; }
+body.os-portrait .CX3 .headerTitle .headerTimeParts.year, body.os-portrait .CX3 .headerTitle .headerTimeParts.literal { display: none; }   /* "December": the year left out */
+body.os-portrait .os-ag-title { margin-bottom: 30px; }
+.CX3 .event .title, .os-ag-name { overflow-wrap: break-word; word-break: normal; hyphens: auto; -webkit-hyphens: auto; }

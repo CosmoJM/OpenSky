@@ -203,3 +203,6 @@ ol.steps li { margin: 4px 0; }
 .photo-prev { width: 56px; height: 56px; border-radius: 50%; background: #ddd center/cover no-repeat; flex: none; }
 .photo-row [hidden] { display: none; }
 .ocode { margin: 8px 0; padding: 16px; border-radius: 14px; background: #f3efec; text-align: center; font-size: 30px; font-weight: 800; letter-spacing: 3px; font-variant-numeric: tabular-nums; }
+
+/* The smallest phones (iPhone SE) in a long language: a choice that doesn't fit goes onto two lines */
+@media (max-width: 400px) { .seg button { min-width: 0; white-space: normal; line-height: 1.15; } }

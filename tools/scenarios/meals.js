@@ -115,8 +115,10 @@ module.exports = async (page, h) => {
 
   // Home follows
   await h.tap(".os-page-home"); await h.sleep(800);
-  ok("Home's tile follows (today: Chicken curry, tomorrow: Spaghetti)", await until(() => page.evaluate(() => /Chicken curry/.test((document.querySelector(".hd-day.hd-is-today .hd-meal") || {}).textContent || "") &&
-    [...document.querySelectorAll(".hd-day .hd-meal")].some((m) => /Spaghetti/.test(m.textContent)))));
+  // (Home shows today onward: Spaghetti's day is on it only when the test used a day after today — not on a week's last day)
+  const spagOnHome = TOM > T;
+  ok(`Home's tile follows (today: Chicken curry${spagOnHome ? ", and Spaghetti's day" : ""})`, await until(() => page.evaluate((both) => /Chicken curry/.test((document.querySelector(".hd-day.hd-is-today .hd-meal") || {}).textContent || "") &&
+    (!both || [...document.querySelectorAll(".hd-day .hd-meal")].some((m) => /Spaghetti/.test(m.textContent))), spagOnHome)));
   await h.shot("meals-home");
 
   const f = Object.entries(R).filter(([, v]) => !v).map(([k]) => k);

@@ -149,6 +149,62 @@ Order (each builds on the ones before): 1 agenda → 2 photo frame → 3 profile
 
 Open questions for the maintainer are noted in session notes; work continues on the other items meanwhile.
 
+## Version 3.0 — OpenSky in Docker ✅ released 2026-12-28 (3.0.0)
+Goal: OpenSky for families without a Pi. A container on any computer (PC, NAS, Unraid, Synology, Proxmox, a Pi) and any
+number of tablets/PCs open the screen in a browser. **Quality over speed** — this is what opens OpenSky up to most people.
+Decisions (maintainer, 2026-12-26): build our own (chelming's fork / PR #3 is a reference only; credit him); a **family
+passcode, entered once per tablet**, chosen on first start, can be turned off; must work well on **iPad (Safari, iPadOS
+16+), Android tablets (Chrome, Fully Kiosk), Amazon Fire (Silk, Fully Kiosk), PCs (Chrome/Edge/Firefox/Safari, mouse)**;
+the Pi install stays exactly as it is. Test hosts: this Pi (arm64, Docker 26) + a throwaway amd64 VM.
+
+Each step: tests first-class (unit + off-screen scenario), docs, and the Pi suite still passes unchanged.
+
+**Maintainer, 2026-12-26: every feature is available in both; only the installers differ** (Pi = install.sh, Docker =
+compose). So nothing is simply hidden in Docker: each Pi feature gets its Docker way of working (table in
+docs/development/architecture.md → "Pi and Docker"), e.g. brightness = a dim layer per screen (real backlight through
+Fully Kiosk's JS API when present), Sleep = black screen woken by a touch, chime volume per screen, Home Assistant
+screen on/off = a server endpoint that sleeps/wakes the screens, USB photos = a mounted folder, Update = "new version"
+notice + the documented update command.
+The one exception (maintainer, 2026-12-26): the **Music page stays Pi-only** — it makes the Pi itself an AirPlay / Spotify
+speaker, which a browser can't be.
+
+1. **Server mode in the code** — one switch, `OPENSKY_RUNTIME=docker` (Pi = unset). config.js listens on 0.0.0.0 behind
+   the passcode gate; every Pi-specific path (screen service, brightness/volume commands, restart/update, Music
+   receivers, USB photos, systemctl) gets its Docker counterpart. Restart = the in-container supervisor restarts
+   MagicMirror (no reliance on Docker's restart policy).
+2. **Many screens at once** — MagicMirror sends every node-helper reply to every browser (js/node_helper.js:90). Audit
+   every OpenSky module's socket messages: replies to one screen's request (save result, error, pairing card, PIN
+   unlock…) carry the asking browser's id and only that browser acts on them; shared state (lists, events, chores, game)
+   still goes to all and updates every screen live. Scenario with two browsers side by side.
+3. **Family passcode** — a small gate in front of MagicMirror (same container, port 8080 → MM on 127.0.0.1): first visit
+   asks to choose a passcode (or `OPENSKY_PASSCODE` in compose); each browser enters it once (signed long-lived cookie);
+   checked on the page, every file, `/config` and the socket.io upgrade; tries limited per device; changing the passcode
+   signs every screen out; `OPENSKY_PASSCODE=off` for people who want it open / use a proxy login. Plain-words page.
+4. **Browser mode** — every page works in a normal browser:
+   - Web pages: `<iframe>` where `<webview>` doesn't exist (sites that refuse frames get a clear card).
+   - Per-screen settings in the browser: brightness (dim cover), evening dim, sleep schedule, text size, theme, accent,
+     hidden pages; shared settings stay in opensky.json.
+   - Keyboard: the tablet's own keyboard on touch devices; ours stays for PCs/kiosk screens without one (Auto/On/Off).
+   - Sound: timer chime unlocked by the first tap (iOS/Android block sound until then); a hint if it's still blocked.
+   - Fullscreen + stays awake: web app manifest + icons (Add to Home Screen = full screen), Wake Lock where the browser
+     allows it, documented kiosk setups (iPad Guided Access, Fully Kiosk on Android/Fire).
+   - Tablet sizes: 1024×768 / 1180×820 / 1366×1024 iPads, 1280×800 Android/Fire, 1920×1080 PCs; text never cut off.
+   - Waking from sleep / Wi-Fi drop: the page reconnects and catches up by itself (no blank screen, no reload needed).
+5. **Phone setup + data in Docker** — `OPENSKY_PUBLIC_URL` for the QR code and Host check; Finish restarts inside the
+   container; photos, backups (`/backups` volume), calendar cache, word game, chores, meals all under `/config`.
+   **Move from a Pi**: restore a Pi backup into the container.
+6. **The image** — our own Dockerfile: pinned MagicMirror, Node 24, the CalDAV helper, runs as a normal user
+   (PUID/PGID), tini, healthcheck, clean stop, logs to `docker logs`, small and with no build tools left inside;
+   `.dockerignore` keeps any personal file out. GitHub Actions: amd64 + arm64 → `ghcr.io/cosmojm/opensky`
+   (`:3.0.0`, `:3.0`, `:latest`, `:edge`), vulnerability scan.
+7. **Testing** — test-all inside the container; Playwright **Chromium + WebKit (Safari) + Firefox** at tablet sizes and
+   touch; two screens at once; passcode; reconnect; upgrade test (old image → new keeps /config); first-run with an
+   empty folder; arm64 on the Pi + amd64 on the VM; then a real iPad and phone.
+8. **Docs** — docs/docker.md: compose file, Portainer, Unraid, Synology, TrueNAS, plain `docker run`; tablet setup guide
+   (iPad, Android, Fire, PC); reverse proxy + HTTPS; troubleshooting; README + site front page; release 3.0.0.
+
+Later ideas (not in 3.0 unless the maintainer asks): Home Assistant add-on (same image), HTTPS inside the container.
+
 ## v2 ideas not in 2.0
 - Look: date format, more themes; more languages and keyboard layouts.
 - More providers: Google Tasks direct, Apple Reminders (CalDAV VTODO),

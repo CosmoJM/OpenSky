@@ -1,0 +1,107 @@
+# OpenSky's Docker image: tested, then published to ghcr.io/cosmojm/opensky for PCs (amd64) and ARM (arm64).
+#   a release tag v1.2.3 → :1.2.3, :1.2 and :latest  (a pre-release such as v3.0.0-rc.1 gets only its own tag)
+#   "Run workflow" by hand → :edge from main (for testers), or just the tests from another branch
+# The tests (tools/docker/test.sh) build the image, start it with an empty settings folder and use it from real
+# browsers (Safari's engine, Chrome, Firefox) as tablets, PCs and a phone. Nothing is published if they fail.
+name: Docker image
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test tools (Playwright client)
+        run: cd tools && npm ci --no-audit --no-fund
+      - name: Unit tests that don't need a screen
+        run: |
+          node tools/test-docker-gate.js
+          node tools/test-docker-data.js
+          node tools/test-i18n.js
+      - name: The image, a container and real browsers
+        env:
+          DOCKER_CMD: docker
+        run: bash tools/docker/test.sh
+      - name: The hard cases (crashes, damaged files, secrets, Wi-Fi drops, hostile input)
+        env:
+          DOCKER_CMD: docker
+          OPENSKY_SKIP_BUILD: "1"
+        run: bash tools/docker/edge.sh
+      - name: The layout sweep (every page on 21 tablet and computer sizes, both ways round, German, phones)
+        env:
+          DOCKER_CMD: docker
+          OPENSKY_SKIP_BUILD: "1"
+        run: bash tools/docker/layout.sh
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-test-screens
+          path: |
+            tools/out/docker/
+            tools/out/docker-edge/
+            tools/out/docker-layout/shots/
+            tools/out/docker-layout/findings.json
+
+  publish:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/opensky
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref, '-') }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
+            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
+      - id: version
+        run: echo "v=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: OPENSKY_VERSION=${{ startsWith(github.ref, 'refs/tags/v') && steps.version.outputs.v || 'edge' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Known vulnerabilities (report only)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/opensky:${{ steps.meta.outputs.version }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"

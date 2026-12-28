@@ -41,6 +41,15 @@ const meals = require(path.join(global.root_path || process.cwd(), "modules", "o
 const holidays = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "holidays.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
+// Docker: the phone reaches this server through the gate (http://<computer>:8080/setup/), so the address in the QR code
+// is the one the screen itself was opened with (or OPENSKY_PUBLIC_URL), and answers go to the screen that opened it.
+const runtime = require(path.join(__dirname, "..", "..", "lib", "runtime.js"));
+const { withScreens } = require(path.join(__dirname, "..", "..", "lib", "screens.js"));
+const DOCKER = runtime.DOCKER;
+// where things are, in an error message
+const HERE = DOCKER ? "" : " on the Pi";
+const CHECK = DOCKER ? "docker exec opensky opensky check" : "opensky check";
+const PUBLIC_URLS = String(process.env.OPENSKY_PUBLIC_URL || "").split(",").map((u) => u.trim().replace(/\/+$/, "")).filter((u) => /^https?:\/\/[^/\s]+$/i.test(u));
 const MM_CONFIG = path.join(global.root_path || process.cwd(), "config");
 const SETTINGS = process.env.OPENSKY_SETTINGS || path.join(MM_CONFIG, "opensky.json");
 const SECRETS = process.env.OPENSKY_SECRETS || path.join(path.dirname(SETTINGS), "secrets.json");
@@ -73,7 +82,7 @@ const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "
 function secretsForChange() {
   try { return JSON.parse(fs.readFileSync(SECRETS, "utf8")); } catch (e) {
     if (e.code === "ENOENT") return {};
-    throw Object.assign(new Error("secrets.json on the Pi has a mistake, so nothing was saved — fix it first (opensky check shows where)"), { status: 409 });
+    throw Object.assign(new Error(`secrets.json${HERE} has a mistake, so nothing was saved — fix it first (${CHECK} shows where)`), { status: 409 });
   }
 }
 function writeJson(file, data, mode) {
@@ -114,15 +123,22 @@ function applySecret(root, dotted, value) {
   } else o[last] = String(value).trim();
 }
 
-module.exports = NodeHelper.create({
+module.exports = NodeHelper.create(withScreens({
   start() {
     this.server = null;
     this.sessions = new Set();
   },
 
-  socketNotificationReceived(n) {
-    if (n === "OS_SETUP_INIT") this.sendSocketNotification("OS_SETUP_WELCOME", { show: !fs.existsSync(WELCOMED) });
-    else if (n === "OS_SETUP_START") this.startServer();
+  socketNotificationReceived(n, p, screen) {
+    if (n === "OS_SETUP_INIT") this.reply(screen, "OS_SETUP_WELCOME", { show: !fs.existsSync(WELCOMED) });
+    else if (n === "OS_SETUP_START") {
+      this.opener = screen;   // the pairing card is on this screen only
+      if (DOCKER) {
+        const o = String((p && p.origin) || "").replace(/\/+$/, "");
+        this.origin = /^https?:\/\/[^/\s]+$/i.test(o) && !/\/\/(localhost|127\.)/i.test(o) ? o : null;
+      }
+      this.startServer();
+    }
     else if (n === "OS_SETUP_NEWCODE") { this.newCode(); this.ready(); }
     else if (n === "OS_SETUP_STOP") {
       this.markWelcomed();
@@ -146,12 +162,15 @@ module.exports = NodeHelper.create({
     return { ips, host: `${os.hostname()}.local` };
   },
 
-  ready() {
+  // where phones open setup: a Pi's own addresses; in Docker the address the screen was opened with (+ OPENSKY_PUBLIC_URL)
+  urls() {
+    if (DOCKER) return [...new Set([...PUBLIC_URLS, this.origin].filter(Boolean))].map((u) => `${u}/setup/`);
     const { ips, host } = this.addresses();
-    this.sendSocketNotification("OS_SETUP_READY", {
-      urls: [...ips.map((ip) => `http://${ip}:${this.port}`), `http://${host}:${this.port}`],
-      code: this.code, expiresAt: this.codeUntil
-    });
+    return [...ips.map((ip) => `http://${ip}:${this.port}`), `http://${host}:${this.port}`];
+  },
+
+  ready() {
+    this.reply(this.opener, "OS_SETUP_READY", { urls: this.urls(), code: this.code, expiresAt: this.codeUntil, docker: DOCKER });
   },
 
   markWelcomed() { try { if (!fs.existsSync(WELCOMED)) fs.writeFileSync(WELCOMED, new Date().toISOString() + "\n"); } catch (e) { /* not important */ } },
@@ -165,14 +184,14 @@ module.exports = NodeHelper.create({
     this.sessions = new Set();
     this.server = http.createServer((req, res) => this.handle(req, res).catch((e) => {
       console.error(`[OpenSky] setup: ${e.message}`);
-      this.send(res, 500, { error: "Something went wrong on the Pi" });
+      this.send(res, 500, { error: DOCKER ? "Something went wrong on OpenSky's computer" : "Something went wrong on the Pi" });
     }));
     this.server.on("error", (e) => {
       console.error(`[OpenSky] setup server: ${e.message}`);
       this.server = null;
-      this.sendSocketNotification("OS_SETUP_STOPPED", { reason: e.code === "EADDRINUSE" ? `Port ${this.port} is busy` : "Couldn't start" });
+      this.reply(this.opener, "OS_SETUP_STOPPED", { reason: e.code === "EADDRINUSE" ? `Port ${this.port} is busy` : "Couldn't start" });
     });
-    this.server.listen(this.port, "0.0.0.0", () => { console.log(`[OpenSky] phone setup open on port ${this.port}`); this.touch(); this.ready(); });
+    this.server.listen(this.port, process.env.OPENSKY_SETUP_ADDRESS || "0.0.0.0", () => { console.log(`[OpenSky] phone setup open on port ${this.port}`); this.touch(); this.ready(); });
   },
 
   stopServer(reason) {
@@ -183,7 +202,7 @@ module.exports = NodeHelper.create({
     this.server = null;
     this.sessions = new Set();
     console.log(`[OpenSky] phone setup closed (${reason})`);
-    this.sendSocketNotification("OS_SETUP_STOPPED", { reason });
+    this.reply(this.opener, "OS_SETUP_STOPPED", { reason });
   },
 
   touch() {
@@ -205,9 +224,11 @@ module.exports = NodeHelper.create({
     res.end(JSON.stringify(body));
   },
 
-  // only names that point at this Pi (a web page elsewhere can't use DNS tricks to reach this server)
+  // only names that point at this Pi (a web page elsewhere can't use DNS tricks to reach this server);
+  // in Docker: the names in the QR code (the gate passes the phone's Host on)
   hostOk(req) {
     const h = String(req.headers.host || "").replace(/:\d+$/, "").toLowerCase();
+    if (DOCKER) return [...this.urls().map((u) => new URL(u).hostname.toLowerCase()), "localhost", "127.0.0.1"].includes(h);
     const { ips, host } = this.addresses();
     return [...ips, host.toLowerCase(), "localhost", "127.0.0.1", os.hostname().toLowerCase()].includes(h);
   },
@@ -258,8 +279,9 @@ module.exports = NodeHelper.create({
         const token = crypto.randomBytes(32).toString("hex");
         this.sessions.add(token);
         this.touch();
-        this.sendSocketNotification("OS_SETUP_PAIRED", { phones: this.sessions.size });
-        return this.send(res, 200, { ok: true }, { "Set-Cookie": `os_setup=${token}; HttpOnly; SameSite=Strict; Path=/` });
+        this.reply(this.opener, "OS_SETUP_PAIRED", { phones: this.sessions.size });
+        const secure = String(req.headers["x-forwarded-proto"] || "").startsWith("https") ? "; Secure" : "";
+        return this.send(res, 200, { ok: true }, { "Set-Cookie": `os_setup=${token}; HttpOnly; SameSite=Strict; Path=/${secure}` });
       }
       this.wrong += 1;
       if (this.wrong % 5 === 0) this.lockedUntil = now + 60 * 1000;
@@ -276,12 +298,12 @@ module.exports = NodeHelper.create({
     if (url.pathname === "/api/state" && req.method === "GET") {
       const settings = readJson(SETTINGS, null);
       // a damaged opensky.json: showing the example instead would let Save replace the family's settings with it
-      if (!settings && fs.existsSync(SETTINGS)) return this.send(res, 409, { error: "opensky.json on the Pi has a mistake — fix it first (opensky check shows where)" });
+      if (!settings && fs.existsSync(SETTINGS)) return this.send(res, 409, { error: `opensky.json${HERE} has a mistake — fix it first (${CHECK} shows where)` });
       let presets = [];
       try { presets = fs.readdirSync(path.join(__dirname, "..", "..", "lib", "pickup-presets")).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)); } catch (e) { /* none */ }
       return this.send(res, 200, {
         settings: settings || readJson(EXAMPLE, {}), secretsSet: secretPaths(readJson(SECRETS, {})), shown: shownSecrets(readJson(SECRETS, {})), presets, countries: holidays.COUNTRIES,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, service: !!process.env.INVOCATION_ID || DRY,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, service: runtime.canRestart(), docker: DOCKER,
         addons: { music: musicInstalled() }, chores: chores.list(), meals: { saved: meals.read().saved }
       });
     }
@@ -310,7 +332,7 @@ module.exports = NodeHelper.create({
       } catch (e) { console.error(`[OpenSky] phone setup: chores not saved (${e.message})`); }
       try { if (mealSet && Array.isArray(mealSet.saved)) meals.replaceSaved(mealSet.saved); } catch (e) { console.error(`[OpenSky] phone setup: meals not saved (${e.message})`); }
       console.log("[OpenSky] phone setup: settings saved");
-      this.sendSocketNotification("OS_SETUP_SAVED", {});
+      this.reply(this.opener, "OS_SETUP_SAVED", {});
       return this.send(res, 200, { ok: true, secretsSet: secretPaths(readJson(SECRETS, {})), shown: shownSecrets(readJson(SECRETS, {})), chores: chores.list(), meals: { saved: meals.read().saved } });
     }
 
@@ -323,7 +345,7 @@ module.exports = NodeHelper.create({
         const d = await r.json();
         return this.send(res, 200, { results: (d.results || []).map((x) => ({ name: x.name, admin1: x.admin1 || "", country: x.country || "", country_code: x.country_code || "", latitude: x.latitude, longitude: x.longitude, timezone: x.timezone || "" })) });
       } catch (e) {
-        return this.send(res, 502, { error: "Couldn't look that up — is the Pi online?" });
+        return this.send(res, 502, { error: DOCKER ? "Couldn't look that up — is OpenSky's computer online?" : "Couldn't look that up — is the Pi online?" });
       }
     }
 
@@ -425,7 +447,7 @@ module.exports = NodeHelper.create({
       let restored;
       try { restored = backup.restore(b); } catch (e) { return this.send(res, e.status || 500, { error: e.message }); }
       console.log(`[OpenSky] phone setup: restored a backup (${restored.join(", ")})`);
-      this.sendSocketNotification("OS_SETUP_SAVED", {});
+      this.reply(this.opener, "OS_SETUP_SAVED", {});
       return this.send(res, 200, { ok: true, restored });
     }
 
@@ -445,10 +467,11 @@ module.exports = NodeHelper.create({
     }
 
     if (url.pathname === "/api/done" && req.method === "POST") {
-      this.send(res, 200, { ok: true, restarting: !!process.env.INVOCATION_ID && !DRY });
+      this.send(res, 200, { ok: true, restarting: (DOCKER || !!process.env.INVOCATION_ID) && !DRY });
       setTimeout(() => {
         this.stopServer("setup finished");
         if (DRY) return console.log("[OpenSky] phone setup: restart (dry run — nothing done)");
+        if (DOCKER) return runtime.restart(execFile);   // (every screen reloads by itself when OpenSky is back)
         if (process.env.INVOCATION_ID) {
           const restart = () => execFile("systemctl", ["--user", "--no-block", "restart", "opensky-calendar.service", "opensky.service"], () => {});
           // the Music add-on's speakers first, and only what changed (a new name; AirPlay / Spotify switched on or off)
@@ -461,4 +484,4 @@ module.exports = NodeHelper.create({
     }
     return this.send(res, 404, { error: "Not found" });
   }
-});
+}));

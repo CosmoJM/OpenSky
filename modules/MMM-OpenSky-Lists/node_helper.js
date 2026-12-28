@@ -1,20 +1,21 @@
 /* MMM-OpenSky-Lists node helper — reads and changes the lists through lib/lists.js (providers + tokens stay here).
  *   OS_LISTS_INIT {lists, refreshMinutes}   → starts refreshing; answers OS_LISTS {lists: [{id, title, color, items, error?}]}
  *   OS_LISTS_REFRESH                         → fetch again now (throttled)
- *   OS_LIST_OP {id, op: add|check|edit|remove, listId, item?, text?} → OS_LIST_RESULT {id, ok, error}, then OS_LISTS
+ *   OS_LIST_OP {id, op: add|check|edit|remove, listId, item?, text?} → OS_LIST_RESULT {id, ok, error} (to that screen), then OS_LISTS (all)
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
 const lists = require(path.join(global.root_path, "modules", "opensky-lib", "lists.js"));
+const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
 
-module.exports = NodeHelper.create({
+module.exports = NodeHelper.create(withScreens({
   start() {
     this.lists = [];
     this.last = new Map();   // list name → last good items (shown while a provider is unreachable)
     this.errors = new Map();
   },
 
-  socketNotificationReceived(n, p) {
+  socketNotificationReceived(n, p, screen) {
     if (n === "OS_LISTS_INIT") {
       this.lists = (p && Array.isArray(p.lists)) ? p.lists : [];
       clearInterval(this.timer);
@@ -26,11 +27,11 @@ module.exports = NodeHelper.create({
       if (Date.now() - (this.lastRefresh || 0) > 3000) this.refresh();
     } else if (n === "OS_LIST_OP" && p && p.id) {
       this.operate(p).then(
-        () => this.sendSocketNotification("OS_LIST_RESULT", { id: p.id, ok: true }),
+        () => this.reply(screen, "OS_LIST_RESULT", { id: p.id, ok: true }),
         (e) => {
           // also in the log (opensky logs), for when someone asks for help after the popup is gone (no item text, no tokens)
           console.error(`[OpenSky] list "${p.listId}": couldn't ${p.op === "check" ? "check off" : p.op} an item: ${e.message}`);
-          this.sendSocketNotification("OS_LIST_RESULT", { id: p.id, ok: false, error: e.message });
+          this.reply(screen, "OS_LIST_RESULT", { id: p.id, ok: false, error: e.message });
         }
       ).finally(() => this.refresh(true));
     }
@@ -75,4 +76,4 @@ module.exports = NodeHelper.create({
       }))
     });
   }
-});
+}));

@@ -12,6 +12,7 @@
 const NodeHelper = require("node_helper");
 const fs = require("fs");
 const path = require("path");
+const { withScreens } = require(path.join(__dirname, "..", "..", "lib", "screens.js"));   // (the module folder is linked in; Node resolves the real one)
 
 const WORDS = path.join(__dirname, "words");
 const SETTINGS_DIR = path.dirname(process.env.OPENSKY_SETTINGS || path.join(global.root_path || process.cwd(), "config", "opensky.json"));
@@ -21,7 +22,7 @@ const NYT = process.env.OPENSKY_NYT_URL || "https://www.nytimes.com/svc/wordle/v
 const MAX_GUESSES = 6;
 const readList = (f) => fs.readFileSync(path.join(WORDS, f), "utf8").split("\n").map((w) => w.trim()).filter((w) => /^[a-z]{5}$/.test(w));
 
-module.exports = NodeHelper.create({
+module.exports = NodeHelper.create(withScreens({
   start() {
     this.answers = readList("answers.txt");
     this.allowed = new Set([...readList("allowed.txt"), ...this.answers]);
@@ -137,14 +138,21 @@ module.exports = NodeHelper.create({
     return { ...st, streak: alive ? st.streak : 0 };
   },
 
-  async socketNotificationReceived(n, payload) {
+  // One message at a time: two tablets guessing at the same moment must not each read the board before the other saved
+  // (lib/screens.js). The board goes to every screen; a "not in the word list" only to the one that typed it.
+  socketNotificationReceived(n, payload, screen) {
+    this.queue = (this.queue || Promise.resolve()).then(() => this.handle(n, payload, screen)).catch((e) => console.error(`[OpenSky] word game: ${e.message}`));
+    return this.queue;
+  },
+
+  async handle(n, payload, screen) {
     if (n === "OS_WG_INIT") {
       if (payload && (payload.source === "nyt" || payload.source === "opensky") && payload.source !== this.source) { this.source = payload.source; this.cached = null; }
       ((payload && payload.extraWords) || []).map((w) => String(w).trim().toLowerCase()).filter((w) => /^[a-z]{5}$/.test(w)).forEach((w) => this.allowed.add(w));
     }
     if (n === "OS_WG_INIT" || n === "OS_WG_SYNC") {
       const { s, p } = await this.today();
-      return this.sendSocketNotification("OS_WG_STATE", this.view(s, p));
+      return this.reply(screen, "OS_WG_STATE", this.view(s, p));
     }
     if (n !== "OS_WG_GUESS") return;
     const word = String((payload && payload.word) || "").toLowerCase();
@@ -152,13 +160,13 @@ module.exports = NodeHelper.create({
     const t = s.today;
     // a guess typed just before midnight must not land on the next day's puzzle
     if (payload && payload.date && payload.date !== t.date) {
-      this.sendSocketNotification("OS_WG_STATE", this.view(s, p));
-      return this.sendSocketNotification("OS_WG_ERROR", { message: "A new puzzle just started" });
+      this.reply(screen, "OS_WG_STATE", this.view(s, p));
+      return this.reply(screen, "OS_WG_ERROR", { message: "A new puzzle just started" });
     }
-    if (t.status !== "playing") return this.sendSocketNotification("OS_WG_STATE", this.view(s, p));
-    if (!/^[a-z]{5}$/.test(word)) return this.sendSocketNotification("OS_WG_ERROR", { message: "Not enough letters" });
-    if (!this.allowed.has(word) && word !== p.answer) return this.sendSocketNotification("OS_WG_ERROR", { message: "Not in the word list" });
-    if (t.guesses.some((g) => g.word === word)) return this.sendSocketNotification("OS_WG_ERROR", { message: "Already tried that one" });
+    if (t.status !== "playing") return this.reply(screen, "OS_WG_STATE", this.view(s, p));
+    if (!/^[a-z]{5}$/.test(word)) return this.reply(screen, "OS_WG_ERROR", { message: "Not enough letters" });
+    if (!this.allowed.has(word) && word !== p.answer) return this.reply(screen, "OS_WG_ERROR", { message: "Not in the word list" });
+    if (t.guesses.some((g) => g.word === word)) return this.reply(screen, "OS_WG_ERROR", { message: "Already tried that one" });
     const pattern = this.score(word, p.answer);
     t.guesses.push({ word, pattern, at: new Date().toISOString() });
     if (pattern === "ggggg" || t.guesses.length >= MAX_GUESSES) {
@@ -178,4 +186,4 @@ module.exports = NodeHelper.create({
     this.writeState(s);
     this.sendSocketNotification("OS_WG_STATE", this.view(s, p));
   }
-});
+}));

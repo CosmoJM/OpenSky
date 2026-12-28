@@ -1,7 +1,8 @@
 - title: Getting started
   children:
     - { title: Welcome, url: / }
-    - { title: Install, url: /install.html }
+    - { title: Install on a Pi, url: /install.html }
+    - { title: Install with Docker, url: /docker.html }
 - title: Using OpenSky
   children:
     - { title: Settings, url: /configure.html }
