@@ -21,6 +21,9 @@ MagicMirror². This file is the entry point; read it first, then the docs it poi
   `docs/development/testing.md`) before restarting the real display.
 - **Prefer configuration over code edits** for a user's personal setup; if you add a provider, follow the provider
   pattern so it shows up in settings for everyone.
+- **A node helper never trusts settings a browser sends.** In Docker any tablet is a browser and can send anything.
+  Read the module's settings on the server with `lib/served-config.js` (`moduleConfig("MMM-OpenSky-…")`); a browser's
+  message only says "start" or carries what the person typed.
 - **Keep docs in step with code** — a feature isn't done until `docs/` and this file say how to use it.
 
 ## Where things are on an installed Pi

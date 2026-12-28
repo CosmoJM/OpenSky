@@ -3,7 +3,8 @@
  * Private calendar links (Google "secret address", iCloud sharing links, the local CalDAV feed) come from
  * secrets.json → calendar.sources.<name>, so they never appear in the config MagicMirror serves to the network.
  * Sources of type "local" are the on-device calendar (lib/local-calendar.js): no account, shown again on every change.
- *   OS_CAL_START {sources: [{name, type, url|null, fetchMinutes, country?, region?, calendarId?}], days} → OS_CAL_EVENTS {name, events} | OS_CAL_ERROR {name, message}
+ *   OS_CAL_START → OS_CAL_EVENTS {name, events} | OS_CAL_ERROR {name, message}, for the sources in the server's own
+ *   settings (never ones a browser sends: a tablet could otherwise make the server fetch any address)
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
@@ -14,6 +15,7 @@ const holidays = require(path.join(global.root_path, "modules", "opensky-lib", "
 const google = require(path.join(global.root_path, "modules", "opensky-lib", "google-calendar.js"));
 const outlook = require(path.join(global.root_path, "modules", "opensky-lib", "outlook-calendar.js"));
 const Log = require("logger");
+const { moduleConfig } = require(path.join(global.root_path, "modules", "opensky-lib", "served-config.js"));
 
 // MagicMirror's fetcher writes each calendar's link into the log ("Broadcasting 12 events from <url>"). A private link
 // IS the password to that calendar, so every log line and error message shows the calendar's name instead.
@@ -86,7 +88,9 @@ module.exports = NodeHelper.create({
       if (f) f.fetchCalendar();
       return;
     }
-    if (n !== "OS_CAL_START" || !p || !Array.isArray(p.sources)) return;
+    if (n !== "OS_CAL_START") return;
+    const c = moduleConfig("MMM-OpenSky-Calendars");
+    p = { sources: Array.isArray(c.sources) ? c.sources : [], days: Number(c.days) || 400 };
     for (const src of p.sources) {
       if (src.type === "local") { this.localNames.add(src.name); this.sendLocal(src.name); continue; }   // on this Pi
       if (src.type === "holidays") { this.startHolidays(src); continue; }                                // any country

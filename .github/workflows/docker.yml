@@ -1,5 +1,6 @@
 # OpenSky's Docker image: tested, then published to ghcr.io/cosmojm/opensky for PCs (amd64) and ARM (arm64).
 #   a release tag v1.2.3 → :1.2.3, :1.2 and :latest  (a pre-release such as v3.0.0-rc.1 gets only its own tag)
+#   a push to main → the tests only (amd64 and arm64)
 #   "Run workflow" by hand → :edge from main (for testers), or just the tests from another branch
 # The tests (tools/docker/test.sh) build the image, start it with an empty settings folder and use it from real
 # browsers (Safari's engine, Chrome, Firefox) as tablets, PCs and a phone. Nothing is published if they fail.
@@ -8,6 +9,8 @@ name: Docker image
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]   # (a change to the docs alone needs no Docker tests; tags always run)
   workflow_dispatch:
 
 permissions:
@@ -15,7 +18,7 @@ permissions:
 
 concurrency:
   group: docker-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}   # (a newer push to main replaces an older run)
 
 jobs:
   test:
@@ -58,9 +61,30 @@ jobs:
             tools/out/docker-layout/shots/
             tools/out/docker-layout/findings.json
 
+  # The ARM image (Raspberry Pi, Apple-silicon Macs, ARM NAS boxes) built and used on a real ARM machine
+  test-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test tools (Playwright client)
+        run: cd tools && npm ci --no-audit --no-fund
+      - name: The image, a container and real browsers (arm64)
+        env:
+          DOCKER_CMD: docker
+        run: bash tools/docker/test.sh
+      - name: The hard cases (arm64)
+        env:
+          DOCKER_CMD: docker
+          OPENSKY_SKIP_BUILD: "1"
+        run: bash tools/docker/edge.sh
+
   publish:
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    needs: [test, test-arm64]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:

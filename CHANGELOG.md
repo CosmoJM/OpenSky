@@ -1,12 +1,28 @@
 # Changelog
 
+## Unreleased (3.0.2)
+- **Security (Docker):** the server no longer takes settings from a tablet. Where photos come from (and so where the
+  Immich key goes), calendar links, web-page addresses, lists, event editing, Food, the word game and chores are read
+  from the server's own settings; a browser's message only says "start". (On a Pi the only browser is the Pi's own
+  screen, so this mattered in Docker, where any tablet is a browser.)
+- **Security (Docker):** OpenSky only answers to names nobody outside the home can own: an address, a one-word name
+  (`nas`), a home name (`.local`, `.lan`, `.home`, `.internal`, `.home.arpa`, `.ts.net`) or one listed in
+  `OPENSKY_PUBLIC_URL`. This stops a web page from reaching OpenSky through a name of its own (DNS rebinding) while it
+  has no passcode yet or the family turned it off. Behind a reverse proxy, add the proxy's address to
+  `OPENSKY_PUBLIC_URL`; `docker logs opensky` names any address that was turned away.
+- **Passcode tries:** behind a reverse proxy, one person's wrong tries no longer lock out every new tablet; wrong tries
+  from all devices together are limited to 30 a minute and 200 a day (signed-in tablets never wait).
+- The calendar service's "development server" notice is gone from `docker logs`.
+- Docker tests run on every change to `main`, and the ARM image is tested on an ARM machine before it's published.
+- Docs: what reaches a tablet (a web page's address, after its PIN) and that the Music page is for a Pi.
+
 ## 3.0.1 — 2026-12-28
 - The Docker image is published (`ghcr.io/cosmojm/opensky:3.0.1`, `:3.0` and `:latest`). The docs and README cover Docker throughout, with fresh screenshots and an iPad held both ways.
 
 ## 3.0.0 — 2026-12-28
 - **OpenSky in Docker.** Run OpenSky on a NAS, home server or PC and open it on any number of tablets and computers:
-  iPads (Safari), Android and Fire tablets, Chrome / Edge / Firefox / Safari on PCs. Every feature, with its own
-  installer: `docker compose up -d`, then open `http://<that computer>:8080`. Guide: docs/docker.md. One image for
+  iPads (Safari), Android and Fire tablets, Chrome / Edge / Firefox / Safari on PCs. Every feature except the
+  Music page (it makes a Pi itself the speaker), with its own installer: `docker compose up -d`, then open `http://<that computer>:8080`. Guide: docs/docker.md. One image for
   PCs (amd64) and ARM (arm64): `ghcr.io/cosmojm/opensky`.
   - **A family passcode,** asked once on each tablet; change it, turn it off or sign the other screens out in Settings
     (or `docker exec -it opensky opensky passcode`). The first visit asks for your family name, your town and the passcode.

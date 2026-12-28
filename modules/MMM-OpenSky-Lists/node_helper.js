@@ -1,5 +1,6 @@
 /* MMM-OpenSky-Lists node helper — reads and changes the lists through lib/lists.js (providers + tokens stay here).
- *   OS_LISTS_INIT {lists, refreshMinutes}   → starts refreshing; answers OS_LISTS {lists: [{id, title, color, items, error?}]}
+ *   OS_LISTS_INIT                            → starts refreshing the lists in the server's own settings (not a browser's);
+ *                                              answers OS_LISTS {lists: [{id, title, color, items, error?}]}
  *   OS_LISTS_REFRESH                         → fetch again now (throttled)
  *   OS_LIST_OP {id, op: add|check|edit|remove, listId, item?, text?} → OS_LIST_RESULT {id, ok, error} (to that screen), then OS_LISTS (all)
  */
@@ -7,6 +8,7 @@ const NodeHelper = require("node_helper");
 const path = require("path");
 const lists = require(path.join(global.root_path, "modules", "opensky-lib", "lists.js"));
 const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
+const { moduleConfig } = require(path.join(global.root_path, "modules", "opensky-lib", "served-config.js"));
 
 module.exports = NodeHelper.create(withScreens({
   start() {
@@ -17,9 +19,10 @@ module.exports = NodeHelper.create(withScreens({
 
   socketNotificationReceived(n, p, screen) {
     if (n === "OS_LISTS_INIT") {
-      this.lists = (p && Array.isArray(p.lists)) ? p.lists : [];
+      const c = moduleConfig("MMM-OpenSky-Lists");
+      this.lists = Array.isArray(c.lists) ? c.lists : [];
       clearInterval(this.timer);
-      const minutes = Math.max(1, Number(p && p.refreshMinutes) || 2);
+      const minutes = Math.max(1, Number(c.refreshMinutes) || 2);
       this.timer = setInterval(() => this.refresh(), minutes * 60 * 1000);
       if (this.last.size) this.broadcast();   // another screen (or a reload): show what we have at once
       this.refresh();

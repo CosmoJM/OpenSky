@@ -31,9 +31,9 @@ fs.writeFileSync(path.join(OUT, "chores.test.json"), JSON.stringify({ version: 1
   { id: "d-laund-0001", name: "Fold laundry", who: "", icon: "laundry", days: [], weekly: true, time: "", stars: 3 }
 ], done: { [ymd(new Date())]: { "d-bed-00001": { by: "Leo", stars: 1, at: new Date().toISOString() }, "d-dish-0001": { by: "Sofia", stars: 1, at: new Date().toISOString() } } },
 rewards: { Leo: { goal: 20, text: "Pizza night" }, Sofia: { goal: 15, text: "Movie pick" } } }));
-const saved = [["m1", "Tacos", ["Tortillas", "Ground beef", "Cheddar", "Salsa", "Lettuce"]], ["m2", "Spaghetti & meatballs", ["Spaghetti", "Meatballs", "Marinara"]],
-  ["m3", "Sheet-pan chicken", ["Chicken thighs", "Potatoes", "Broccoli"]], ["m4", "Homemade pizza", ["Pizza dough", "Mozzarella", "Tomato sauce", "Pepperoni"]],
-  ["m5", "Salmon & rice", ["Salmon", "Rice", "Green beans"]], ["m6", "Breakfast for dinner", ["Eggs", "Pancake mix", "Bacon"]], ["m7", "Chili", ["Beans", "Ground turkey", "Tomatoes"]]];
+const saved = [["meal-1", "Tacos", ["Tortillas", "Ground beef", "Cheddar", "Salsa", "Lettuce"]], ["meal-2", "Spaghetti & meatballs", ["Spaghetti", "Meatballs", "Marinara"]],
+  ["meal-3", "Sheet-pan chicken", ["Chicken thighs", "Potatoes", "Broccoli"]], ["meal-4", "Homemade pizza", ["Pizza dough", "Mozzarella", "Tomato sauce", "Pepperoni"]],
+  ["meal-5", "Salmon & rice", ["Salmon", "Rice", "Green beans"]], ["meal-6", "Breakfast for dinner", ["Eggs", "Pancake mix", "Bacon"]], ["meal-7", "Chili", ["Beans", "Ground turkey", "Tomatoes"]]];
 const plan = {};
 for (let i = -today; i < 7 - today; i++) plan[ymd(at(i, 12))] = { dinner: { name: saved[(i + today) % 7][1], mealId: saved[(i + today) % 7][0] } };
 plan[ymd(at(0, 12))].lunch = { name: "Turkey sandwiches" };

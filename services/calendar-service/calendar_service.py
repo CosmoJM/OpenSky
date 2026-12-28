@@ -325,5 +325,11 @@ if __name__ == "__main__":
         sys.exit(1)
     finally:
         probe.close()
+    # It only listens inside this computer (127.0.0.1), for OpenSky itself: Flask's own server is right for that, so its
+    # "development server" banner and per-request lines stay out of the logs (where people would worry about them).
+    import logging
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    import flask.cli
+    flask.cli.show_server_banner = lambda *a, **k: None
     app.run(host="127.0.0.1", port=PORT, debug=False, threaded=True)
     sys.exit(0)

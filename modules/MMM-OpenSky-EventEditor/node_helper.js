@@ -10,10 +10,16 @@ const local = require(path.join(global.root_path, "modules", "opensky-lib", "loc
 const google = require(path.join(global.root_path, "modules", "opensky-lib", "google-calendar.js"));
 const outlook = require(path.join(global.root_path, "modules", "opensky-lib", "outlook-calendar.js"));
 const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
+const { moduleConfig } = require(path.join(global.root_path, "modules", "opensky-lib", "served-config.js"));
 
 module.exports = NodeHelper.create(withScreens({
   socketNotificationReceived(n, p, screen) {
-    if (n === "OS_EV_INIT") { this.editable = (p && p.editable) || []; this.servicePort = (p && p.servicePort) || 5747; return; }
+    // which calendars can be changed, and the calendar service's port: the server's own settings, not the browser's
+    if (n === "OS_EV_INIT" || (n === "OS_EV" && !this.editable)) {
+      const c = moduleConfig("MMM-OpenSky-EventEditor");
+      this.editable = Array.isArray(c.editable) ? c.editable : [];
+      this.servicePort = Number(c.servicePort) || 5747;
+    }
     if (n !== "OS_EV" || !p || !p.id) return;
     this.handle(p).then(
       () => this.reply(screen, "OS_EV_RESULT", { id: p.id, ok: true }),

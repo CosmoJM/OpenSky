@@ -184,7 +184,7 @@ To stay on one version, use a version tag instead of `latest`, such as `ghcr.io/
 | `PUID` / `PGID` | The user and group OpenSky runs as, so the files in `opensky-data` are yours. Default 1000 / 1000. |
 | `TZ` | The time zone, such as `America/Chicago`. Usually not needed: the town you pick sets it. |
 | `OPENSKY_PASSCODE` | The family passcode, set here instead of on the first visit. `off` = no passcode. Screens can't change it then. |
-| `OPENSKY_PUBLIC_URL` | The address phones use for phone setup, if it isn't the one your tablets use (for example behind a reverse proxy). Several can be given, separated by commas. |
+| `OPENSKY_PUBLIC_URL` | Any name you open OpenSky by other than an address (`192.168.1.20`), a one-word name (`nas`) or a home name (`nas.local`, `.lan`, `.home`, `.internal`, `.home.arpa`, Tailscale's `.ts.net`), such as a reverse proxy's `https://opensky.example.com`. Phone setup uses it too. Several can be given, separated by commas. |
 
 Another port? Change the left number in `ports`, such as `"9000:8080"`, then open `http://<address>:9000`.
 
@@ -201,7 +201,9 @@ A read-only container (`read_only: true`) works if `/tmp` is a tmpfs:
 
 ## Behind a reverse proxy (HTTPS)
 OpenSky works behind Nginx Proxy Manager, Traefik, Caddy and others. Point the proxy at port 8080 and turn on
-**WebSocket support**. The proxy should pass `X-Forwarded-Proto` (most do): OpenSky then marks its cookies "secure".
+**WebSocket support**, and add the proxy's address to the container as `OPENSKY_PUBLIC_URL` (such as
+`https://opensky.example.com`): OpenSky only answers to names it knows, so a web page can't reach it through a name of
+its own. The proxy should pass `X-Forwarded-Proto` (most do): OpenSky then marks its cookies "secure".
 If you use your proxy's own login, you can set `OPENSKY_PASSCODE: "off"`.
 
 Opened with `https://`, OpenSky can also keep tablets awake on its own (browsers allow that only on secure pages).
@@ -226,7 +228,7 @@ Inside the container (`docker exec -it opensky opensky <command>`):
   Enable JavaScript Interface), OpenSky sets the tablet's real backlight instead, and turns it right down while the
   screen sleeps. The **Music** page (it
   makes a Pi an AirPlay and Spotify speaker) is part of the Pi version only.
-- **Privacy:** your passwords and keys stay in `secrets.json` on the computer running OpenSky. Tablets never get them.
+- **Privacy:** your passwords and keys stay in `secrets.json` on the computer running OpenSky, and tablets never get them. The one exception is a web page whose address you keep in `secrets.json`: a tablet has to open that address, so it gets it (after the page's PIN, if it has one).
 - **Each tablet shows times by its own clock.** Make sure its time zone is right (Settings → System says when it
   isn't the family's).
 - **Cookies:** a tablet is remembered by a cookie. In Private Browsing, or with cookies blocked, it asks for the

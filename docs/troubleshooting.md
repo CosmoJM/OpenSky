@@ -100,6 +100,9 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 ## Docker
 - **The page doesn't open:** check the container runs (`docker ps` shows `opensky` as `healthy`) and that you use the
   computer's address and the left-hand port from the compose file. `docker logs opensky` says what's wrong.
+- **"OpenSky doesn't answer to this name":** you opened it by a name it doesn't know, such as a reverse proxy's
+  `opensky.example.com`. Add that address to the container as `OPENSKY_PUBLIC_URL` (`docker logs opensky` shows the
+  name), or open OpenSky by the computer's address. (This keeps web pages from reaching OpenSky through a name of their own.)
 - **"Can't write to /config":** the settings folder belongs to someone else. Set `PUID` / `PGID` to its owner (the
   `id` command shows yours), or give it to that user: `sudo chown -R 1000:1000 opensky-data`.
 - **Forgot the family passcode:** `docker exec -it opensky opensky passcode set` (or `… passcode off`).

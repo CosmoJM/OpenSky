@@ -13,6 +13,7 @@ const NodeHelper = require("node_helper");
 const fs = require("fs");
 const path = require("path");
 const { withScreens } = require(path.join(__dirname, "..", "..", "lib", "screens.js"));   // (the module folder is linked in; Node resolves the real one)
+const { moduleConfig } = require(path.join(__dirname, "..", "..", "lib", "served-config.js"));
 
 const WORDS = path.join(__dirname, "words");
 const SETTINGS_DIR = path.dirname(process.env.OPENSKY_SETTINGS || path.join(global.root_path || process.cwd(), "config", "opensky.json"));
@@ -147,6 +148,7 @@ module.exports = NodeHelper.create(withScreens({
 
   async handle(n, payload, screen) {
     if (n === "OS_WG_INIT") {
+      payload = moduleConfig("MMM-OpenSky-WordGame");   // the server's own settings: one tablet can't change everyone's game
       if (payload && (payload.source === "nyt" || payload.source === "opensky") && payload.source !== this.source) { this.source = payload.source; this.cached = null; }
       ((payload && payload.extraWords) || []).map((w) => String(w).trim().toLowerCase()).filter((w) => /^[a-z]{5}$/.test(w)).forEach((w) => this.allowed.add(w));
     }

@@ -12,6 +12,7 @@ const NodeHelper = require("node_helper");
 const path = require("path");
 const chores = require(path.join(global.root_path, "modules", "opensky-lib", "chores.js"));
 const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
+const { moduleConfig } = require(path.join(global.root_path, "modules", "opensky-lib", "served-config.js"));
 
 module.exports = NodeHelper.create(withScreens({
   start() {
@@ -54,7 +55,8 @@ module.exports = NodeHelper.create(withScreens({
     p = p || {};
     try {
       if (n === "OS_CH_INIT") {
-        this.cfg = { people: Array.isArray(p.people) ? p.people : [], firstDay: p.firstDay === 1 ? 1 : 0 };
+        const c = moduleConfig("MMM-OpenSky-Chores");   // the server's own settings, not the browser's
+        this.cfg = { people: Array.isArray(c.people) ? c.people : [], firstDay: c.firstDayOfWeek === 1 ? 1 : 0 };
         this.today();
         return;
       }

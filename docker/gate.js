@@ -22,6 +22,25 @@ const I18N_ROWS = require(path.join(REPO, "lib", "i18n", "table.js"));
 const UI = path.join(__dirname, "gate-ui");
 // addresses people use for OpenSky behind a reverse proxy (OPENSKY_PUBLIC_URL, as phone setup uses them)
 const PUBLIC_HOSTS = String(process.env.OPENSKY_PUBLIC_URL || "").split(",").map((u) => { try { return new URL(u.trim()).host; } catch (e) { return ""; } }).filter(Boolean);
+const PUBLIC_NAMES = PUBLIC_HOSTS.map((h) => h.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase());
+
+/* ---------- the name OpenSky was reached by (DNS rebinding) ----------
+ * A web page can point a name of its own at this computer's address and then talk to OpenSky as "its own" site. That
+ * matters while OpenSky has no passcode yet (the welcome) or when the family turned it off. So the gate only answers
+ * to names nobody outside the home can own: an address (192.168.1.20, [fd00::5]), localhost, a one-word name (nas),
+ * a home name (.local, .lan, .home, .internal, .home.arpa, .localdomain, Tailscale's .ts.net), and the addresses in
+ * OPENSKY_PUBLIC_URL (a reverse proxy's name, say). */
+const HOME_SUFFIXES = [".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain", ".localhost", ".ts.net"];
+function hostAllowed(hostHeader) {
+  const raw = String(hostHeader || "").trim().toLowerCase();
+  if (!raw) return false;
+  const name = raw.startsWith("[") ? raw.slice(1, raw.indexOf("]")) : raw.replace(/:\d+$/, "");
+  if (!name) return false;
+  if (net.isIP(name)) return true;
+  if (name === "localhost" || !name.includes(".")) return /^[a-z0-9-]+$/.test(name);
+  if (PUBLIC_NAMES.includes(name)) return true;
+  return HOME_SUFFIXES.some((s) => name.endsWith(s)) && /^[a-z0-9.-]+$/.test(name);
+}
 const LANGS = ["en", "es", "fr", "de", "pt"];
 const HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization"];
 const STATIC = {
@@ -44,12 +63,17 @@ function words(lang) {
 /* ---------- tries: a wrong passcode slows that device down (and everyone, if many devices are guessing) ---------- */
 // Checking a passcode is slow on purpose (scrypt): one at a time per device and a few at once in all, so a flood of
 // guesses can't keep the gate busy for everyone else.
+// Wrong tries in all, from every device: 30 a minute and 200 a day. A device that is already signed in never waits, so
+// even a long wait only slows down someone guessing (4 digits would take weeks), not the family's tablets.
+const PER_MINUTE = 30, PER_DAY = 200;
 class Tries {
-  constructor() { this.by = new Map(); this.recent = []; this.busy = new Map(); this.checking = 0; }
+  constructor() { this.by = new Map(); this.recent = []; this.day = []; this.busy = new Map(); this.checking = 0; }
   wait(key) {
     const now = Date.now();
     this.recent = this.recent.filter((t) => now - t < 60000);
-    const globalWait = this.recent.length >= 30 ? 60 : 0;
+    this.day = this.day.filter((t) => now - t < 86400000);
+    const globalWait = Math.max(this.recent.length >= PER_MINUTE ? 60 : 0,
+      this.day.length >= PER_DAY ? Math.ceil((this.day[this.day.length - PER_DAY] + 86400000 - now) / 1000) : 0);
     const e = this.by.get(key);
     const busy = this.busy.get(key) || this.checking >= 4 ? 2 : 0;
     return Math.max(globalWait, busy, e && e.until > now ? Math.ceil((e.until - now) / 1000) : 0);
@@ -59,6 +83,8 @@ class Tries {
   fail(key) {
     const now = Date.now();
     this.recent.push(now);
+    this.day.push(now);
+    if (this.day.length > PER_DAY * 2) this.day.splice(0, this.day.length - PER_DAY * 2);
     const e = this.by.get(key) || { fails: 0, until: 0 };
     e.fails++;
     // 5 free tries, then 30 s, doubling up to 15 minutes
@@ -87,7 +113,13 @@ function create({ data, port, mmPort, setupPort, settingsFile, restart }) {
   };
   const familyName = () => { const s = settings(); return (s && s.family && s.family.name) || ""; };
   const secure = (req) => String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
-  const clientKey = (req) => req.socket.remoteAddress || "?";
+  // Which device is trying: its address, and behind a reverse proxy (every visitor comes from the proxy's address) the
+  // address the proxy says it came from too, so one person's wrong tries don't lock out every new tablet. (A device can
+  // make that up; the limits for all devices together above still hold.)
+  const clientKey = (req) => {
+    const fwd = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean).pop() || "";
+    return `${req.socket.remoteAddress || "?"}|${fwd.slice(0, 64)}`;
+  };
   const screenOf = (req) => access.fresh().read(parseCookies(req.headers.cookie)[COOKIE]);
   // A page from another site must not use OpenSky through a family member's browser (cross-site WebSocket hijacking):
   // the live connection and its fallback only from OpenSky's own pages. Browsers always send Origin for these.
@@ -237,6 +269,14 @@ ${has ? "" : `
     const cur = screenOf(req);
     const c = access.cookieFor(cur.id);
     return { "Set-Cookie": cookieHeader(c.value, { secure: secure(req) }), ...extra };
+  }
+
+  // reached by a name OpenSky doesn't know (see hostAllowed): say how to fix it, once per name in the log
+  const told = new Set();
+  function wrongName(req, res) {
+    const name = String(req.headers.host || "").replace(/[^\w.:\[\]-]/g, "").slice(0, 100);
+    if (!told.has(name) && told.size < 50) { told.add(name); console.log(`[OpenSky] gate: a visit by the name "${name}" was refused. If that's how your family opens OpenSky (a reverse proxy, say), add it to OPENSKY_PUBLIC_URL, e.g. https://${name.replace(/:\d+$/, "")}`); }
+    return send(res, 421, `OpenSky doesn't answer to this name. Open it by the computer's address (like http://192.168.1.20:8080), or add this name to OPENSKY_PUBLIC_URL in the container's settings (see docker logs opensky).`, "text/plain; charset=utf-8");
   }
 
   /* ---------- the gate's own routes ---------- */
@@ -455,6 +495,7 @@ ${has ? "" : `
   const server = http.createServer(async (req, res) => {
     let url;
     try { url = new URL(req.url, "http://gate"); } catch (e) { return send(res, 400, "Bad request", "text/plain"); }
+    if (!hostAllowed(req.headers.host)) return wrongName(req, res);
     try {
       access.fresh();   // Settings (in MagicMirror's process) may have changed the passcode: a quick look at the file's time
       if (url.pathname.startsWith("/opensky-gate/")) return await own(req, res, url);
@@ -504,6 +545,7 @@ ${has ? "" : `
     socket.on("error", () => socket.destroy());
     const deny = (code, text) => { socket.end(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
     let url; try { url = new URL(req.url, "http://gate"); } catch (e) { return deny(400, "Bad Request"); }
+    if (!hostAllowed(req.headers.host)) return deny(421, "Misdirected Request");
     if (url.pathname.startsWith("/setup/") || url.pathname.startsWith("/opensky-gate/")) return deny(404, "Not Found");
     access.fresh();
     if (foreignOrigin(req)) return deny(403, "Forbidden");
@@ -550,4 +592,4 @@ ${has ? "" : `
   };
 }
 
-module.exports = { create, Tries };
+module.exports = { create, Tries, hostAllowed };

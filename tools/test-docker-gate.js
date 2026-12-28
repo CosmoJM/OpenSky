@@ -270,11 +270,11 @@ function upgrade(port, cookie, origin) {
     "an id that's too long": `opensky_screen=${"a".repeat(40)}.${cgen}.${csig}`,
     "nothing after the =": "opensky_screen=",
     "junk": "opensky_screen=%00%0d%0a<script>",
-    "a good cookie followed by a bad one": `${c4}; opensky_screen=${cid}.${cgen}.${"B".repeat(32)}`
+    "a bad cookie followed by a good one (the first counts)": `opensky_screen=${cid}.${cgen}.${"B".repeat(32)}; ${c4}`
   };
   const cookieRes = {};
   for (const [k, v] of Object.entries(cookieCases)) cookieRes[k] = (await G({ path: "/config", headers: { Cookie: v } })).status;
-  ok("E12 tampered cookies are refused (older generation, swapped id, long id, empty, junk, a second bad one)", Object.values(cookieRes).every((x) => x === 401), cookieRes);
+  ok("E12 tampered cookies are refused (older generation, swapped id, long id, empty, junk, a bad one first)", Object.values(cookieRes).every((x) => x === 401), cookieRes);
   r = await G({ path: "/config", headers: { Cookie: `a=1; ${"x".repeat(3000)}=2; ${c4}; b=3` } });
   ok("E13 the cookie among many other (long) cookies still works", r.status === 200, r.status);
   r = await G({ path: "/config", headers: { Cookie: "x=" + "y".repeat(20000) } });
@@ -297,7 +297,7 @@ function upgrade(port, cookie, origin) {
     const s = net.connect(gatePort, "127.0.0.1", () => s.write("GET http://evil.example/config HTTP/1.1\r\nHost: evil.example\r\n\r\n"));
     let got = ""; s.on("data", (d) => { got += d; }); s.on("end", () => resolve(got.split("\r\n")[0])); setTimeout(() => { s.destroy(); resolve(got.split("\r\n")[0]); }, 2000);
   });
-  ok("E17 an absolute address in the request line doesn't skip the passcode", /401/.test(r), r);
+  ok("E17 an absolute address in the request line (another site's name) doesn't skip the passcode", /401|421/.test(r), r);
   r = await new Promise((resolve) => {
     const s = net.connect(gatePort, "127.0.0.1", () => s.write("GET /%%%zz HTTP/1.1\r\nHost: x\r\nAccept: text/html\r\n\r\n"));
     let got = ""; s.on("data", (d) => { got += d; }); setTimeout(() => { s.destroy(); resolve(got.split("\r\n")[0]); }, 800);
@@ -353,6 +353,48 @@ function upgrade(port, cookie, origin) {
   await Promise.race([keep2.closed, new Promise((x) => setTimeout(x, 7000))]);
   ok("E25 a sign-out made outside the gate (the opensky command) also ends live connections, within 6 s", keep2.closedAt > 0 && keep2.closedAt - t2 < 6500, keep2.closedAt ? `${keep2.closedAt - t2} ms` : "still open");
   ok("E26 nothing left behind", gate.liveCount() === 0, gate.liveCount());
+
+  // DNS rebinding: OpenSky only answers to names nobody outside the home can own (docker/gate.js hostAllowed)
+  const { hostAllowed, Tries: T2 } = require("../docker/gate.js");
+  const good = ["192.168.1.20:8080", "[fd00::5]:8080", "localhost:8080", "nas:8080", "nas.local", "pi.lan:8080", "x.tail1.ts.net", "a.home.arpa"];
+  const bad = ["rebind.attacker.test", "evil.com:8080", "nas.local.evil.com", "", "a b"];
+  ok("H1 the names OpenSky answers to: addresses, one-word and home names; not other sites' names", good.every(hostAllowed) && !bad.some(hostAllowed), [good.filter((h) => !hostAllowed(h)), bad.filter(hostAllowed)]);
+  r = await G({ path: "/", headers: { ...NAV, Host: "rebind.attacker.test", Cookie: c4b } });
+  ok("H2 a page asked for by another name is refused (421), even with a cookie", r.status === 421 && /OPENSKY_PUBLIC_URL/.test(r.text), r.status);
+  const wsByName = await new Promise((resolve) => {
+    const sk = net.connect(gatePort, "127.0.0.1", () => sk.write("GET /socket.io/?EIO=4&transport=websocket HTTP/1.1\r\nHost: rebind.attacker.test:8080\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"));
+    let got = ""; sk.on("data", (d) => { got += d; if (/\r\n\r\n/.test(got)) { sk.destroy(); resolve(got.split("\r\n")[0]); } }); sk.on("error", () => resolve("error"));
+    setTimeout(() => { sk.destroy(); resolve(got || "timeout"); }, 3000);
+  });
+  ok("H3 … and so is the live connection", /^HTTP\/1.1 421/.test(wsByName), wsByName);
+  {
+    const D3 = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-gate3-")), p3 = await freePort();
+    const g3 = require("../docker/gate.js").create({ data: D3, port: p3, mmPort, setupPort, settingsFile: path.join(D3, "opensky.json"), restart: () => {} });
+    await new Promise((x) => g3.listen(x));
+    const w = await request(p3, { method: "POST", path: "/opensky-gate/welcome", headers: { ...POSTH, Host: "rebind.attacker.test" }, body: { family: "x", passcode: "1234", passcode2: "1234" } });
+    ok("H4 before the welcome, a page from another site can't claim OpenSky by a name of its own", w.status === 421 && new Access(D3).fresh().needsChoice(), w.status);
+    const w2 = await request(p3, { method: "POST", path: "/opensky-gate/welcome", headers: { ...POSTH, Host: "nas.local" }, body: { family: "x", passcode: "4321", passcode2: "4321" } });
+    ok("H5 … by a home name it works", w2.status === 200, w2.status);
+    // behind a reverse proxy every visitor comes from one address: one person's wrong tries don't lock out the others
+    for (let i = 0; i < 6; i++) await request(p3, { method: "POST", path: "/opensky-gate/login", headers: { ...POSTH, Host: "nas.local", "X-Forwarded-For": "10.0.0.7" }, body: { passcode: "nope" + i } });
+    const other = await request(p3, { method: "POST", path: "/opensky-gate/login", headers: { ...POSTH, Host: "nas.local", "X-Forwarded-For": "10.0.0.8" }, body: { passcode: "4321" } });
+    const same = await request(p3, { method: "POST", path: "/opensky-gate/login", headers: { ...POSTH, Host: "nas.local", "X-Forwarded-For": "10.0.0.7" }, body: { passcode: "4321" } });
+    ok("H6 behind a proxy: the device that guessed waits, another device signs in", other.status === 200 && same.status === 429, [other.status, same.status]);
+    g3.server.close(); g3.server.closeAllConnections(); g3.close();
+    fs.rmSync(D3, { recursive: true, force: true });
+  }
+  {
+    const t3 = new T2();
+    const realNow = Date.now;
+    let fake = realNow();
+    Date.now = () => fake;
+    for (let i = 0; i < 200; i++) { t3.fail(`dev${i}`); fake += 61000 / 25; }   // 200 wrong tries in ~8 hours, from 200 "devices"
+    const waitAll = t3.wait("new-device");
+    Date.now = realNow;
+    ok("H7 200 wrong tries a day from any number of devices: new sign-ins wait hours (4 digits would take weeks)", waitAll > 3600, waitAll);
+  }
+  const { parseCookies } = require("../lib/access.js");
+  ok("H8 two cookies with one name: the first counts (as lib/screens.js reads it)", parseCookies("opensky_screen=first; opensky_screen=second").opensky_screen === "first");
 
   // a second, fresh OpenSky: five tablets send the welcome at the same moment
   const DATA2 = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-gate2-"));

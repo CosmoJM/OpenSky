@@ -11,6 +11,7 @@ const path = require("path");
 const food = require(path.join(global.root_path, "modules", "opensky-lib", "food.js"));
 const { secret } = require(path.join(global.root_path, "modules", "opensky-lib", "secrets.js"));
 const { withScreens } = require(path.join(global.root_path, "modules", "opensky-lib", "screens.js"));
+const { moduleConfig } = require(path.join(global.root_path, "modules", "opensky-lib", "served-config.js"));
 
 module.exports = NodeHelper.create(withScreens({
   start() { this.opts = null; this.loading = false; this.retries = 0; this.retryTimer = null; },
@@ -45,7 +46,8 @@ module.exports = NodeHelper.create(withScreens({
   socketNotificationReceived(n, p, screen) {
     p = p || {};
     if (n === "OS_FD_INIT") {
-      this.opts = { provider: p.provider === "google" ? "google" : "osm", lat: p.lat, lon: p.lon, radiusKm: p.radiusKm };
+      const c = moduleConfig("MMM-OpenSky-Food");   // the server's own settings (a browser's could move the family's home)
+      this.opts = { provider: c.provider === "google" ? "google" : "osm", lat: c.lat, lon: c.lon, radiusKm: c.radiusKm };
       this.load(false);
       if (!this.daily) this.daily = setInterval(() => this.load(false), 24 * 3600 * 1000);   // (refetches only when 30 days old)
       return;

@@ -1,5 +1,6 @@
 /* MMM-OpenSky-Home node helper: the photo card.
- * - PHOTO_INIT {provider, folder, usb, url} → sets up the photo source (folder/USB by default, or Immich)
+ * - PHOTO_INIT → sets up the photo source (folder/USB by default, or Immich) from the server's own settings: never from
+ *   what the browser sends (a tablet could otherwise point it at its own address and receive the Immich key)
  * - PHOTO_NEXT → PHOTO {photos: [{id, date, place, portrait}]} | PHOTO_ERROR {message} — to the screen that asked
  *   (lib/screens.js: each tablet has its own slideshow; they share the source, so they don't show the same photos)
  * - GET /opensky-photo/<id> → the image (ids are opaque; file paths and Immich keys never reach the screen)
@@ -11,6 +12,7 @@ const { createPhotoSource } = lib("photos.js");
 const { secret } = lib("secrets.js");
 const { withScreens } = lib("screens.js");
 const { DOCKER } = lib("runtime.js");
+const { moduleConfig } = lib("served-config.js");
 
 module.exports = NodeHelper.create(withScreens({
   start() {
@@ -41,9 +43,11 @@ module.exports = NodeHelper.create(withScreens({
   async socketNotificationReceived(n, p, screen) {
     if (n === "PHOTO_INIT") {
       // every screen sends this when it starts: the source is made once (it remembers what was shown lately)
-      const key = JSON.stringify(p || {});
+      const c = moduleConfig("MMM-OpenSky-Home").photos || {};
+      const settings = { provider: c.provider, folder: c.folder, usb: c.usb, url: c.url };
+      const key = JSON.stringify(settings);
       if (key !== this.sourceKey || !this.source) {
-        this.settings = p || {};
+        this.settings = settings;
         this.sourceKey = key;
         this.source = createPhotoSource(this.settings, secret);
       }
