@@ -81,12 +81,16 @@ Module.register("MMM-OpenSky-Setup", {
       return;
     }
     const info = this.info;
+    // Docker: the address phones use is the one this screen was opened with. Opened as localhost (on the computer that
+    // runs OpenSky) there's none a phone could reach (OPENSKY_PUBLIC_URL can give one): say what to open instead.
+    const url = info && Array.isArray(info.urls) ? info.urls[0] : null;
+    const tail = `${location.port ? ":" + location.port : ""}/setup/`;
     h.innerHTML = `
       <div class="osu-overlay">
         <div class="osu-card osu-pair">
           <button class="osu-x" aria-label="Close">×</button>
           <div class="osu-left">
-            <div class="osu-qr">${info ? this.qr(info.urls[0]) : `<div class="osu-qr-wait">…</div>`}</div>
+            <div class="osu-qr">${url ? this.qr(url) : `<div class="osu-qr-wait">${info ? this.phoneIcon : "…"}</div>`}</div>
             <div class="osu-scan">Scan with your phone's camera</div>
           </div>
           <div class="osu-right">
@@ -106,7 +110,11 @@ Module.register("MMM-OpenSky-Setup", {
           </div>
         </div>
       </div>`;
-    if (info) h.querySelector(".osu-url").textContent = info.urls[0].replace(/^http:\/\//, "");
+    if (url) h.querySelector(".osu-url").textContent = url.replace(/^http:\/\//, "");
+    else if (info) {
+      h.querySelector(".osu-url").textContent = `this computer's network address + ${tail}`;
+      h.querySelector(".osu-scan").textContent = `A phone can't open “localhost”. Open OpenSky by this computer's network address (like 192.168.1.20${tail.replace(/\/setup\/$/, "")}) to get a code to scan.`;
+    }
     h.querySelector(".osu-x").onclick = () => this.close(true);
     h.querySelector(".osu-close").onclick = () => this.close(true);
     h.querySelector(".osu-newcode").onclick = () => this.sendSocketNotification("OS_SETUP_NEWCODE");

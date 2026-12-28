@@ -20,7 +20,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,6 +42,11 @@ jobs:
           DOCKER_CMD: docker
           OPENSKY_SKIP_BUILD: "1"
         run: bash tools/docker/edge.sh
+      - name: The layout sweep (every page on 21 tablet and computer sizes, both ways round, German, phones)
+        env:
+          DOCKER_CMD: docker
+          OPENSKY_SKIP_BUILD: "1"
+        run: bash tools/docker/layout.sh
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -50,6 +55,8 @@ jobs:
           path: |
             tools/out/docker/
             tools/out/docker-edge/
+            tools/out/docker-layout/shots/
+            tools/out/docker-layout/findings.json
 
   publish:
     needs: test

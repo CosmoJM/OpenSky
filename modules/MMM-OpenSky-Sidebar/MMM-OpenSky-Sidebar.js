@@ -48,7 +48,16 @@ Module.register("MMM-OpenSky-Sidebar", {
     document.documentElement.style.setProperty("--os-side-width", `${this.config.ui.width}px`);
     this.applyAccent(this.config.accent);
     this.applyScale();
-    window.addEventListener("resize", () => { this.applyScale(); clearTimeout(this.fitTimer); this.fitTimer = setTimeout(() => this.fitLabels && this.fitLabels(), 300); });
+    // turning a tablet round: Safari on iPad reports the new size a moment after "resize", so look again shortly after
+    const turned = () => { this.applyScale(); clearTimeout(this.turnTimer); clearTimeout(this.fitTimer);
+      this.turnTimer = setTimeout(() => this.applyScale(), 250); this.fitTimer = setTimeout(() => { this.applyScale(); if (this.fitLabels) this.fitLabels(); }, 700); };
+    window.addEventListener("resize", turned);
+    window.addEventListener("orientationchange", turned);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", turned);
+    if (window.matchMedia) { const mq = window.matchMedia("(orientation: portrait)"); if (mq.addEventListener) mq.addEventListener("change", turned); }
+    // and a quiet look once a second, in case a browser told nobody (cheap: two numbers compared)
+    this.lastSize = `${window.innerWidth}x${window.innerHeight}`;
+    setInterval(() => { const n = `${window.innerWidth}x${window.innerHeight}`; if (n !== this.lastSize) { this.lastSize = n; turned(); } }, 1000);
     // translate what every page shows (lib/client/i18n.js); the family's own words are left alone
     if (window.OpenSkyI18n) { document.documentElement.lang = window.OpenSkyI18n.lang; window.OpenSkyI18n.watch(document.body); }
     // a label too wide for its tile (after translation) wraps onto two lines
@@ -78,7 +87,7 @@ Module.register("MMM-OpenSky-Sidebar", {
   // In a browser (Docker: tablets and PCs) each screen can also be "bigger": laid out for 1366×768, about 40% larger —
   // what an 8–11" tablet needs to be read across a room. Tablets get it by themselves; Settings → This screen → Screen
   // size picks (localStorage "opensky.size": auto | bigger | more). A screen held upright gets the portrait layout
-  // (body.os-portrait: Home's week above, its cards below), laid out 1024 (bigger) or 1280 wide. The Pi is unchanged.
+  // (body.os-portrait: Home's week above, its cards below), laid out 800 (bigger: an iPad or a 10" tablet upright at its true size) or 1024 wide. The Pi is unchanged.
   applyScale() {
     const fixed = Number(this.config.scale);
     const W = window.innerWidth, H = window.innerHeight;
@@ -91,7 +100,7 @@ Module.register("MMM-OpenSky-Sidebar", {
       try { pick = localStorage.getItem("opensky.size") || "auto"; } catch (e) { /* private mode */ }
       const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
       const bigger = pick === "bigger" || (pick === "auto" && coarse);
-      auto = portrait ? W / (bigger ? 1024 : 1280) : bigger ? Math.min(W / 1366, H / 768) : auto;
+      auto = portrait ? W / (bigger ? 800 : 1024) : bigger ? Math.min(W / 1366, H / 768) : auto;
     }
     const z = fixed > 0 ? fixed : Math.max(0.5, Math.min(2.5, auto));
     document.body.style.zoom = Math.abs(z - 1) < 0.01 ? "" : String(z);

@@ -88,3 +88,15 @@
 .ch-confirm { margin: 0; font-size: 18px; color: #4b5563; }
 .os-pop-btn.ch-danger { background: #c2412c; }
 .ch-who-chips .os-chip { min-height: 60px; font-size: 20px; padding: 0 22px; }
+
+/* Narrow columns (a tablet held upright, many people on a small tablet): at most 3 people side by side upright (the
+   others a swipe away), and in a column under 260 px the chore's picture steps aside so its name has room to read. */
+body.os-portrait .ch-cols { --ch-show: min(var(--ch-cols, 4), 3); grid-auto-columns: calc((100% - (var(--ch-show) - 1) * 16px) / var(--ch-show)); }
+.ch-col { container-type: inline-size; }
+@container (max-width: 260px) {
+  .ch-item { gap: 10px; padding: 10px 10px 10px 12px; }
+  .ch-ic { display: none; }
+  .ch-col-head { gap: 4px 8px; padding: 14px 12px 12px; }
+  .ch-stars { padding: 4px 8px; }
+  .ch-stars small { display: none; }
+}

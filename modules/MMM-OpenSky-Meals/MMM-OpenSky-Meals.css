@@ -42,3 +42,10 @@
 .ml-saved-row small { font-size: 15px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-none { margin: 0; font-size: 18px; color: #6b7280; }
 [hidden].os-chip, .os-pop-body > div[hidden] { display: none; }
+
+/* Narrow days (a tablet laid out bigger, or held upright): a dish's name breaks between words (with a hyphen if a word
+   is longer than the day), and its size follows the day's width. Upright, the week is two rows of four. */
+.ml-cell { container-type: inline-size; }
+.ml-name { overflow-wrap: break-word; word-break: normal; hyphens: auto; -webkit-hyphens: auto; font-size: clamp(15px, 16cqi, 20px); }
+.ml-one .ml-cell.set .ml-name { font-size: clamp(17px, 18cqi, 24px); }
+body.os-portrait .ml-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }

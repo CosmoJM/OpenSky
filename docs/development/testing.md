@@ -112,6 +112,26 @@ tools/docker/edge.sh
   - three restarts in a row with a screen open (no reload loop);
   - a tablet set to another time zone (Settings says so).
 
+The layout sweep (about 35 minutes on a Pi; `OPENSKY_SKIP_BUILD=1` or `OPENSKY_IMAGE=…` reuses an image,
+`LAYOUT_ONLY=ipad` sweeps only matching screens):
+```bash
+tools/docker/layout.sh
+```
+`tools/docker/layout.js` gives a made-up family a full week: five people, long event and dish names, three long lists,
+chores, meals and places to eat. Then, in Safari's and Chrome's engines:
+- every page and popup (Home, the month, the agenda, Add Event, Lists, Chores and Chores → Edit, Meals, Food, Word Game,
+  Timer, Settings, phone setup's card) on 21 screens: iPads (mini, 9th, 10th, Pro 13"), Fire 7 / HD 8 / HD 10, an
+  Android tablet, each both ways round, and laptops and PCs from 1280×720 to 2560×1440;
+- on each: nothing sideways or off the screen, no text cut off without "…", no word broken in the middle, nothing on
+  top of anything else, no page errors;
+- a tablet turned round and back without a reload;
+- the dark look in German (the longest words);
+- phone setup on four phones (iPhone SE to Pro Max, a Pixel): nothing wider than the phone, no field that makes iOS
+  zoom in.
+
+Buttons under 36 px and text under 11 px are listed in `tools/out/docker-layout/findings.json` for a look (not failures:
+a 7" tablet is small). Screenshots of every state are in `tools/out/docker-layout/shots/`.
+
 Screenshots go to `tools/out/docker-edge/`. `tools/test-docker-gate.js` also feeds the gate hostile requests:
 - a flood of guesses (other screens are still answered at once);
 - huge or broken bodies;

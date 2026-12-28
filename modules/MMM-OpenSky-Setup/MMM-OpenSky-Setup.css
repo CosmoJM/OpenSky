@@ -62,3 +62,10 @@
 .osu-btn { min-height: 58px; padding: 0 28px; border: 0; border-radius: 999px; background: #f3f4f6; color: #374151; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer; }
 .osu-primary { background: var(--os-accent); color: #fff; box-shadow: 0 8px 20px color-mix(in srgb, var(--os-accent) 30%, transparent); }
 .osu-x { position: absolute; top: 18px; right: 18px; width: 52px; height: 52px; border: 0; border-radius: 50%; background: #f3f4f6; color: #4b5563; font-size: 30px; line-height: 1; cursor: pointer; }
+
+/* Small screens: the card scrolls instead of pushing its buttons off the bottom, the code to scan shrinks with the
+   height, and the line under it stays as wide as the code (a long note wraps under it) */
+.osu-card { max-height: calc(100 * var(--vh, 1vh) - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.osu-qr { width: min(300px, calc(var(--vh, 1vh) * 40)); height: min(300px, calc(var(--vh, 1vh) * 40)); }
+.osu-scan { max-width: 300px; text-align: center; line-height: 1.35; }
+.osu-steps b { word-break: normal; overflow-wrap: anywhere; }

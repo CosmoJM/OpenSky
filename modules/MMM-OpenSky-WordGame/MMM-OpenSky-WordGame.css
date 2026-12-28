@@ -30,13 +30,15 @@
 /* ---------- board ---------- */
 /* Tile and key sizes: the 1080-high design's, smaller when the page is less tall (a tablet laid out bigger, Docker):
    --vh is one hundredth of the design height, so at 1080 these are exactly 80 / 70 / 74 px. They also shrink to fit
-   the play card itself (cqw / cqh: .wg-play is a size container), so a narrow card — a tablet held upright, a phone —
-   keeps the board and keyboard inside it. On a 1920×1080 screen the card is far bigger than needed: nothing changes. */
+   the play card itself (--wg-cw / --wg-ch, measured by the module; cqw / cqh until then), so a narrow card — a tablet held upright, a phone —
+   keeps the board and keyboard inside it. Declared on the board and keys, inside the card: Safari works container
+   units out where the variable is declared (on .wg-root they fell back to the whole screen and the keys overflowed). On a 1920×1080 screen the card is far bigger than needed: nothing changes. */
 .wg-play { container-type: size; }
-.wg-root {
-  --wg-kh: min(70px, calc(var(--vh, 10.8px) * 6.49), calc(100cqh * .085));
-  --wg-kw: min(74px, calc(var(--vh, 10.8px) * 6.86), calc((100cqw - 32px - 72px) / 10.4));
-  --wg-t: min(80px, calc(var(--vh, 10.8px) * 7.41), calc((100cqw - 32px - 40px) / 5), calc((100cqh - 3 * var(--wg-kh) - 128px) / 6));
+/* (declared inside the card: Safari works container units out where a variable is declared, Chrome where it's used) */
+.wg-board, .wg-keys {
+  --wg-kh: min(70px, calc(var(--vh, 10.8px) * 6.49), calc(var(--wg-ch, 100cqh) * .085));
+  --wg-kw: min(74px, calc(var(--vh, 10.8px) * 6.86), calc((var(--wg-cw, 100cqw) - 32px - 72px) / 10.4));
+  --wg-t: min(80px, calc(var(--vh, 10.8px) * 7.41), calc((var(--wg-cw, 100cqw) - 32px - 40px) / 5), calc((var(--wg-ch, 100cqh) - 3 * var(--wg-kh) - 128px) / 6));
 }
 .wg-board { display: grid; grid-template-rows: repeat(6, var(--wg-t)); gap: 10px; }
 .wg-row { display: grid; grid-template-columns: repeat(5, var(--wg-t)); gap: 10px; }

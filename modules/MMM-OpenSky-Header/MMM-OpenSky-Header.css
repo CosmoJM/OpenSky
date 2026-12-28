@@ -133,3 +133,22 @@
 .hb-profile-photo{ background-size:cover; background-position:center; background-color:var(--hb-pc); }
 .hb-profiles:has(.hb-profile-on) .hb-profile:not(.hb-profile-on){ opacity:.4; }
 .hb-profile-on{ border-color:#fff; box-shadow:0 0 0 3px var(--hb-pc); }
+
+/* When the row runs out of room (a tablet laid out bigger or held upright, a long family name, many people) the
+   pills give way first — their names end in "…" — then the family name; the clock, weather and the circles stay whole.
+   On a 1920-wide screen there's room, so nothing changes. */
+.hb-row > *{ flex-shrink:0; }
+.hb-title{ flex-shrink:1; min-width:4ch; overflow:hidden; text-overflow:ellipsis; }
+.hb-countdown, .hb-game{ flex-shrink:10; min-width:0; overflow:hidden; }
+.hb-cd-name, .hb-game-team{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.hb-countdown > *{ flex-shrink:0; }
+.hb-countdown > .hb-cd-name{ flex-shrink:1; }
+/* A narrow row (a tablet upright): the countdown and game pills step aside, the circles and the name get smaller */
+.hb-row{ container-type:inline-size; }
+@container (max-width: 760px){
+  .hb-countdown, .hb-game{ display:none; }
+  .hb-title{ font-size:26px; }
+  .hb-time, .hb-weather{ font-size:28px; }
+  .hb-profiles{ gap:6px; }
+  .hb-profile{ width:38px; height:38px; font-size:17px; }
+}

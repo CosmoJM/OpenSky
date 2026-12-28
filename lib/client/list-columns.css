@@ -77,6 +77,8 @@
   /* long items wrap (up to 3 lines); even one unbroken word can't push the column wider */
   white-space: normal;
   overflow-wrap: anywhere;
+  hyphens: auto;              /* a word too long for a narrow column breaks with a hyphen ("Marsh-mallows") */
+  -webkit-hyphens: auto;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;

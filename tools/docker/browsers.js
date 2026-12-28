@@ -105,8 +105,8 @@ const SCREENS = [
     ok(`5 ${s.name}: fits the screen (no sideways scroll), sidebar, the week, viewport + manifest`, m.overflowX <= 1 && m.sidebar && m.days >= 7 && /width=device-width/.test(m.viewport) && m.manifest, m);
     const lay = await s.page.evaluate(() => ({ portrait: document.body.classList.contains("os-portrait"), zoom: Number(document.body.style.zoom || 1) }));
     const wantPortrait = s.viewport.height > s.viewport.width, wantBigger = s.touch;
-    // tablets: laid out bigger (1366×768, or 1024 wide upright); computers: the 1920×1080 design
-    const expect = wantPortrait ? s.viewport.width / 1024 : wantBigger ? Math.min(s.viewport.width / 1366, s.viewport.height / 768) : Math.min(s.viewport.width / 1920, s.viewport.height / 1080);
+    // tablets: laid out bigger (1366×768, or 800 wide upright); computers: the 1920×1080 design
+    const expect = wantPortrait ? s.viewport.width / 800 : wantBigger ? Math.min(s.viewport.width / 1366, s.viewport.height / 768) : Math.min(s.viewport.width / 1920, s.viewport.height / 1080);
     ok(`5b ${s.name}: ${wantPortrait ? "upright layout" : wantBigger ? "the bigger tablet layout" : "the computer layout"}`, lay.portrait === wantPortrait && Math.abs(lay.zoom - Math.max(0.5, expect)) < 0.02, { lay, expect });
     ok(`6 ${s.name}: no page errors`, s.errors.length === 0, s.errors);
     await shot(`03-home-${s.name}`, s.page);

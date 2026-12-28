@@ -38,7 +38,7 @@ Module.register("MMM-OpenSky-WordGame", {
   ymd(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; },
 
   suspend() { this.visible = false; },
-  resume() { this.visible = true; this.sendSocketNotification("OS_WG_SYNC"); },
+  resume() { this.visible = true; this.sendSocketNotification("OS_WG_SYNC"); [50, 450].forEach((ms) => setTimeout(() => this.playMeasure && this.playMeasure(), ms)); },   // drawn while hidden: measure once shown
 
   notificationReceived(n) {
     if (n === "OPENSKY_IDLE_RESET") { this.typed = ""; this.render(); }
@@ -113,6 +113,17 @@ Module.register("MMM-OpenSky-WordGame", {
     this.renderBoard();
     this.renderKeys();
     this.renderStats();
+    // the card's own size, for the board and keys to fit inside it (MMM-OpenSky-WordGame.css). Measured here rather
+    // than with container units: Safari works those out wrongly on a page that is scaled up (a 13" iPad upright).
+    const play = r.querySelector(".wg-play");
+    if (this.playObs) this.playObs.disconnect();
+    if (!play) return;
+    const measure = () => { if (!play.isConnected || !play.clientWidth) return; play.style.setProperty("--wg-cw", `${play.clientWidth}px`); play.style.setProperty("--wg-ch", `${play.clientHeight}px`); };
+    // right after it's drawn, whenever the window changes (Safari didn't always tell a ResizeObserver), and by the observer
+    requestAnimationFrame(measure); setTimeout(measure, 400);
+    if (!this.wgResize) { this.wgResize = () => { clearTimeout(this.wgResizeT); this.wgResizeT = setTimeout(() => this.playMeasure && this.playMeasure(), 150); }; window.addEventListener("resize", this.wgResize); }
+    this.playMeasure = measure;
+    if (window.ResizeObserver) { this.playObs = new ResizeObserver(measure); this.playObs.observe(play); }
   },
 
   renderBoard() {

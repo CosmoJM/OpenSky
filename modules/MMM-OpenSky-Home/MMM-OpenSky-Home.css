@@ -428,3 +428,13 @@ body.os-past-grey .hd-event.passed { filter: grayscale(1); opacity: .5; }
 body.os-portrait .hd-root { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.45fr) minmax(0, 1fr); }
 body.os-portrait .hd-right { flex-direction: row; }
 body.os-portrait .hd-right > .hd-slot-top, body.os-portrait .hd-right > .hd-slot-bottom { flex: 1 1 0; min-width: 0; }
+
+/* A narrow card (a tablet upright, or laid out bigger): each list and each person keeps a readable width, and the ones
+   that don't fit are a swipe away (sideways). A Pi's card is wide enough for every list, so nothing changes there. */
+.hd-list-columns { grid-template-columns: none; grid-auto-flow: column; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+  grid-auto-columns: max(210px, calc((100% - (var(--list-count, 2) - 1) * 14px) / var(--list-count, 2))); }
+.hd-list-columns::-webkit-scrollbar { display: none; }
+.hd-list-columns > * { scroll-snap-align: start; }
+.hd-ch-cols { grid-template-columns: repeat(var(--n, 2), minmax(170px, 1fr)); overflow-x: auto; scrollbar-width: none; }
+.hd-nav-btn { white-space: nowrap; flex-shrink: 0; }
+.hd-week-range { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
