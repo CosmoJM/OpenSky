@@ -5,7 +5,7 @@ A friendly family wall calendar and home dashboard — the week ahead, shared li
 smart-home controls on one screen. Run it on a **Raspberry Pi with a touchscreen**, or in **Docker** on any computer
 and open it on your tablets and PCs. Built on [MagicMirror²](https://magicmirror.builders/).
 
-> **v2.5** — the newest release. **Documentation:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) ·
+> **v3.0** — the newest release: OpenSky in Docker ([guide](docs/docker.md)). **Documentation:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) ·
 > what changed: [CHANGELOG.md](CHANGELOG.md) · where it's heading: [PLAN.md](PLAN.md).
 
 <!-- VIDEO: the newest video goes here (swap the id in both links: img.youtube.com/vi/<id>/… and watch?v=<id>) -->
