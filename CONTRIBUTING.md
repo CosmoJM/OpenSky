@@ -23,7 +23,7 @@ New calendar, list, photo or weather providers are very welcome. The plan and th
    - **Secrets** (tokens, passwords, private links) only go in `secrets.json`, read by node helpers, and never reach the page or the log.
    - **Docs:** `docs/configure.md` explains every setting, `docs/troubleshooting.md` the errors people will meet.
    - **Tests:** a unit test against a fake server for a new provider, plus an on-screen scenario (`tools/scenarios/`).
-4. `tools/test-all.sh` must say **ALL TESTS PASSED**.
+4. `tools/test-all.sh` must say **ALL TESTS PASSED**. For changes that touch Docker, also `tools/docker/test.sh` (see [testing](docs/development/testing.md)).
 5. Open a pull request describing what changes for families.
 
 ## Style

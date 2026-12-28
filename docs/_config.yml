@@ -1,6 +1,6 @@
 # Static docs site (GitHub Pages: Settings -> Pages -> Deploy from a branch -> /docs)
 title: OpenSky
-description: A friendly family wall calendar and home dashboard for a Raspberry Pi touchscreen
+description: A friendly family wall calendar and home dashboard for a Raspberry Pi touchscreen, or in Docker with your tablets as screens
 # Layout, navigation (_data/nav.yml) and styling live in _layouts/ and assets/css/ — no remote theme
 baseurl: /OpenSky
 defaults:

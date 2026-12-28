@@ -12,6 +12,8 @@ Everything below can also be edited by hand — the phone page writes these same
 **Day-to-day things are on the screen itself:** tap **Settings** at the bottom left for brightness, evening dimming,
 the night-time sleep schedule, volume, restart / update / shut down. Those choices are saved in `config/device.json`.
 
+**In Docker** the same files are in the folder you gave the container as `/config`: edit them with any text editor on that computer, then run `docker exec -it opensky opensky restart` (`opensky check` works the same way). Brightness, dimming and sleep are kept for each tablet separately. More in [Install with Docker](docker.md).
+
 Everything else is in two files in `~/OpenSky/config/`:
 
 | File | What's in it | Open it with |

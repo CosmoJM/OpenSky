@@ -53,5 +53,6 @@ a { color:var(--accent); }
 .doc .button { margin:0 .5rem .5rem 0; }
 .doc .button.ghost { background:none; color:var(--accent); box-shadow:inset 0 0 0 2px var(--accent); }
 .doc .shots.phone { grid-template-columns:1.6fr 1fr; align-items:start; }
+.doc .shots.tablet { grid-template-columns:2.07fr 1fr; align-items:start; }
 /* the logo's word is dark navy: on the dark look it sits on a light chip */
 @media (prefers-color-scheme: dark) { .brand img { background:#f8fafc; border-radius:6px; padding:3px 7px; height:34px; } }

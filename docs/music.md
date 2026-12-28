@@ -1,5 +1,7 @@
 # Music add-on
 
+*For OpenSky on a Raspberry Pi: it turns the Pi itself into the speaker, so it isn't part of the Docker version.*
+
 Turns the screen into a speaker your family can play to from their phones, and adds a **Music** page: the album
 cover, the song and artist, a progress bar, previous / play-pause / next, and the volume.
 

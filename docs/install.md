@@ -2,6 +2,8 @@
 
 About 20 minutes, most of it waiting. You don't need to know Linux; just copy and paste the commands below.
 
+No Pi? OpenSky also runs in Docker on a NAS, home server or PC, with your tablets as screens: [Install with Docker](docker.md).
+
 ## What you need
 - A **Raspberry Pi 5 or 4** (2 GB+ RAM). A Pi 5 is snappier.
 - A **touchscreen** (any HDMI or DSI touch display; 15–27″ landscape looks best).
