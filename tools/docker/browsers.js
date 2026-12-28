@@ -249,6 +249,7 @@ const SCREENS = [
   /* ---------- 9. a new passcode: the other screens ask again, this one stays ---------- */
   await tap(ipad, ".os-tile.os-settings");
   await ipad.page.waitForSelector(".ost-access .ost-pc", { timeout: 15000 });
+  await ipad.page.fill(".ost-access .ost-pc-cur", PASS1);   // (the current passcode is asked first)
   await ipad.page.fill(".ost-access .ost-pc", PASS2);
   await ipad.page.fill(".ost-access .ost-pc2", PASS2);
   await tap(ipad, ".ost-access .ost-pc-set");

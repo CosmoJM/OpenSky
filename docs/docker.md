@@ -96,8 +96,8 @@ The first visit asks three things:
 Anyone on your home network can reach OpenSky's address, so OpenSky asks for a passcode **once on each tablet or
 computer**. After that the device remembers it. 4 digits are fine.
 
-You can change it, turn it off, or sign every other screen out in **Settings → Family passcode**. Forgot it? On the
-computer running OpenSky:
+You can change it, turn it off, or sign every other screen out in **Settings → Family passcode**, after typing the
+current passcode (so a child's tablet can't turn it off). Forgot it? On the computer running OpenSky:
 
 ```bash
 docker exec -it opensky opensky passcode set

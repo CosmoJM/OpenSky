@@ -340,7 +340,10 @@ function upgrade(port, cookie, origin) {
   const keep = await liveSocket(c4), other = await liveSocket(c5);
   ok("E22 two screens' live connections are open", keep.open && other.open && gate.liveCount() === 2, gate.liveCount());
   // "sign out every other screen" from the screen of c4, through Settings (the gate's own address)
-  r = await G({ method: "POST", path: "/opensky-gate/access", headers: { ...POSTH, Cookie: c4 }, body: { action: "signout" } });
+  const noCur = await G({ method: "POST", path: "/opensky-gate/access", headers: { ...POSTH, Cookie: c4 }, body: { action: "off" } });
+  const badCur = await G({ method: "POST", path: "/opensky-gate/access", headers: { ...POSTH, Cookie: c4 }, body: { action: "set", passcode: "kid wins", passcode2: "kid wins", current: "guess 1" } });
+  ok("E22b a signed-in screen can't turn the passcode off or change it without typing the current one", noCur.status === 401 && /current passcode/.test(noCur.json.error) && badCur.status === 401 && new Access(DATA).fresh().needsPasscode() && new Access(DATA).check("fig-tree 7"), [noCur.status, badCur.status]);
+  r = await G({ method: "POST", path: "/opensky-gate/access", headers: { ...POSTH, Cookie: c4 }, body: { action: "signout", current: "fig-tree 7" } });
   const c4b = cookieOf(r);
   await Promise.race([other.closed, new Promise((x) => setTimeout(x, 1500))]);
   ok("E23 'sign out every other screen': their live connection ends at once (not when they next reconnect)", r.status === 200 && other.closedAt > 0, [r.status, other.closedAt]);

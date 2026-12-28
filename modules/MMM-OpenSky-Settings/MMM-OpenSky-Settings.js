@@ -415,15 +415,21 @@ Module.register("MMM-OpenSky-Settings", {
       <h3>Family passcode</h3>
       <div class="ost-note">${on ? "On: every tablet and computer types it once." : "Off: anyone on your network can open OpenSky."}</div>
       ${a.source === "compose" ? `<div class="ost-note">It's set in the container's settings (OPENSKY_PASSCODE), so it's changed there.</div>` : `
+      ${on ? `<div class="ost-row"><span class="ost-label">Current passcode</span><input class="ost-input ost-pc-cur" type="password" autocomplete="current-password" data-okb-caps="off" maxlength="64"></div>` : ""}
       <div class="ost-row"><span class="ost-label">${on ? "New passcode" : "Passcode"}</span><input class="ost-input ost-pc" type="password" autocomplete="new-password" data-okb-caps="off" maxlength="64" placeholder="At least 4 characters"></div>
       <div class="ost-row"><span class="ost-label">Again</span><input class="ost-input ost-pc2" type="password" autocomplete="new-password" data-okb-caps="off" maxlength="64"></div>
       <div class="ost-buttons">
         <button class="ost-btn ost-primary ost-pc-set">${on ? "Change passcode" : "Turn the passcode on"}</button>
         ${on ? `<button class="ost-btn ost-pc-off">Turn it off</button><button class="ost-btn ost-pc-out">Sign out the other screens</button>` : ""}
       </div>
-      <div class="ost-note">${on ? "A new passcode, or signing out, makes every other screen ask for it again. This one stays signed in." : "Anyone who can reach OpenSky's address could see your calendar and change things."}</div>`}`;
+      <div class="ost-note">${on ? "Type the current passcode to change it, turn it off or sign the other screens out. A new passcode, or signing out, makes every other screen ask for it again. This one stays signed in." : "Anyone who can reach OpenSky's address could see your calendar and change things."}</div>`}`;
     const q = (sel) => box.querySelector(sel);
+    const cur = q(".ost-pc-cur");
     const send = async (body, done) => {
+      if (cur) {
+        if (!cur.value) { cur.focus(); return window.OpenSkyToast("Type the current passcode first", "error"); }
+        body.current = cur.value;
+      }
       try {
         const r = await fetch("/opensky-gate/access", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-OpenSky": "1" }, body: JSON.stringify(body) });
         const d = await r.json().catch(() => ({}));

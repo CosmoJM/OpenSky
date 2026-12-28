@@ -310,6 +310,23 @@ ${has ? "" : `
       const t = words(langFor(req));
       let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Bad request" }, { Connection: "close" }); }
       if (!b || typeof b !== "object") return json(res, 400, { error: "Bad request" });
+      // While there is a passcode, changing it, turning it off or signing the others out needs it typed again: a
+      // signed-in tablet (a child's, say) can't do it on its own. Counted like wrong tries on the passcode page.
+      if (!access.open && access.source !== "compose" && ["set", "off", "signout"].includes(b.action)) {
+        const key = `settings|${clientKey(req)}`;
+        const wait = tries.wait(key);
+        if (wait) return json(res, 429, { error: t("Too many tries — wait {n} seconds", { n: wait }), wait });
+        let right = false;
+        if (typeof b.current === "string" && b.current && b.current.length <= 256) {
+          tries.begin(key);
+          try { right = await access.checkAsync(b.current); } finally { tries.end(key); }
+        }
+        if (!right) {
+          tries.fail(key);
+          return json(res, 401, { error: t(b.current ? "That's not the family passcode" : "Type the current passcode first") });
+        }
+        tries.ok(key);
+      }
       try {
         if (b.action === "set") {
           if (b.passcode !== b.passcode2) return json(res, 400, { error: t("The two passcodes aren't the same") });
