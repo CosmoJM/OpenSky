@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0 — 2027-01-01
+- **Chores: a big celebration when a reward is reached.** Confetti, a big star with the stars earned, the name and the
+  reward fill every screen that's awake, whatever page it shows, with a short fanfare. It goes after 7 seconds or with a
+  tap. In the person's color, in the light and dark look and all five languages. Sleeping screens stay dark and quiet,
+  a tablet's own volume counts, and a device set to reduce motion gets it without the confetti.
+- The "Happy New Year!" pill is easier to read.
+- Docs: iCloud calendars can be edited from the screen (only a public link is view only), and one app-specific password
+  covers every calendar of an Apple account.
+
 ## 3.0.2 — 2026-12-28
 - **Security (Docker):** the server no longer takes settings from a tablet. Where photos come from (and so where the
   Immich key goes), calendar links, web-page addresses, lists, event editing, Food, the word game and chores are read

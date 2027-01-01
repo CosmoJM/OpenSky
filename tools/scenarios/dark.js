@@ -40,7 +40,7 @@ module.exports = async (page, h) => {
       if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
-      if (el.closest(".cell:not(.focusMonth), .ch-item.done, .hd-event.passed, .CX3 .event.passed")) continue;   // faded on purpose (other months, done, over)
+      if (el.closest(".cell:not(.focusMonth), .ch-item.done, .hd-event.passed, .CX3 .event.passed, .ch-party-star")) continue;   // faded on purpose (other months, done, over); a number on a drawn star (the check sees only CSS backgrounds)
       const cs = getComputedStyle(el);
       if (cs.visibility === "hidden" || Number(cs.opacity) < 0.3) continue;
       let hidden = false;
@@ -67,6 +67,8 @@ module.exports = async (page, h) => {
     await page.evaluate(() => document.querySelector(".os-view-month").click());
     await go("lists"); await check("lists", theme);
     await go("chores"); await check("chores", theme);
+    await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Chores")[0].party("Kid", "Movie night", 20)); await h.sleep(900); await check("chores-party", theme);
+    await page.evaluate(() => document.querySelector(".ch-party").remove());
     await go("meals"); await check("meals", theme);
     await go("food"); await until(() => page.evaluate(() => document.querySelectorAll(".fd-card").length > 0)); await check("food", theme);
     await go("wordgame"); await check("wordgame", theme);

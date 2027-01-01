@@ -1,7 +1,8 @@
 // Food page when the places service fails: a busy OpenStreetMap (502, seen for real on 2026-12-15) shows a plain-words
 // card with "Try again" (and when OpenSky tries by itself), Try again recovers; a setup problem (Google without a key)
 // shows "Set up from your phone", which opens the phone pairing card; a failed update over a kept list is one line.
-const http = require("http");
+const http = require("http"), fs = require("fs"), path = require("path");
+const SETTINGS = path.join(__dirname, "..", "out", "opensky.test.json");   // the harness's writable copy
 const PORT = 8088;
 const HOME = { lat: 42.3601, lon: -71.0589 };
 let status = 502, calls = 0;
@@ -45,7 +46,12 @@ module.exports = async (page, h) => {
     && (await page.evaluate(() => document.querySelectorAll(".fd-card").length)) === 2, b);
 
   // setup problem: Google chosen but no key
-  await page.evaluate((home) => MM.getModules().withClass("MMM-OpenSky-Food")[0].sendSocketNotification("OS_FD_INIT", { provider: "google", lat: home.lat + 1, lon: home.lon, radiusKm: 8 }), HOME);
+  // (in the server's own settings, which are read again after a few seconds: lib/served-config.js ignores what a screen sends)
+  const settings = JSON.parse(fs.readFileSync(SETTINGS, "utf8"));
+  settings.food = { ...(settings.food || {}), provider: "google" };
+  fs.writeFileSync(SETTINGS, JSON.stringify(settings, null, 2));
+  await h.sleep(5500);
+  await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Food")[0].sendSocketNotification("OS_FD_INIT"));
   await until(async () => (await box())?.title === "Food needs setting up");
   b = await box();
   ok("Google without a key → 'Food needs setting up', what to do, and 'Set up from your phone' (no Try again)",
@@ -60,3 +66,4 @@ module.exports = async (page, h) => {
 };
 module.exports.env = { OPENSKY_OVERPASS_URL: `http://127.0.0.1:${PORT}/interpreter` };
 module.exports.patchSettings = (s) => { s.pages = ["home", "calendar", "lists", "food", "timer"]; s.food = { radiusKm: 8 }; };
+module.exports.writableSettings = true;

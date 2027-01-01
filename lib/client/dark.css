@@ -166,6 +166,10 @@ body.os-dark .ch-edit.on { background: var(--dk-text) !important; color: var(--d
 body.os-dark .ch-check { border-color: #4a5568 !important; }
 body.os-dark .ch-icon-opt { background: var(--dk-tile) !important; border-color: var(--dk-line) !important; color: var(--dk-sub) !important; }
 body.os-dark .ch-icon-opt.on { background: var(--os-accent-tint) !important; border-color: var(--os-accent) !important; color: var(--dk-text) !important; }
+body.os-dark .ch-party { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--pc) 45%, #0f141b) 0%, #0f141b 100%); }
+body.os-dark .ch-party-card { background: #1f2630; color: var(--dk-text); }
+body.os-dark .ch-party-who { color: color-mix(in srgb, var(--pc) 55%, white); }
+body.os-dark .ch-party-earned { color: var(--dk-sub); }
 body.os-dark .ml-day { background: var(--dk-tile) !important; }
 body.os-dark .ml-day.ml-today { background: color-mix(in srgb, var(--os-accent) 14%, #212935) !important; }
 body.os-dark .ml-day-head b { color: var(--dk-text); }

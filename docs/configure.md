@@ -304,7 +304,8 @@ A **Chores** page (turn it on in phone setup → Chores, or add `"chores"` to `p
 *People* above) with today's chores to tick off, and a column for chores anyone can do.
 - **Tick off** with a tap; tap again to undo. A chore for anyone asks who did it, and they get the stars.
 - **Stars:** each chore is worth 1–5 stars. A person's stars for the week are in their column. With a **reward**
-  ("20 stars → Movie night") a bar fills up, and the screen celebrates when it's reached.
+  ("20 stars → Movie night") a bar fills up. When it's reached, every screen that's awake celebrates: confetti, a
+  big star, the name and the reward fill the screen, with a short fanfare (at the volume in Settings). A tap closes it.
 - **When:** every day, some days of the week, or once a week (it stays on the list every day until it's done that
   week). Morning / afternoon / evening chores are grouped.
 - **Repeats:** every week, or only every 2, 3 or 4 weeks, starting this week or a later one ("every other Saturday",

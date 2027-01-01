@@ -8,6 +8,7 @@
  * Also tells Home what's left today: Home sends OPENSKY_CHORES_WANTED → OPENSKY_CHORES_TODAY {day, total, left, people},
  * and again on every change. Home's Chores card ticks one off with OPENSKY_CHORE_TICK {id} (today's; a chore for anyone
  * asks who did it, the same as here).
+ * A reward reached: a full-screen celebration on every screen that's awake, whatever page it shows (party()).
  */
 Module.register("MMM-OpenSky-Chores", {
   defaults: {
@@ -32,6 +33,9 @@ Module.register("MMM-OpenSky-Chores", {
     // a new day: show it (when the page was left on "today")
     this.today = this.ymd(new Date());
     setInterval(() => { const t = this.ymd(new Date()); if (t !== this.today) { this.today = t; this.ask(); } }, 60 * 1000);
+    // a browser (Docker) plays sound only once the page has been touched
+    const unlock = () => { const a = this.audioContext(); if (a && a.state === "running") document.removeEventListener("pointerdown", unlock, true); };
+    document.addEventListener("pointerdown", unlock, true);
   },
 
   /* ---------------- helpers ---------------- */
@@ -56,6 +60,12 @@ Module.register("MMM-OpenSky-Chores", {
       if (this.offset !== 0 || this.editing) { this.offset = 0; this.editing = false; this.ask(); this.render(); }
     } else if (n === "PAGE_CHANGED") {
       this.closePopup();
+    } else if (n === "OPENSKY_SCREEN_SLEEP") {
+      this.asleep = !!p;
+      if (this.asleep) document.querySelector(".ch-party")?.remove();
+    } else if (n === "OPENSKY_VOLUME") {
+      // Docker: this screen's own chime volume; on a Pi the system volume does it (as in MMM-OpenSky-Timer)
+      this.soundScale = p && p.local ? Math.max(0, Math.min(1, Number(p.volume) / 100)) : 1;
     } else if (n === "OPENSKY_CHORES_WANTED") {
       if (this.todayLeft) this.sendNotification("OPENSKY_CHORES_TODAY", this.todayLeft);
       this.sendSocketNotification("OS_CH_TODAY");
@@ -259,14 +269,67 @@ Module.register("MMM-OpenSky-Chores", {
     pop.actions([["Cancel", "", () => this.closePopup()]]);
   },
 
-  // a reward reached with the last tick: a little celebration
+  /* ---------------- a reward reached ---------------- */
+  // Full screen for 7 seconds, or until a tap. Under the evening dim, popups, the timer banner and the sleep cover.
+  party(name, reward, stars) {
+    document.querySelector(".ch-party")?.remove();
+    const [, solid] = this.colorOf(name);
+    const colors = ["#f5b301", solid, "#ec7a2c", "#ef5da8", "#3fb27f", "#3b9cf0", "#ffd447"];
+    const rnd = (from, to, digits = 1) => (from + Math.random() * (to - from)).toFixed(digits);
+    const bits = Array.from({ length: 70 }, (_, i) => `<i class="${i % 4 ? "" : "st"}" style="--x:${rnd(0, 100)};--dx:${rnd(-15, 15)};--r:${rnd(-360, 360, 0)}deg;--t:${rnd(2.6, 4.8)}s;--wait:${rnd(0, 1.2)}s;--w:${rnd(.5, 2.1)}s;--c:${colors[i % colors.length]}"></i>`).join("");
+    const rays = Array.from({ length: 24 }, (_, i) => `<b style="--a:${i * 15}deg;--c:${colors[i % colors.length]}"></b>`).join("");
+    const d = document.createElement("div");
+    d.className = "ch-party";
+    d.style.setProperty("--pc", solid);
+    d.innerHTML = `<div class="ch-party-bits">${bits}</div>
+      <div class="ch-party-card" role="status"><div class="ch-party-rays">${rays}</div>
+        <div class="ch-party-star"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg><span></span></div>
+        <div class="ch-party-who" data-no-i18n></div><div class="ch-party-earned">Reward earned!</div><div class="ch-party-reward" data-no-i18n></div></div>`;
+    const put = (sel, text, long = 16) => { const e = d.querySelector(sel); e.textContent = text; e.classList.toggle("long", text.length > long); e.hidden = !text; };
+    put(".ch-party-star span", String(stars), 2);
+    put(".ch-party-who", name);
+    put(".ch-party-reward", reward);
+    const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 600); };
+    const shownAt = Date.now();
+    d.addEventListener("click", () => { if (Date.now() - shownAt > 800) close(); });   // (not by a second tap on the chore)
+    setTimeout(close, 7000);
+    document.body.appendChild(d);
+    this.fanfare();
+  },
+
+  audioContext() {
+    try {
+      if (!this.audio) this.audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.audio.state === "suspended") this.audio.resume().catch(() => {});
+    } catch (e) { /* no sound on this screen */ }
+    return this.audio;
+  },
+
+  // five quick rising notes. Nothing is queued while the browser still blocks sound: it would play at the next touch.
+  fanfare() {
+    const scale = this.soundScale == null ? 1 : this.soundScale, ctx = this.audioContext();
+    if (!ctx || ctx.state !== "running" || scale <= 0) return;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i, all) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime + i * 0.11, len = i === all.length - 1 ? 0.9 : 0.35;
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.18 * scale), t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + len + 0.05);
+    });
+  },
+
+  // the last tick reached someone's goal
   celebrate(before, now) {
     if (!before || before.day !== now.day) return;
     for (const c of now.columns) {
       const was = before.columns.find((x) => x.name === c.name);
       if (!c.reward || !was || was.stars >= c.reward.goal || c.stars < c.reward.goal) continue;
-      window.OpenSkyToast(`${c.name} earned ${c.reward.text || "their reward"}!`, "success");
-      const col = this.root.querySelector(`.ch-col[data-who="${CSS.escape(c.name)}"]`);
+      if (!this.asleep) this.party(c.name, c.reward.text || "", c.stars);   // (a sleeping screen stays dark and quiet)
+      const col = this.root && this.root.querySelector(`.ch-col[data-who="${CSS.escape(c.name)}"]`);
       if (!col) continue;
       const burst = document.createElement("div");
       burst.className = "ch-burst";

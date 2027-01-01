@@ -51,8 +51,12 @@ const server = http.createServer((req, res) => {
   const h2 = Object.assign(Object.create(Object.getPrototypeOf(h)), h); h2.start(); h2.cached = null;
   fs.rmSync(process.env.OPENSKY_WORDGAME, { force: true });
   const b2 = hits;
-  await h2.socketNotificationReceived("OS_WG_INIT", { source: "opensky" });
-  ok("6 source \"opensky\": OpenSky's word, no NYT request", last().source === "opensky" && last().backup === false && hits === b2);
+  // the setting comes from the server's own config.js (lib/served-config.js), not from the screen's message
+  global.configuration_file = path.join(tmp, "config.js");
+  fs.writeFileSync(global.configuration_file, 'module.exports = { modules: [{ module: "MMM-OpenSky-WordGame", config: { source: "opensky" } }] };');
+  require("../lib/served-config.js").reset();
+  await h2.socketNotificationReceived("OS_WG_INIT", { source: "nyt" });
+  ok("6 source \"opensky\": OpenSky's word, no NYT request (whatever the screen's message says)", last().source === "opensky" && last().backup === false && hits === b2);
 
   server.close(); fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);

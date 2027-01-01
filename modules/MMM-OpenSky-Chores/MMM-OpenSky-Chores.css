@@ -100,3 +100,39 @@ body.os-portrait .ch-cols { --ch-show: min(var(--ch-cols, 4), 3); grid-auto-colu
   .ch-stars { padding: 4px 8px; }
   .ch-stars small { display: none; }
 }
+
+/* A reward reached: the full-screen celebration, on <body> (above the photo frame; below the evening dim, popups, the
+   timer banner and the sleep cover). --u is 1% of the screen's shorter side, whatever the Sidebar's zoom. Everything
+   moves with transform / translate / opacity only, so a Pi or an old tablet doesn't lay the page out on every frame. */
+.ch-party { --u: calc(1vmin / var(--os-zoom, 1)); position: fixed; inset: 0; z-index: 9985; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--pc) 35%, white) 0%, color-mix(in srgb, var(--pc) 88%, #1d2433) 100%); animation: ch-party-in .35s ease-out both; }
+.ch-party.out { animation: ch-party-out .6s ease-in forwards; pointer-events: none; }
+@keyframes ch-party-in { from { opacity: 0; } }
+@keyframes ch-party-out { to { opacity: 0; transform: scale(1.04); } }
+.ch-party-bits i { position: absolute; top: calc(-4 * var(--u)); left: calc(var(--x) * 1%); width: calc(1.1 * var(--u)); height: calc(2.2 * var(--u)); border-radius: calc(.3 * var(--u)); background: var(--c);
+  animation: ch-party-fall var(--t) cubic-bezier(.3, .1, .6, 1) var(--wait) both, ch-party-wobble var(--w) ease-in-out infinite alternate; }
+.ch-party-bits i.st { width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); border-radius: 0; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+@keyframes ch-party-fall { to { transform: translate(calc(var(--dx) * var(--vw)), calc(112 * var(--vh))) rotate(var(--r)); } }
+@keyframes ch-party-wobble { from { translate: calc(-1 * var(--u)) 0; } to { translate: var(--u) 0; } }
+.ch-party-card { position: relative; box-sizing: border-box; min-width: calc(56 * var(--u)); max-width: 84%; padding: calc(5 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u)); border: calc(1 * var(--u)) solid var(--pc); border-radius: calc(5 * var(--u));
+  background: #fff; color: #1f2937; text-align: center; box-shadow: 0 calc(3 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, .28); animation: ch-party-card .7s cubic-bezier(.2, 1.6, .4, 1) .15s both; }
+@keyframes ch-party-card { from { transform: scale(.2) rotate(-8deg); opacity: 0; } }
+.ch-party-rays { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.ch-party-rays b { position: absolute; width: calc(2.2 * var(--u)); height: calc(2.2 * var(--u)); margin: calc(-1.1 * var(--u)); border-radius: 50%; background: var(--c); animation: ch-party-ray 1.3s cubic-bezier(.1, .8, .3, 1) .35s both; }
+@keyframes ch-party-ray { from { transform: rotate(var(--a)) translateY(0) scale(.4); opacity: 0; } 10%, 70% { opacity: 1; } to { transform: rotate(var(--a)) translateY(calc(-46 * var(--u))) scale(1.2); opacity: 0; } }
+.ch-party-star { position: relative; width: calc(22 * var(--u)); height: calc(22 * var(--u)); margin: calc(-15 * var(--u)) auto calc(1 * var(--u)); animation: ch-party-star 1s cubic-bezier(.2, 1.4, .4, 1) .3s both; }
+@keyframes ch-party-star { from { transform: scale(0) rotate(-180deg); } }
+.ch-party-star svg { width: 100%; height: 100%; fill: #f5b301; stroke: #fff; stroke-width: 1.2; }
+.ch-party-star span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: calc(1.6 * var(--u)); font-size: calc(6 * var(--u)); font-weight: 900; color: #5b3d00; }
+.ch-party-star span.long { font-size: calc(4.2 * var(--u)); }
+.ch-party-who, .ch-party-reward { position: relative; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; text-wrap: balance; }
+.ch-party-who { font-size: calc(10 * var(--u)); color: color-mix(in srgb, var(--pc) 75%, black); }
+.ch-party-earned { position: relative; margin: calc(.5 * var(--u)) 0 calc(1 * var(--u)); font-size: calc(4.5 * var(--u)); font-weight: 700; line-height: 1.2; color: #6b7280; }
+.ch-party-reward { font-size: calc(9 * var(--u)); animation: ch-party-pulse 1.2s ease-in-out 1s 3 alternate; }
+.ch-party-who.long { font-size: calc(7 * var(--u)); }
+.ch-party-reward.long { font-size: calc(6 * var(--u)); }
+@keyframes ch-party-pulse { to { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) {
+  .ch-party-bits, .ch-party-rays { display: none; }
+  .ch-party-card, .ch-party-star, .ch-party-reward { animation: none; }
+}

@@ -61,13 +61,52 @@ module.exports = async (page, h) => {
   c = await cols();
   ok("an 'anyone' chore asks who did it (people as buttons); Kid gets the star, it says 'by Kid'", JSON.stringify(asked) === '["Mom","Kid"]' && col(c, "Kid").stars === 1 && await page.evaluate(() => [...document.querySelectorAll(".ch-anyone .ch-item")].some((i) => /by Kid/.test(i.textContent))), { asked, kid: col(c, "Kid") });
 
-  // reward reached: Kid 1 + bed 2 = 3 → celebration
+  // reward reached: Kid 1 + bed 2 = 3 → the full-screen celebration
+  await page.evaluate(() => {   // count the notes (the harness is muted)
+    window.__notes = 0;
+    const make = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () { window.__notes++; return make.call(this); };
+  });
+  const party = () => page.evaluate(() => { const p = document.querySelector(".ch-party:not(.out)"); if (!p) return null;
+    const r = p.getBoundingClientRect(), k = p.querySelector(".ch-party-card").getBoundingClientRect(), t = (s) => p.querySelector(s).textContent, at = document.elementFromPoint(innerWidth / 2, innerHeight - 10);
+    return { who: t(".ch-party-who"), earned: t(".ch-party-earned"), reward: t(".ch-party-reward"), stars: t(".ch-party-star span"), full: r.width >= innerWidth - 1 && r.height >= innerHeight - 1 && !!at.closest(".ch-party"), fits: k.left >= 0 && k.right <= innerWidth && k.top >= 0 && k.bottom <= innerHeight, notes: window.__notes }; });
+  const kid = (by) => page.evaluate((n) => { const m = MM.getModules().withClass("MMM-OpenSky-Chores")[0]; m.sendSocketNotification("OS_CH_TOGGLE", { day: m.ymd(new Date()), id: "c-bed-0001", by: n }); }, by);
+  const sb = (n, p) => page.evaluate(([a, b]) => MM.getModules().withClass("MMM-OpenSky-Sidebar")[0].sendNotification(a, b), [n, p]);
+  const stars = (n) => until(async () => col(await cols(), "Kid").stars === n);
+  const tickLook = () => page.evaluate(() => { const r = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter((x) => x.type === CSSRule.KEYFRAMES_RULE).map((x) => x.name).filter((n) => n.startsWith("ch-")); return r.length === new Set(r).size; });
   await finger(".ch-item", "Make the bed");
-  const toast = await until(() => page.evaluate(() => { const t = document.querySelector(".os-toast.show"); return t && t.textContent; }), 20);
-  const burst = await page.evaluate(() => !!document.querySelector(".ch-burst"));
+  await until(party); await h.sleep(1400);
+  let p = await party();
   c = await cols();
-  ok("reaching the goal: 'Earned: Movie night!', a toast and a little burst", /Earned: Movie night/.test(col(c, "Kid").reward) && /Kid earned Movie night/.test(toast || "") && burst, { reward: col(c, "Kid").reward, toast, burst });
+  ok("reaching the goal fills the screen: the name, the stars and the reward; 'Earned: Movie night!' in the column", p && p.who === "Kid" && p.reward === "Movie night" && p.stars === "3" && p.earned === "Reward earned!" && p.full && p.fits && /Earned: Movie night/.test(col(c, "Kid").reward), p);
+  ok("…with a fanfare", p && p.notes === 5, p && p.notes);
+  ok("the celebration's animations don't replace the tick's (no name used twice)", await tickLook());
+  await h.shot("chores-party");
+  await finger(".ch-party");
+  await until(async () => !(await page.evaluate(() => document.querySelector(".ch-party"))));
+  ok("a tap closes it", !(await page.evaluate(() => document.querySelector(".ch-party"))));
   await h.shot("chores");
+  // from another screen, while this one shows Home, with its sound off (Docker: each screen's own volume)
+  await kid(""); await stars(1);
+  await h.tap(".os-page-home"); await sb("OPENSKY_VOLUME", { volume: 0, local: true }); await h.sleep(600);
+  await kid(""); await until(party); await h.sleep(300);
+  p = await party();
+  ok("on any page (here Home); silent when this screen's volume is 0", p && p.full && p.notes === 5, p);
+  await until(async () => !(await page.evaluate(() => document.querySelector(".ch-party"))), 40);
+  ok("it closes by itself", !(await page.evaluate(() => document.querySelector(".ch-party"))));
+  await sb("OPENSKY_VOLUME", { volume: 60, local: true });
+  // asleep: dark and quiet
+  await kid(""); await stars(1); await sb("OPENSKY_SCREEN_SLEEP", true); await h.sleep(200);
+  await kid(""); await stars(3); await h.sleep(500);
+  ok("a sleeping screen stays dark and quiet", !(await party()) && await page.evaluate(() => window.__notes) === 5);
+  await sb("OPENSKY_SCREEN_SLEEP", false);
+  // the longest name and reward the forms take still fit
+  await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Chores")[0].party("Maximiliana-Alexandra Montgomery", "An afternoon at the trampoline park with two friends and pizza", 125)); await h.sleep(1400);
+  p = await party();
+  ok("a long name and reward fit on the screen", p && p.fits, p);
+  await h.shot("chores-party-long");
+  await page.evaluate(() => document.querySelector(".ch-party").remove());
+  await h.tap(".os-page-chores"); await h.sleep(800);
 
   // Edit → Add a chore (typed with the on-screen keyboard's text box), for Kid, some days (today), evening
   await finger(".ch-edit");

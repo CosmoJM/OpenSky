@@ -59,6 +59,7 @@ module.exports = async (page, h) => {
   // Lists, Chores (+ edit popups), Meals (+ popups), Food (+ detail)
   await go("lists"); await look("lists");
   await go("chores"); await look("chores");
+  await page.evaluate(() => MM.getModules().withClass("MMM-OpenSky-Chores")[0].party("Kid", "Movie night", 20)); await h.sleep(900); await look("chores party"); await page.evaluate(() => document.querySelector(".ch-party").remove());
   await click(".ch-item", "Dishes"); await look("who did it"); await closeAll();
   await click(".ch-edit"); await look("chores edit");
   await click(".ch-add"); await h.sleep(400); await click(".ch-pop .os-chip", "Some days"); await look("chore form"); await closeAll();
