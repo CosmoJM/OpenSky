@@ -228,10 +228,10 @@ OpenSky can show any number of calendars, each with its own color. Some can also
 | Kind | How | Edit from the screen? |
 |---|---|---|
 | **On the Pi** | `"type": "local"`. Nothing to set up; events are kept on the Pi. | ✅ |
-| **A calendar link** (Google, Outlook, iCloud, school or team calendars…) | `"url": "…"` in opensky.json if it's public, or no url and the link in `secrets.json → calendar.sources.<name>` if it's private | read-only |
+| **iCloud, Fastmail, Nextcloud, with editing (CalDAV)** | `"type": "caldav"` and the account in `secrets.json`: [how to set it up](#icloud--fastmail--nextcloud-with-editing-caldav) | ✅ |
+| **A calendar link** (Google, Outlook, iCloud, school or team calendars…) | `"url": "…"` in opensky.json if it's public, or no url and the link in `secrets.json → calendar.sources.<name>` if it's private | view only |
 | **Google, with editing** | `"type": "google", "calendarId": "primary"` — a one-time Google key + sign-in, guided on the phone: [Google Calendar](google-calendar.md) | ✅ |
 | **Outlook / Microsoft 365, with editing** | `"type": "outlook", "calendarId": "default"` — register OpenSky once in your Microsoft account + a code sign-in, guided on the phone: [Outlook Calendar](outlook-calendar.md) | ✅ |
-| **iCloud, Fastmail, Nextcloud (CalDAV)** | `"type": "caldav"` and the account in `secrets.json` (below) | ✅ |
 
 - `holidays`: your country's public holidays as a calendar (and in the countdown pill): a two-letter country code —
   `"US"` (Google's US list, with Mother's Day, Halloween…), `"GB"`, `"CA"`, `"DE"`, `"AU"`, `"NZ"`… (from Nager.Date, about 200 countries).
@@ -253,7 +253,7 @@ OpenSky can show any number of calendars, each with its own color. Some can also
 ### Finding a calendar's link
 - **Google Calendar** (on a computer): ⚙ Settings → pick the calendar on the left → *Integrate calendar* → copy **Secret address in iCal format**. It's private, so put it in `secrets.json`.
 - **Outlook / Microsoft 365**: Settings → Calendar → *Shared calendars* → *Publish a calendar* → choose "Can view all details" → copy the **ICS** link.
-- **iCloud** (read-only link): Calendar app → the calendar's ⓘ → **Public Calendar** → copy the link (`webcal://…` works).
+- **iCloud, view only**: to add and edit events from the screen, [connect your iCloud account](#icloud--fastmail--nextcloud-with-editing-caldav) instead. For a link: Calendar app → the calendar's ⓘ → **Public Calendar** → copy the link (`webcal://…` works).
 - School, team and sports calendars usually offer an "iCal / ICS / Subscribe" link.
 
 A private link goes in `secrets.json` like this. The name must match opensky.json:
@@ -269,7 +269,9 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
 } }
 ```
 - **iCloud needs an app-specific password**, not your Apple ID password. Create one at <https://appleid.apple.com> → *Sign-In and Security* → *App-Specific Passwords*.
-- `calendar` is the calendar's name as it appears in the Calendar app.
+  One is enough for all the calendars of the same Apple account: use the same username and password for each.
+- `calendar` is the calendar's name, exactly as it appears in the Calendar app.
+- Events you add or change on the screen show up on your phone, and the other way round.
 - **Fastmail**: `"url": "https://caldav.fastmail.com/"` with an app password.
 - **Nextcloud**: `"url": "https://your-server/remote.php/dav/"`.
 - Repeating events are shown, but are changed in your calendar app rather than on the screen.

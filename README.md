@@ -54,7 +54,7 @@ The first video: [I Built My Family's Smart Calendar on a Raspberry Pi](https://
 - **Lists:** to-dos and groceries — kept in OpenSky, in Todoist or Home Assistant. Check off with Undo.
 - **Food:** places to eat near home — open now, takeout, favorites, "Surprise me".
 - **Timer**, word game, holiday & birthday countdown, your team's game day, photos from your phone, a folder, a USB stick or Immich — and a **photo frame** when nobody's using it.
-- Works with Google, iCloud, Fastmail, Nextcloud, Outlook / Microsoft 365 (editing needs an advanced setup) or any calendar link — or no account at all.
+- Works with Google, iCloud, Fastmail and Nextcloud (add and edit events from the screen), Outlook / Microsoft 365 (editing Outlook needs an advanced setup) or any calendar link (view only) — or no account at all.
 - **Light or dark** (or automatic at sunset), and in **English, Español, Français, Deutsch or Português (Brasil)** — translation fixes welcome.
 - **Your own web pages** as pages — a Home Assistant dashboard, a camera, a school portal — with the on-screen
   keyboard typing into them.
