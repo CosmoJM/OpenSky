@@ -52,6 +52,10 @@ html, body {
    tiles and broke mid-word ("Calend|ar"). OpenSky sizes everything itself. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
+/* MagicMirror hides the mouse pointer, which suits a wall screen. In a browser on a PC people need it (#40): the
+   Sidebar sets os-browser everywhere but on the Pi's own screen. */
+html.os-browser { cursor: default; }
+
 /* MMM-Remote-Control's overlay must never swallow taps */
 #remote-control-overlay-temp,
 #remote-control-overlay,
