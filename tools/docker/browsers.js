@@ -108,6 +108,7 @@ const SCREENS = [
     // tablets: laid out bigger (1366×768, or 800 wide upright); computers: the 1920×1080 design
     const expect = wantPortrait ? s.viewport.width / 800 : wantBigger ? Math.min(s.viewport.width / 1366, s.viewport.height / 768) : Math.min(s.viewport.width / 1920, s.viewport.height / 1080);
     ok(`5b ${s.name}: ${wantPortrait ? "upright layout" : wantBigger ? "the bigger tablet layout" : "the computer layout"}`, lay.portrait === wantPortrait && Math.abs(lay.zoom - Math.max(0.5, expect)) < 0.02, { lay, expect });
+    if (!s.touch) ok(`5c ${s.name}: the mouse pointer shows`, await s.page.evaluate(() => getComputedStyle(document.documentElement).cursor !== "none"));
     ok(`6 ${s.name}: no page errors`, s.errors.length === 0, s.errors);
     await shot(`03-home-${s.name}`, s.page);
   }

@@ -46,6 +46,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.frameOn = false;
     setInterval(() => this.checkFrame(), 10 * 1000);
     document.documentElement.style.setProperty("--os-side-width", `${this.config.ui.width}px`);
+    document.documentElement.classList.toggle("os-browser", !/Electron\//.test(navigator.userAgent));   // shows the mouse pointer (css/opensky.css)
     this.applyAccent(this.config.accent);
     this.applyScale();
     // turning a tablet round: Safari on iPad reports the new size a moment after "resize", so look again shortly after
